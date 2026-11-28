@@ -203,12 +203,64 @@ async function checkQr({ original, base, larger }) {
   return { buffer: keptCandidate ? larger : original, qrProtected: true, keptCandidate };
 }
 
+function samePage(source, candidate, index, mupdf) {
+  const a = source.loadPage(index);
+  const b = candidate.loadPage(index);
+  let textA, textB, rasterA, rasterB;
+  try {
+    const bounds = a.getBounds();
+    const otherBounds = b.getBounds();
+    if (bounds.some((value, i) => value !== otherBounds[i])) return false;
+    const [left, top, right, bottom] = bounds;
+    const scale = 96 / 72;
+    if ((right - left) * (bottom - top) * scale ** 2 > 3_000_000) return false;
+    const matrix = mupdf.Matrix.scale(scale, scale);
+    textA = a.toStructuredText('preserve-whitespace');
+    textB = b.toStructuredText('preserve-whitespace');
+    if (textA.asText() !== textB.asText()) return false;
+    rasterA = a.toPixmap(matrix, mupdf.ColorSpace.DeviceRGB, false, true);
+    rasterB = b.toPixmap(matrix, mupdf.ColorSpace.DeviceRGB, false, true);
+    return equalBytes(rasterA.getPixels(), rasterB.getPixels());
+  } finally {
+    textA?.destroy(); textB?.destroy(); rasterA?.destroy(); rasterB?.destroy();
+    a.destroy(); b.destroy();
+  }
+}
+
+async function subsetFonts(buffer, targetBytes) {
+  const { default: mupdf } = await import('./vendor/mupdf-1.28.1/mupdf.js');
+  const bytes = new Uint8Array(buffer);
+  const working = mupdf.Document.openDocument(bytes, 'application/pdf');
+  let output, source, candidate;
+  try {
+    const trailer = working.getTrailer();
+    const root = trailer.get('Root');
+    if (!trailer.get('Encrypt').isNull() || !root.get('AcroForm').isNull() || !root.get('Perms').isNull()) return null;
+    working.subsetFonts();
+    output = working.saveToBuffer('garbage=compact,compress,objstms');
+    const result = output.asUint8Array().slice();
+    if (result.byteLength > targetBytes) return null;
+    source = mupdf.Document.openDocument(bytes, 'application/pdf');
+    candidate = mupdf.Document.openDocument(result, 'application/pdf');
+    const pages = source.countPages();
+    if (pages !== candidate.countPages()) return null;
+    for (let i = 0; i < pages; i++) {
+      if (!samePage(source, candidate, i, mupdf)) return null;
+    }
+    return { buffer: result.buffer };
+  } finally {
+    working.destroy(); output?.destroy(); source?.destroy(); candidate?.destroy();
+  }
+}
+
 self.onmessage = async ({ data }) => {
   let result = null;
   try {
-    result = data.original ? await checkQr(data) : await refine(data.base, data.larger, data.targetBytes);
+    if (data.fontSource) result = await subsetFonts(data.fontSource, data.targetBytes);
+    else if (data.original) result = await checkQr(data);
+    else result = await refine(data.base, data.larger, data.targetBytes);
   } catch {
-    // The caller already has a fitting PDF.
+    // The caller can return its existing result.
   }
   self.postMessage(result, result ? [result.buffer] : []);
 };

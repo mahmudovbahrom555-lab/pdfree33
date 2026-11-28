@@ -2073,6 +2073,7 @@ function _compressAfterWorker(buffer, screen, signal, onProgress) {
 }
 
 const _PAGE_REFINE_BUDGET_MS = 750;
+const _FONT_SUBSET_BUDGET_MS = 1200;
 
 function _runOptionalCompressCheck(buffers, targetBytes, signal, budget) {
   return new Promise(resolve => {
@@ -2207,13 +2208,14 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   }
 
   if (!chosen) {
-    // Keep only the smallest result while searching. If the gentler fallback
-    // was discarded, reproduce it once to preserve the 3% quality tradeoff.
+    // If the gentler fallback is no longer in memory, reproduce it once to
+    // preserve the 3% quality tradeoff.
     const limit = smallest.data.compressedSize * 1.03;
     const [index] = tried.find(([, size]) => size <= limit);
     chosen = smallest;
     if (index !== smallest.index && smallest.data.compressedSize < originalSize) {
-      const gentler = await attempt(index);
+      const cached = [strongest, qrFallback].find(result => result?.index === index);
+      const gentler = cached ?? await attempt(index);
       if (gentler.data.compressedSize <= limit) chosen = gentler;
     }
   }
@@ -2222,7 +2224,9 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   // file; a size reachable only there is the user's call.
   let floorStop = false;
   if (ask && _belowReadable(chosen)) {
-    const readable = await attempt(_TARGET_READABLE_FLOOR - 1);
+    const readableIndex = _TARGET_READABLE_FLOOR - 1;
+    const cached = [qrFallback, smallest].find(result => result?.index === readableIndex);
+    const readable = cached ?? await attempt(readableIndex);
     const fits = chosen.data.compressedSize <= targetBytes;
     if (readable.data.compressedSize <= targetBytes) chosen = readable;
     else if (!fits || !await ask({ targetBytes, size: chosen.data.compressedSize, readableSize: readable.data.compressedSize })) {
@@ -2270,6 +2274,17 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
       data = check.keptCandidate ? qrFallback.data : { report: {} };
       prepXmp = check.keptCandidate ? qrFallback.prepXmp : 0;
       prepScans = check.keptCandidate ? qrFallback.prepScans : 0;
+    }
+  }
+  // Near misses can reach a strict cap by trimming unused glyphs in the
+  // already chosen result. Try it once, within a fixed time budget.
+  if (!qrProtected && !file._signed && !file._decryptedBuffer
+      && final.compressedSize > targetBytes && final.compressedSize <= targetBytes * 1.1
+      && final.compressedSize <= 8 * MB) {
+    const subset = await _runOptionalCompressCheck({ fontSource: final.result }, targetBytes, signal, _FONT_SUBSET_BUDGET_MS);
+    throwIfAborted(signal);
+    if (subset?.buffer instanceof ArrayBuffer && subset.buffer.byteLength <= targetBytes) {
+      final = { result: subset.buffer, compressedSize: subset.buffer.byteLength };
     }
   }
   const { targetDpi = null, quality = null } = finalStep;

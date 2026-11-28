@@ -524,6 +524,13 @@ await test('fit into a size: an unreachable size is said plainly and a file is s
 });
 
 const realCorpus = new URL('../corpus/real/', import.meta.url);
+
+await test('a near miss fits 1 MB after subsetting unused font glyphs', async () => {
+  const file = fileURLToPath(new URL('arxiv-2609.36833.pdf', realCorpus));
+  const { size, verdict } = await compressToSize(file, 1000);
+  if (size > 1_000_000 || !verdict.includes('fits')) throw new Error(`${size} bytes: ${verdict}`);
+});
+
 const realFiles = ['wikipedia-ar-pdf.pdf', 'irs-f1040-form.pdf'].map(corpusName => ({
   name: 'report.pdf',
   mimeType: 'application/pdf',
