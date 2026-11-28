@@ -422,9 +422,9 @@ export async function doProcess(currentTool, extraParams = {}) {
   setFilesLocked(true);
   setButtonProcessing();
   setProgress(5, t('prog_reading'));
-  if (excelRun) showCancelBtn();
+  if (compressAbort || excelRun) showCancelBtn();
   await _warmPdfLib();
-  if (excelRun?.signal.aborted) return;
+  if (signal?.aborted || excelRun?.signal.aborted) return;
   startLongOpHint(12000);
   showCancelBtn();
 
@@ -1900,18 +1900,18 @@ function _compressPrep(buffer, file, preset, manual, onProgress = null) {
   _compressPrepXmp = 0;
   _compressPrepScans = 0;
   return new Promise((resolve, reject) => {
-    let timer;
+    let watchdog;
     let settled = false;
     function finish(callback, value) {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      watchdog?.stop();
       _compressPrepSettle = null;
       callback(value);
     }
     const settle = value => finish(resolve, value);
     const fallback = () => {
-      clearTimeout(timer);
+      watchdog?.stop();
       _compressPrepWorker?.terminate();
       _compressPrepWorker = null;
       _readCompressBuffer(file).then(settle, error => finish(reject, error));
@@ -1924,7 +1924,7 @@ function _compressPrep(buffer, file, preset, manual, onProgress = null) {
     // file can take longer than one watchdog period as a whole)
     _compressPrepWorker.onmessage = (e) => {
       if (e.data.type === 'progress') {
-        clearTimeout(timer); timer = setTimeout(fallback, _COMPRESS_PREP_TIMEOUT_MS);
+        watchdog.reset();
         // the bar moves through the pre-pass, 5 → 18 % (the main step starts at 18): it sat at
         // "Loading PDF..." 100 s on a 34 MB report, and people left there (2026-11-26)
         if (onProgress && e.data.total > 0) onProgress(5 + Math.round(13 * e.data.done / e.data.total), t('prog_compress_image', { n: e.data.done, total: e.data.total }));
@@ -1933,7 +1933,7 @@ function _compressPrep(buffer, file, preset, manual, onProgress = null) {
       _compressPrepXmp = e.data.xmp || 0; _compressPrepScans = e.data.d?.scans || 0; settle(e.data.result);
     };
     _compressPrepWorker.onerror   = fallback;
-    timer = setTimeout(fallback, _COMPRESS_PREP_TIMEOUT_MS);
+    watchdog = startWatchdog(fallback, _COMPRESS_PREP_TIMEOUT_MS);
     _compressPrepSettle = settle;
     // Light keeps every XMP, as handleCompress keeps the catalog's on Light.
     // CMYK Flate images re-deflated (lossless) on Standard/Maximum — never on a
@@ -2023,8 +2023,9 @@ async function _compressAttempt(original, file, step, options, signal, onProgres
     tool: 'compress', file: buffer,
     options: { ...options, preset, targetDpi: targetDpi ?? null, quality: quality ?? null },
   }, [buffer], onProgress, { signal, onScan, timeoutKey: 'err_compress_timeout' });
+  throwIfAborted(signal);
   if (!(data.result instanceof ArrayBuffer)) throw new Error('Unexpected result type from worker');
-  if (preset !== 'low') data.result = await _compressAfterWorker(data.result, step.screen);
+  if (preset !== 'low') data.result = await _compressAfterWorker(data.result, step.screen, signal, onProgress);
   throwIfAborted(signal);
   return { data: { ...data, compressedSize: data.result.byteLength }, prepXmp, prepScans };
 }
@@ -2035,7 +2036,7 @@ async function _compressAttempt(original, file, step, options, signal, onProgres
 // print PDFs passed (before the worker, its RGB pass would take them to 96 dpi).
 // A copy goes over, so a failure or a time-out keeps the worker's bytes;
 // never larger (the pass only answers smaller bytes).
-function _compressAfterWorker(buffer, screen) {
+function _compressAfterWorker(buffer, screen, signal, onProgress) {
   return new Promise(resolve => {
     let worker;
     let done = false;
@@ -2043,14 +2044,22 @@ function _compressAfterWorker(buffer, screen) {
       if (done) return;
       done = true;
       watchdog.stop();
+      signal.removeEventListener('abort', cancel);
       worker?.terminate();
       resolve(result);
     };
+    const cancel = () => finish(buffer);
     const watchdog = startWatchdog(() => finish(buffer), _COMPRESS_PREP_TIMEOUT_MS);
+    signal.addEventListener('abort', cancel, { once: true });
     try {
       worker = new Worker(new URL('./compressPrepWorker.js', import.meta.url));
       worker.onmessage = e => {
-        if (e.data.type === 'progress') { watchdog.reset(); return; }   // Screen & email works image by image
+        if (e.data.type === 'progress') {
+          watchdog.reset();
+          const { done: processed, total } = e.data;
+          if (total > 0) onProgress?.(96 + Math.round(3 * processed / total), t('prog_compress_image', { n: processed, total }));
+          return;
+        }
         finish(e.data.result instanceof ArrayBuffer && e.data.result.byteLength < buffer.byteLength ? e.data.result : buffer);
       };
       worker.onerror = () => finish(buffer);

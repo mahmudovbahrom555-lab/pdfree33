@@ -960,6 +960,90 @@ await test('a background tab whose worker goes quiet past 45 s still gets its fi
   }
 });
 
+await test('the image pre-pass stays alive when its watchdog comes due in a hidden tab', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(BLOB_HOOK);
+    await page.addInitScript(() => {
+      let hidden = true;
+      const set = window.setTimeout.bind(window);
+      window.setTimeout = (fn, ms, ...args) => set(fn, hidden && ms === 60_000 ? 100 : ms, ...args);
+      Object.defineProperty(document, 'hidden', { get: () => hidden });
+      const NativeWorker = window.Worker;
+      let heldWorker;
+      window.Worker = class extends NativeWorker {
+        postMessage(message, transfer) {
+          if (!heldWorker && 'stripXmp' in message) {
+            heldWorker = this;
+            window.releasePrep = () => {
+              hidden = false;
+              document.dispatchEvent(new Event('visibilitychange'));
+              super.postMessage(message, transfer);
+            };
+            return;
+          }
+          super.postMessage(message, transfer);
+        }
+        terminate() {
+          if (this === heldWorker) window.prepTerminated = true;
+          super.terminate();
+        }
+      };
+    });
+    await page.goto(`${BASE_URL}/compress-pdf/`);
+    await page.setInputFiles('#fileInput', await photoPdf());
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.releasePrep);
+    await page.waitForTimeout(250);
+    expect(await page.evaluate(() => !!window.prepTerminated)).toBe(false);
+    await page.evaluate(() => window.releasePrep());
+    await page.waitForFunction(() => window.__blob);
+    expect(await page.evaluate(() => !!window.prepTerminated)).toBe(false);
+  } finally { await context.close(); }
+});
+
+await test('Screen & email shows final image progress and Cancel stops that worker before retry', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(BLOB_HOOK);
+    await page.addInitScript(() => {
+      const NativeWorker = window.Worker;
+      let heldWorker;
+      window.Worker = class extends NativeWorker {
+        postMessage(message, transfer) {
+          if (!heldWorker && message.orphans && message.screen) {
+            heldWorker = this;
+            window.screenStarted = true;
+            this.dispatchEvent(new MessageEvent('message', { data: { type: 'progress', done: 2, total: 3 } }));
+            return;
+          }
+          super.postMessage(message, transfer);
+        }
+        terminate() {
+          if (this === heldWorker) window.screenTerminated = true;
+          super.terminate();
+        }
+      };
+    });
+    await page.goto(`${BASE_URL}/compress-pdf/`);
+    await page.setInputFiles('#fileInput', await textPdfFile());
+    await page.click('label[data-preset="screen"]');
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.screenStarted);
+    const progress = await page.locator('#progressLabel').innerText();
+    const percentage = await page.locator('#progressFill').evaluate(el => el.style.width);
+    await page.click('#cancelBtn');
+    expect(await page.evaluate(() => !!window.screenTerminated)).toBe(true);
+    expect(await page.evaluate(() => !!window.__blob)).toBe(false);
+    if (!progress.includes('2 of 3')) throw new Error(`Expected the final image count, got ${progress}`);
+    expect(percentage).toBe('98%');
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.__blob);
+  } finally { await context.close(); }
+});
+
 // C38: the worker removes a page's /PieceInfo (an editor's private data) and
 // pdf-lib still wrote what it pointed to — 31 of 32 MB of one Maximum output
 // (2026-11-25). The stream nobody references must not come out.
