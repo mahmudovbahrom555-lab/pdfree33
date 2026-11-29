@@ -531,6 +531,14 @@ await test('a near miss fits 1 MB after subsetting unused font glyphs', async ()
   if (size > 1_000_000 || !verdict.includes('fits')) throw new Error(`${size} bytes: ${verdict}`);
 });
 
+await test('lossless font and stream packing fits a tagged Korean PDF into 1 MB', async () => {
+  const file = fileURLToPath(new URL('wikipedia-ko-pdf.pdf', realCorpus));
+  const { size, verdict } = await compressToSize(file, 1000);
+  if (size > 1_000_000 || !verdict.includes('fits') || !verdict.includes('No quality lost')) {
+    throw new Error(`${size} bytes: ${verdict}`);
+  }
+});
+
 const realFiles = ['wikipedia-ar-pdf.pdf', 'irs-f1040-form.pdf'].map(corpusName => ({
   name: 'report.pdf',
   mimeType: 'application/pdf',

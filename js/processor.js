@@ -2074,6 +2074,7 @@ function _compressAfterWorker(buffer, screen, signal, onProgress) {
 
 const _PAGE_REFINE_BUDGET_MS = 750;
 const _FONT_SUBSET_BUDGET_MS = 1200;
+const _FONT_REPACK_BUDGET_MS = 4000;
 const _SCAN_LAYER_BUDGET_MS = 14000;
 
 function _mayCompressScanLayers(original, targetBytes) {
@@ -2171,7 +2172,29 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   if (originalSize > targetBytes) {
     strongest = await attempt(steps - 1);
     smallest = strongest;
-    if (strongest.data.compressedSize > targetBytes * _TARGET_CLEAR_MISS) chosen = strongest;
+    const size = strongest.data.compressedSize;
+    if (size > targetBytes * _TARGET_CLEAR_MISS) chosen = strongest;
+    else if (size > targetBytes && originalSize <= 8 * MB && options.preserveText && !options.removeWatermarks
+        && !file._signed && !file._decryptedBuffer && !strongest.prepScans
+        && strongest.data.report?.imagesRecompressed === 0) {
+      // This pass changed no images. Try lossless stream packing before
+      // re-running the image ladder on the same near miss.
+      const repacked = await _runOptionalCompressCheck({
+        fontRepackSource: strongest.data.result, fontRepackOriginal: original,
+      }, targetBytes, signal, _FONT_REPACK_BUDGET_MS);
+      throwIfAborted(signal);
+      if (repacked?.buffer instanceof ArrayBuffer && repacked.buffer.byteLength <= targetBytes) {
+        const compressedSize = repacked.buffer.byteLength;
+        const report = { ...strongest.data.report };
+        if (repacked.repacked) {
+          report.flateStreamsRepacked += repacked.repacked.streams;
+          report.flateSavedBytes += repacked.repacked.savedBytes;
+        }
+        tried.push([0, compressedSize]);
+        return { final: { result: repacked.buffer, compressedSize }, data: { report }, prepXmp: strongest.prepXmp,
+          targetBytes, target: { met: true, lossless: true, step: 0, tried } };
+      }
+    }
   }
 
   const missed = result => {   // a step that didn't fit, kept for the fallbacks below

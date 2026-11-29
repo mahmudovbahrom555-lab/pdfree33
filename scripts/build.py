@@ -1188,6 +1188,7 @@ def _generate_search_keywords(config, dist_root):
 def _copy_quick_edit_dependencies(out_dir):
     packages = {
         'mupdf-1.28.1': ('mupdf', ('LICENSE', 'dist/mupdf.js', 'dist/mupdf-wasm.js', 'dist/mupdf-wasm.wasm')),
+        'libdeflate-1.0.0': ('libdeflate-wasm', ('LICENSE', 'THIRD_PARTY_NOTICES.md', 'dist/index.js', 'dist/libdeflate.wasm')),
         'read-excel-file-9.3.14': ('read-excel-file', ('LICENSE', 'bundle/read-excel-file.min.js')),
     }
     for directory, (package, files) in packages.items():

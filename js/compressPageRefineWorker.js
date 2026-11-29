@@ -227,7 +227,43 @@ function samePage(source, candidate, index, mupdf) {
   }
 }
 
-async function subsetFonts(buffer, targetBytes) {
+// A bounded lossless pass. Keep the encoded pixels, predictors and other
+// stream parameters; only replace the surrounding zlib byte stream.
+async function repackFlate(doc) {
+  const { init, unzlib, zlib, release } = await import('./vendor/libdeflate-1.0.0/index.js');
+  await init();
+  let streams = 0, savedBytes = 0, decodedBytes = 0;
+  try {
+    const objects = doc.countObjects();
+    if (objects > 14_000) return { streams, savedBytes };
+    for (let i = 1; i < objects; i++) {
+      const stream = doc.newIndirect(i);
+      let filter, type, raw;
+      try {
+        if (!stream.isStream()) continue;
+        filter = stream.get('Filter');
+        type = stream.get('Type');
+        if (filter.asName() !== 'FlateDecode' || ['XRef', 'ObjStm'].includes(type.asName())) continue;
+        raw = stream.readRawStream();
+        const bytes = raw.asUint8Array();
+        if (bytes.length < 64 || bytes.length > 32_768) continue;
+        const decoded = unzlib(bytes);
+        decodedBytes += decoded.length;
+        if (decodedBytes > 12_000_000) break;
+        const packed = zlib(decoded, 12);
+        if (packed.length >= bytes.length || !equalBytes(decoded, unzlib(packed, decoded.length))) continue;
+        stream.writeRawStream(packed);
+        streams++;
+        savedBytes += bytes.length - packed.length;
+      } catch {
+        // A stream with an unsupported wrapper can stay as it was.
+      } finally { raw?.destroy(); filter?.destroy(); type?.destroy(); stream.destroy(); }
+    }
+    return { streams, savedBytes };
+  } finally { release(); }
+}
+
+async function subsetFonts(buffer, targetBytes, original = null) {
   const { default: mupdf } = await import('./vendor/mupdf-1.28.1/mupdf.js');
   const bytes = new Uint8Array(buffer);
   const working = mupdf.Document.openDocument(bytes, 'application/pdf');
@@ -238,16 +274,28 @@ async function subsetFonts(buffer, targetBytes) {
     if (!trailer.get('Encrypt').isNull() || !root.get('AcroForm').isNull() || !root.get('Perms').isNull()) return null;
     working.subsetFonts();
     output = working.saveToBuffer('garbage=compact,compress,objstms');
+    let repacked;
+    if (original && output.asUint8Array().length > targetBytes) {
+      // Re-encode the streams after saving all font edits into the document.
+      const compact = mupdf.Document.openDocument(output.asUint8Array().slice(), 'application/pdf');
+      try {
+        repacked = await repackFlate(compact);
+        if (!repacked.streams) return null;
+        const result = compact.saveToBuffer('garbage=compact,compress,objstms');
+        output.destroy();
+        output = result;
+      } finally { compact.destroy(); }
+    }
     const result = output.asUint8Array().slice();
     if (result.byteLength > targetBytes) return null;
-    source = mupdf.Document.openDocument(bytes, 'application/pdf');
+    source = mupdf.Document.openDocument(original || bytes, 'application/pdf');
     candidate = mupdf.Document.openDocument(result, 'application/pdf');
     const pages = source.countPages();
     if (pages !== candidate.countPages()) return null;
     for (let i = 0; i < pages; i++) {
       if (!samePage(source, candidate, i, mupdf)) return null;
     }
-    return { buffer: result.buffer };
+    return { buffer: result.buffer, repacked };
   } finally {
     working.destroy(); output?.destroy(); source?.destroy(); candidate?.destroy();
   }
@@ -261,7 +309,8 @@ self.onmessage = async ({ data }) => {
       const { compressScanLayers } = await import('./compressScanLayers.js');
       result = await compressScanLayers(data.scanLayers, data.targetBytes, self.PDFLib, referenceCounts,
         self.cmykD.matchesJpxHeader, async () => (await import('./vendor/mupdf-1.28.1/mupdf.js')).default);
-    } else if (data.fontSource) result = await subsetFonts(data.fontSource, data.targetBytes);
+    } else if (data.fontRepackSource) result = await subsetFonts(data.fontRepackSource, data.targetBytes, data.fontRepackOriginal);
+    else if (data.fontSource) result = await subsetFonts(data.fontSource, data.targetBytes);
     else if (data.original) result = await checkQr(data);
     else result = await refine(data.base, data.larger, data.targetBytes);
   } catch {
