@@ -22,14 +22,14 @@
 //     batch: a plain-text first file flipped every file to Light (real
 //     report: a 21-file batch saved 1%). A batch must stay on Standard.
 //
-//  All fixtures are synthetic. Requires dist/ built and served at
+//  Requires dist/ built and served at
 //  PDFREE_BASE_URL (default http://localhost:8934).
 //  Run: node tests/e2e/compress.e2e.mjs
 // ============================================================
 
 import { chromium, devices } from 'playwright';
 import JSZip from 'jszip';
-import { PDFDocument, PDFName, StandardFonts, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } from 'pdf-lib';
+import { PDFDocument, PDFName, StandardFonts, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject, PDFArray, decodePDFRawStream } from 'pdf-lib';
 import zlib from 'zlib';
 import { randomBytes } from 'crypto';
 import fs from 'fs';
@@ -754,6 +754,51 @@ for (const [description, refinement] of [
 await test('target size keeps the tested 70 percent preset when it fits with headroom', () =>
   testTargetSelection({ exactLimit: 500_000, fittingQuality: 0.70, fitBytes: 460_000,
     attempts: [0.30, null, 0.85, 0.80, 0.60, 0.75, 0.65, 0.70], dpi: 200 }));
+
+await test('target size fits a layered scan and keeps the OCR content and a bitonal ink mask', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      document.addEventListener('pdfree:success', ({ detail }) => { window.layeredResult = detail; });
+    });
+    await page.goto(`${BASE_URL}/compress-pdf/`);
+    const input = fileURLToPath(new URL('../corpus/real/ia-goodytwoshoes00newyiala_bw.pdf', import.meta.url));
+    await page.setInputFiles('#fileInput', input);
+    await page.locator('#compressTargetValue').waitFor();
+    await setTargetKb(page, 1000);
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.layeredResult, null, { timeout: 40000 });
+    const { report, pdf } = await page.evaluate(async () => {
+      const { compressionReport: report, blob } = window.layeredResult;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return { report, pdf: btoa(binary) };
+    });
+    expect(report.target.met).toBe(true);
+    expect(report.target.layeredScan).toBe(true);
+    const bytes = Buffer.from(pdf, 'base64');
+    expect(bytes.length <= 1_000_000).toBe(true);
+    const [original, revised] = await Promise.all([PDFDocument.load(fs.readFileSync(input)), PDFDocument.load(bytes)]);
+    expect(revised.getPageCount()).toBe(original.getPageCount());
+    const streamBytes = page => {
+      const parts = page.node.Contents();
+      const streams = parts instanceof PDFArray ? parts.asArray().map(ref => page.doc.context.lookup(ref)) : [parts];
+      return Buffer.concat(streams.map(stream => Buffer.from(decodePDFRawStream(stream).decode())));
+    };
+    for (const [i, p] of revised.getPages().entries()) {
+      expect(streamBytes(p).equals(streamBytes(original.getPage(i)))).toBe(true);
+    }
+    const bitonalMasks = revised.context.enumerateIndirectObjects().filter(([, object]) =>
+      object.dict?.get(PDFName.of('Subtype')) === PDFName.of('Image')
+      && object.dict.get(PDFName.of('BitsPerComponent'))?.asNumber?.() === 1);
+    expect(bitonalMasks.length).toBe(revised.getPageCount());
+    expect(bitonalMasks.some(([, object]) => object.dict.get(PDFName.of('Filter')) === PDFName.of('FlateDecode'))).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
 
 await test('mixed packet restores a sharper scan within budget and preserves the form', async () => {
   const context = await browser.newContext({ serviceWorkers: 'block' });

@@ -978,5 +978,8 @@ async function cmykD(pdf, opts) {
 
 // Published on the worker's global, as pdfEncrypt.js does (an unexported function
 // would also be dropped by the module minify).
-if (typeof self !== 'undefined') self.cmykD = cmykD;
+if (typeof self !== 'undefined') {
+  self.cmykD = cmykD;
+  self.cmykD.matchesJpxHeader = _cmykdJpxMatchesHeader;
+}
 })();

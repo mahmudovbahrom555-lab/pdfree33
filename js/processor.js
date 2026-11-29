@@ -2074,6 +2074,15 @@ function _compressAfterWorker(buffer, screen, signal, onProgress) {
 
 const _PAGE_REFINE_BUDGET_MS = 750;
 const _FONT_SUBSET_BUDGET_MS = 1200;
+const _SCAN_LAYER_BUDGET_MS = 14000;
+
+function _mayCompressScanLayers(original, targetBytes) {
+  // Layered scans that need more than a 2:1 reduction stay on the existing
+  // ladder. This optional pass preserves the high-resolution ink mask.
+  if (original.byteLength > targetBytes * 2 || original.byteLength > 8 * MB) return false;
+  const header = new TextDecoder('ascii').decode(original);
+  return header.includes('/JPXDecode') && header.includes('/JBIG2Decode') && header.includes('/SMask');
+}
 
 function _runOptionalCompressCheck(buffers, targetBytes, signal, budget) {
   return new Promise(resolve => {
@@ -2146,6 +2155,19 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   // the ladder as before, the strongest pass kept for its last rung; a fit is
   // searched below.
   let strongest = null;
+  if (originalSize > targetBytes && options.preserveText && !options.removeWatermarks && mayCheckQr
+      && _mayCompressScanLayers(original, targetBytes)) {
+    const label = t('prog_target_try', { n: 1 });
+    onProgress(5, label);
+    const layers = await _runOptionalCompressCheck({ scanLayers: original }, targetBytes, signal, _SCAN_LAYER_BUDGET_MS);
+    throwIfAborted(signal);
+    if (layers?.buffer instanceof ArrayBuffer && layers.buffer.byteLength <= targetBytes) {
+      const compressedSize = layers.buffer.byteLength;
+      const data = { report: { useObjectStreams: true, imagesRecompressed: layers.replaced, imagesSavedBytes: layers.savedBytes } };
+      return { final: { result: layers.buffer, compressedSize }, data, prepXmp: 0, targetBytes,
+        target: { met: true, lossless: false, layeredScan: true, step: 0, tried: [[0, compressedSize]] } };
+    }
+  }
   if (originalSize > targetBytes) {
     strongest = await attempt(steps - 1);
     smallest = strongest;

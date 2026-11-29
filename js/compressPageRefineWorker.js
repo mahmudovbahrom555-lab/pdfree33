@@ -256,7 +256,12 @@ async function subsetFonts(buffer, targetBytes) {
 self.onmessage = async ({ data }) => {
   let result = null;
   try {
-    if (data.fontSource) result = await subsetFonts(data.fontSource, data.targetBytes);
+    if (data.scanLayers) {
+      importScripts('./cmykD.js');
+      const { compressScanLayers } = await import('./compressScanLayers.js');
+      result = await compressScanLayers(data.scanLayers, data.targetBytes, self.PDFLib, referenceCounts,
+        self.cmykD.matchesJpxHeader, async () => (await import('./vendor/mupdf-1.28.1/mupdf.js')).default);
+    } else if (data.fontSource) result = await subsetFonts(data.fontSource, data.targetBytes);
     else if (data.original) result = await checkQr(data);
     else result = await refine(data.base, data.larger, data.targetBytes);
   } catch {
