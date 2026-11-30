@@ -481,10 +481,12 @@ await test('a small target miss is repacked without changing the decoded page co
     return `% ${prefix}${Array.from({ length: 75 }, character).join('')}\n`;
   }).join(''));
   const dict = pdf.context.obj({ Filter: 'FlateDecode', DecodeParms: { Predictor: 1 } });
-  pdfPage.node.addContentStream(pdf.context.register(PDFRawStream.of(dict, zlib.deflateSync(content, { level: 1 }))));
+  const encoded = zlib.deflateSync(content, { strategy: zlib.constants.Z_HUFFMAN_ONLY });
+  pdfPage.node.addContentStream(pdf.context.register(PDFRawStream.of(dict, encoded)));
   const input = Buffer.from(await pdf.save());
-  const limit = 286_000;
-  expect(input.length > limit).toBe(true);
+  // Start just over the cap on every platform. Node's zlib versions can
+  // encode the same fixture to different byte lengths.
+  const limit = Math.floor((input.length - 2_000) / 1_000) * 1_000;
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   try {
