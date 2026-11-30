@@ -2075,6 +2075,8 @@ function _compressAfterWorker(buffer, screen, signal, onProgress) {
 const _PAGE_REFINE_BUDGET_MS = 750;
 const _FONT_SUBSET_BUDGET_MS = 1200;
 const _FONT_REPACK_BUDGET_MS = 4000;
+const _STREAM_REPACK_BUDGET_MS = 1000;
+const _STREAM_REPACK_MAX_OVER = 1.05;
 const _OUTLINE_BUDGET_MS = 4300;
 const _FONT_HINT_BUDGET_MS = 5000;
 const _VECTOR_BUDGET_MS = 4800;
@@ -2098,7 +2100,8 @@ function _mayCompressScanLayers(original, targetBytes) {
   return header.includes('/JPXDecode') && header.includes('/JBIG2Decode') && header.includes('/SMask');
 }
 
-function _runOptionalCompressCheck(buffers, targetBytes, signal, budget) {
+function _runOptionalCompressWorker(url, signal, budget, post) {
+  if (signal.aborted) return Promise.resolve(null);
   return new Promise(resolve => {
     let worker;
     let timeout;
@@ -2110,18 +2113,45 @@ function _runOptionalCompressCheck(buffers, targetBytes, signal, budget) {
     };
     const cancel = () => finish(null);
     try {
-      worker = new Worker(new URL('./compressPageRefineWorker.js', import.meta.url));
+      worker = new Worker(url);
       worker.onmessage = ({ data }) => finish(data);
       worker.onerror = cancel;
       signal.addEventListener('abort', cancel, { once: true });
       timeout = setTimeout(cancel, budget);
-      const copies = Object.fromEntries(Object.entries(buffers).filter(([, bytes]) => bytes)
-        .map(([key, bytes]) => [key, bytes.slice(0)]));
-      worker.postMessage({ ...copies, targetBytes }, Object.values(copies));
+      post(worker);
     } catch {
       cancel();
     }
   });
+}
+
+function _runOptionalCompressCheck(buffers, targetBytes, signal, budget) {
+  return _runOptionalCompressWorker(new URL('./compressPageRefineWorker.js', import.meta.url), signal, budget, worker => {
+    const copies = Object.fromEntries(Object.entries(buffers).filter(([, bytes]) => bytes)
+      .map(([key, bytes]) => [key, bytes.slice(0)]));
+    worker.postMessage({ ...copies, targetBytes }, Object.values(copies));
+  });
+}
+
+async function _repackCompressStreams(buffer, targetBytes, signal) {
+  const response = await _runOptionalCompressWorker(
+    new URL('./qpdfWorker.js', import.meta.url), signal, _STREAM_REPACK_BUDGET_MS, worker => {
+      const input = buffer.slice(0);
+      worker.postMessage({
+        type: 'run',
+        qpdfJsUrl: new URL('./vendor/qpdf/lib/qpdf.js', import.meta.url).href,
+        wasmUrl: new URL('./vendor/qpdf/lib/qpdf.wasm', import.meta.url).href,
+        inputs: { 'in.pdf': input },
+        args: ['--object-streams=preserve', '--recompress-flate', '--compression-level=9', 'in.pdf', 'out.pdf'],
+        outputs: ['out.pdf'],
+      }, [input]);
+    });
+  throwIfAborted(signal);
+
+  // Warnings can indicate a repair or a stream that could not be decoded.
+  const output = response?.ok && response.exitCode === 0 && response.outputs?.['out.pdf'];
+  if (!(output instanceof Uint8Array) || !output.byteLength || output.byteLength > targetBytes) return null;
+  return { result: output.buffer, compressedSize: output.byteLength };
 }
 
 const _TARGET_CLEAR_MISS = 1.1;   // the strongest step over the target by more than this: out of reach
@@ -2148,6 +2178,14 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   let chosen = null;
   let qrFallback = null;
   const mayCheckQr = !file._signed && !file._decryptedBuffer && originalSize <= 16 * MB;
+  const canRepack = mayCheckQr && originalSize <= 8 * MB && options.preserveText && !options.removeWatermarks;
+  let triedStreamRepack = false;
+  const tryStreamRepack = (buffer) => {
+    const size = buffer.byteLength;
+    if (!canRepack || triedStreamRepack || size <= targetBytes || size > targetBytes * _STREAM_REPACK_MAX_OVER) return null;
+    triedStreamRepack = true;
+    return _repackCompressStreams(buffer, targetBytes, signal);
+  };
   const attempt = async (index, step = _TARGET_LADDER[index]) => {
     const start = 5 + tried.length * 90 / (steps + 1);
     const label = t('prog_target_try', { n: tried.length + 1 });
@@ -2211,6 +2249,12 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
         && strongest.data.report?.imagesRecompressed === 0) {
       // This pass changed no images. Try lossless stream packing before
       // re-running the image ladder on the same near miss.
+      const packed = await tryStreamRepack(strongest.data.result);
+      if (packed) {
+        tried.push([0, packed.compressedSize]);
+        return { final: packed, data: { report: strongest.data.report }, prepXmp: strongest.prepXmp,
+          targetBytes, target: { met: true, lossless: true, step: 0, tried } };
+      }
       const repacked = await _runOptionalCompressCheck({
         fontRepackSource: strongest.data.result, fontRepackOriginal: original,
       }, targetBytes, signal, _FONT_REPACK_BUDGET_MS);
@@ -2372,6 +2416,17 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
       prepScans = check.keptCandidate ? qrFallback.prepScans : 0;
     }
   }
+  // Use the selected result after the readability and QR checks so a lossless
+  // retry cannot bypass either quality decision.
+  if (!qrProtected) {
+    const packed = await tryStreamRepack(final.result);
+    if (packed) {
+      final = packed;
+      floorStop = false;
+      tried.push([finalIndex, final.compressedSize]);
+    }
+  }
+
   // Near misses can reach a strict cap by trimming unused glyphs in the
   // already chosen result. Try it once, within a fixed time budget.
   if (!qrProtected && !file._signed && !file._decryptedBuffer

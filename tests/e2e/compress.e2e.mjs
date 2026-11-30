@@ -29,7 +29,7 @@
 
 import { chromium, devices } from 'playwright';
 import JSZip from 'jszip';
-import { PDFDocument, PDFName, StandardFonts, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject, PDFArray, decodePDFRawStream } from 'pdf-lib';
+import { PDFDocument, PDFName, StandardFonts, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject, PDFArray, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import zlib from 'zlib';
 import { randomBytes } from 'crypto';
 import fs from 'fs';
@@ -462,6 +462,52 @@ await test('a size reachable only below the readable floor: the user is asked â€
   if (!kept.verdict.includes('readable')) throw new Error(kept.verdict);
   const met = await photoToSize(file, kb, 'go');
   if (met.size > kb * 1000) throw new Error(`${met.size} bytes, over ${kb} KB`);
+});
+
+await test('a small target miss is repacked without changing the decoded page content', async () => {
+  const pdf = await PDFDocument.create();
+  const pdfPage = pdf.addPage();
+  pdfPage.drawText('Application number 12345678', { font: await pdf.embedFont(StandardFonts.Helvetica) });
+  const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let seed = 24681;
+  const character = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return alphabet[(seed >>> 26) % alphabet.length];
+  };
+  // A large Flate stream with predictor 1 is skipped by the standard
+  // stream pass. PDF comments leave the visible page and text unchanged.
+  const content = Buffer.from(Array.from({ length: 4800 }, (_, index) => {
+    const prefix = index % 3 === 0 ? 'application number and upload permit ' : '';
+    return `% ${prefix}${Array.from({ length: 75 }, character).join('')}\n`;
+  }).join(''));
+  const dict = pdf.context.obj({ Filter: 'FlateDecode', DecodeParms: { Predictor: 1 } });
+  pdfPage.node.addContentStream(pdf.context.register(PDFRawStream.of(dict, zlib.deflateSync(content, { level: 1 }))));
+  const input = Buffer.from(await pdf.save());
+  const limit = 286_000;
+  expect(input.length > limit).toBe(true);
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(BLOB_HOOK);
+    await page.goto(`${BASE_URL}/compress-pdf/`);
+    await page.setInputFiles('#fileInput', { name: 'near-limit.pdf', mimeType: 'application/pdf', buffer: input });
+    await setTargetKb(page, limit / 1000);
+    await Promise.all([
+      page.waitForRequest('**/js/vendor/qpdf/lib/qpdf.wasm'),
+      page.click('#mergeBtn'),
+    ]);
+    await page.waitForFunction(() => window.__blob, null, { timeout: 30000 });
+    const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await window.__blob.arrayBuffer())));
+    expect(bytes.length <= limit).toBe(true);
+    const original = await PDFDocument.load(input);
+    const output = await PDFDocument.load(Uint8Array.from(bytes));
+    expect(output.getPageCount()).toBe(original.getPageCount());
+    const streams = (doc) => doc.getPage(0).node.Contents().asArray()
+      .map(ref => Buffer.from(decodePDFRawStream(doc.context.lookup(ref)).decode()));
+    expect(Buffer.compare(Buffer.concat(streams(output)), Buffer.concat(streams(original)))).toBe(0);
+  } finally {
+    await context.close();
+  }
 });
 
 await test('a text scan under a tight size goes black and white at 200 dpi or more, not a 72 dpi JPEG (C37)', async () => {
