@@ -22,14 +22,14 @@
 //     batch: a plain-text first file flipped every file to Light (real
 //     report: a 21-file batch saved 1%). A batch must stay on Standard.
 //
-//  All fixtures are synthetic. Requires dist/ built and served at
+//  Requires dist/ built and served at
 //  PDFREE_BASE_URL (default http://localhost:8934).
 //  Run: node tests/e2e/compress.e2e.mjs
 // ============================================================
 
 import { chromium, devices } from 'playwright';
 import JSZip from 'jszip';
-import { PDFDocument, PDFName, StandardFonts, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } from 'pdf-lib';
+import { PDFDocument, PDFName, StandardFonts, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject, PDFArray, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import zlib from 'zlib';
 import { randomBytes } from 'crypto';
 import fs from 'fs';
@@ -375,7 +375,7 @@ await test('a clean text PDF compresses on the first click â€” the starred prese
 
 // "Fit into N MB/KB" (a person asked for 4 MB, 2026-11-13): the gentlest
 // setting whose file fits, the cost said; an unreachable size said plainly
-async function compressToSize(file, kb) {
+async function compressToSize(file, kb, inspect = null) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   try {
@@ -388,7 +388,7 @@ async function compressToSize(file, kb) {
     await page.waitForFunction(() => window.__blob, null, { timeout: 120000 });
     const size = await page.evaluate(() => window.__blob.size);
     const verdict = await page.locator('#targetVerdict').innerText();
-    return { size, verdict };
+    return { size, verdict, inspected: await inspect?.(page) };
   } finally {
     await context.close();
   }
@@ -464,6 +464,52 @@ await test('a size reachable only below the readable floor: the user is asked â€
   if (met.size > kb * 1000) throw new Error(`${met.size} bytes, over ${kb} KB`);
 });
 
+await test('a small target miss is repacked without changing the decoded page content', async () => {
+  const pdf = await PDFDocument.create();
+  const pdfPage = pdf.addPage();
+  pdfPage.drawText('Application number 12345678', { font: await pdf.embedFont(StandardFonts.Helvetica) });
+  const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let seed = 24681;
+  const character = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return alphabet[(seed >>> 26) % alphabet.length];
+  };
+  // A large Flate stream with predictor 1 is skipped by the standard
+  // stream pass. PDF comments leave the visible page and text unchanged.
+  const content = Buffer.from(Array.from({ length: 4800 }, (_, index) => {
+    const prefix = index % 3 === 0 ? 'application number and upload permit ' : '';
+    return `% ${prefix}${Array.from({ length: 75 }, character).join('')}\n`;
+  }).join(''));
+  const dict = pdf.context.obj({ Filter: 'FlateDecode', DecodeParms: { Predictor: 1 } });
+  pdfPage.node.addContentStream(pdf.context.register(PDFRawStream.of(dict, zlib.deflateSync(content, { level: 1 }))));
+  const input = Buffer.from(await pdf.save());
+  const limit = 286_000;
+  expect(input.length > limit).toBe(true);
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(BLOB_HOOK);
+    await page.goto(`${BASE_URL}/compress-pdf/`);
+    await page.setInputFiles('#fileInput', { name: 'near-limit.pdf', mimeType: 'application/pdf', buffer: input });
+    await setTargetKb(page, limit / 1000);
+    await Promise.all([
+      page.waitForRequest('**/js/vendor/qpdf/lib/qpdf.wasm'),
+      page.click('#mergeBtn'),
+    ]);
+    await page.waitForFunction(() => window.__blob, null, { timeout: 30000 });
+    const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await window.__blob.arrayBuffer())));
+    expect(bytes.length <= limit).toBe(true);
+    const original = await PDFDocument.load(input);
+    const output = await PDFDocument.load(Uint8Array.from(bytes));
+    expect(output.getPageCount()).toBe(original.getPageCount());
+    const streams = (doc) => doc.getPage(0).node.Contents().asArray()
+      .map(ref => Buffer.from(decodePDFRawStream(doc.context.lookup(ref)).decode()));
+    expect(Buffer.compare(Buffer.concat(streams(output)), Buffer.concat(streams(original)))).toBe(0);
+  } finally {
+    await context.close();
+  }
+});
+
 await test('a text scan under a tight size goes black and white at 200 dpi or more, not a 72 dpi JPEG (C37)', async () => {
   // Below 150 dpi a JPEG text page stops reading (scripts/bench/scan_floor.py);
   // in black and white it reads at 200 dpi and is no larger (2026-11-20)
@@ -524,6 +570,41 @@ await test('fit into a size: an unreachable size is said plainly and a file is s
 });
 
 const realCorpus = new URL('../corpus/real/', import.meta.url);
+
+await test('a near miss fits 1 MB after subsetting unused font glyphs', async () => {
+  const file = fileURLToPath(new URL('arxiv-2609.36833.pdf', realCorpus));
+  const { size, verdict } = await compressToSize(file, 1000);
+  if (size > 1_000_000 || !verdict.includes('fits')) throw new Error(`${size} bytes: ${verdict}`);
+});
+
+await test('lossless font and stream packing fits a tagged Korean PDF into 1 MB', async () => {
+  const file = fileURLToPath(new URL('wikipedia-ko-pdf.pdf', realCorpus));
+  const { size, verdict } = await compressToSize(file, 1000);
+  if (size > 1_000_000 || !verdict.includes('fits') || !verdict.includes('No quality lost')) {
+    throw new Error(`${size} bytes: ${verdict}`);
+  }
+});
+
+await test('vector packing fits 500 KB and retains the original arXiv stamp', async () => {
+  const file = fileURLToPath(new URL('arxiv-2609.36658.pdf', realCorpus));
+  const { size, verdict, inspected } = await compressToSize(file, 500, page => page.evaluate(async () => {
+    const { default: pdf } = await import('/js/vendor/mupdf-1.28.1/mupdf.js');
+    const document = pdf.Document.openDocument(await window.__blob.arrayBuffer(), 'application/pdf');
+    const first = document.loadPage(0);
+    const text = first.toStructuredText('preserve-whitespace');
+    try { return { pages: document.countPages(), text: text.asText() }; }
+    finally { text.destroy(); first.destroy(); document.destroy(); }
+  }));
+  if (size > 500_000 || !verdict.includes('fits') || inspected.pages !== 13
+      || !inspected.text.includes('arXiv:2609.36658v1')) throw new Error(`${size} bytes: ${verdict}`);
+});
+
+await test('a mixed illustrated scan fits into 500 KB', async () => {
+  const file = fileURLToPath(new URL('ia-goodytwoshoes00newyiala_bw.pdf', realCorpus));
+  const { size, verdict } = await compressToSize(file, 500);
+  if (size > 500_000 || !verdict.includes('fits')) throw new Error(`${size} bytes: ${verdict}`);
+});
+
 const realFiles = ['wikipedia-ar-pdf.pdf', 'irs-f1040-form.pdf'].map(corpusName => ({
   name: 'report.pdf',
   mimeType: 'application/pdf',
@@ -748,6 +829,51 @@ await test('target size keeps the tested 70 percent preset when it fits with hea
   testTargetSelection({ exactLimit: 500_000, fittingQuality: 0.70, fitBytes: 460_000,
     attempts: [0.30, null, 0.85, 0.80, 0.60, 0.75, 0.65, 0.70], dpi: 200 }));
 
+await test('target size fits a layered scan and keeps the OCR content and a bitonal ink mask', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      document.addEventListener('pdfree:success', ({ detail }) => { window.layeredResult = detail; });
+    });
+    await page.goto(`${BASE_URL}/compress-pdf/`);
+    const input = fileURLToPath(new URL('../corpus/real/ia-goodytwoshoes00newyiala_bw.pdf', import.meta.url));
+    await page.setInputFiles('#fileInput', input);
+    await page.locator('#compressTargetValue').waitFor();
+    await setTargetKb(page, 1000);
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.layeredResult, null, { timeout: 40000 });
+    const { report, pdf } = await page.evaluate(async () => {
+      const { compressionReport: report, blob } = window.layeredResult;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return { report, pdf: btoa(binary) };
+    });
+    expect(report.target.met).toBe(true);
+    expect(report.target.layeredScan).toBe(true);
+    const bytes = Buffer.from(pdf, 'base64');
+    expect(bytes.length <= 1_000_000).toBe(true);
+    const [original, revised] = await Promise.all([PDFDocument.load(fs.readFileSync(input)), PDFDocument.load(bytes)]);
+    expect(revised.getPageCount()).toBe(original.getPageCount());
+    const streamBytes = page => {
+      const parts = page.node.Contents();
+      const streams = parts instanceof PDFArray ? parts.asArray().map(ref => page.doc.context.lookup(ref)) : [parts];
+      return Buffer.concat(streams.map(stream => Buffer.from(decodePDFRawStream(stream).decode())));
+    };
+    for (const [i, p] of revised.getPages().entries()) {
+      expect(streamBytes(p).equals(streamBytes(original.getPage(i)))).toBe(true);
+    }
+    const bitonalMasks = revised.context.enumerateIndirectObjects().filter(([, object]) =>
+      object.dict?.get(PDFName.of('Subtype')) === PDFName.of('Image')
+      && object.dict.get(PDFName.of('BitsPerComponent'))?.asNumber?.() === 1);
+    expect(bitonalMasks.length).toBe(revised.getPageCount());
+    expect(bitonalMasks.some(([, object]) => object.dict.get(PDFName.of('Filter')) === PDFName.of('FlateDecode'))).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
+
 await test('mixed packet restores a sharper scan within budget and preserves the form', async () => {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   try {
@@ -958,6 +1084,90 @@ await test('a background tab whose worker goes quiet past 45 s still gets its fi
   } finally {
     await context.close();
   }
+});
+
+await test('the image pre-pass stays alive when its watchdog comes due in a hidden tab', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(BLOB_HOOK);
+    await page.addInitScript(() => {
+      let hidden = true;
+      const set = window.setTimeout.bind(window);
+      window.setTimeout = (fn, ms, ...args) => set(fn, hidden && ms === 60_000 ? 100 : ms, ...args);
+      Object.defineProperty(document, 'hidden', { get: () => hidden });
+      const NativeWorker = window.Worker;
+      let heldWorker;
+      window.Worker = class extends NativeWorker {
+        postMessage(message, transfer) {
+          if (!heldWorker && 'stripXmp' in message) {
+            heldWorker = this;
+            window.releasePrep = () => {
+              hidden = false;
+              document.dispatchEvent(new Event('visibilitychange'));
+              super.postMessage(message, transfer);
+            };
+            return;
+          }
+          super.postMessage(message, transfer);
+        }
+        terminate() {
+          if (this === heldWorker) window.prepTerminated = true;
+          super.terminate();
+        }
+      };
+    });
+    await page.goto(`${BASE_URL}/compress-pdf/`);
+    await page.setInputFiles('#fileInput', await photoPdf());
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.releasePrep);
+    await page.waitForTimeout(250);
+    expect(await page.evaluate(() => !!window.prepTerminated)).toBe(false);
+    await page.evaluate(() => window.releasePrep());
+    await page.waitForFunction(() => window.__blob);
+    expect(await page.evaluate(() => !!window.prepTerminated)).toBe(false);
+  } finally { await context.close(); }
+});
+
+await test('Screen & email shows final image progress and Cancel stops that worker before retry', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(BLOB_HOOK);
+    await page.addInitScript(() => {
+      const NativeWorker = window.Worker;
+      let heldWorker;
+      window.Worker = class extends NativeWorker {
+        postMessage(message, transfer) {
+          if (!heldWorker && message.orphans && message.screen) {
+            heldWorker = this;
+            window.screenStarted = true;
+            this.dispatchEvent(new MessageEvent('message', { data: { type: 'progress', done: 2, total: 3 } }));
+            return;
+          }
+          super.postMessage(message, transfer);
+        }
+        terminate() {
+          if (this === heldWorker) window.screenTerminated = true;
+          super.terminate();
+        }
+      };
+    });
+    await page.goto(`${BASE_URL}/compress-pdf/`);
+    await page.setInputFiles('#fileInput', await textPdfFile());
+    await page.click('label[data-preset="screen"]');
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.screenStarted);
+    const progress = await page.locator('#progressLabel').innerText();
+    const percentage = await page.locator('#progressFill').evaluate(el => el.style.width);
+    await page.click('#cancelBtn');
+    expect(await page.evaluate(() => !!window.screenTerminated)).toBe(true);
+    expect(await page.evaluate(() => !!window.__blob)).toBe(false);
+    if (!progress.includes('2 of 3')) throw new Error(`Expected the final image count, got ${progress}`);
+    expect(percentage).toBe('98%');
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.__blob);
+  } finally { await context.close(); }
 });
 
 // C38: the worker removes a page's /PieceInfo (an editor's private data) and

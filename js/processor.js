@@ -422,9 +422,9 @@ export async function doProcess(currentTool, extraParams = {}) {
   setFilesLocked(true);
   setButtonProcessing();
   setProgress(5, t('prog_reading'));
-  if (excelRun) showCancelBtn();
+  if (compressAbort || excelRun) showCancelBtn();
   await _warmPdfLib();
-  if (excelRun?.signal.aborted) return;
+  if (signal?.aborted || excelRun?.signal.aborted) return;
   startLongOpHint(12000);
   showCancelBtn();
 
@@ -1900,18 +1900,18 @@ function _compressPrep(buffer, file, preset, manual, onProgress = null) {
   _compressPrepXmp = 0;
   _compressPrepScans = 0;
   return new Promise((resolve, reject) => {
-    let timer;
+    let watchdog;
     let settled = false;
     function finish(callback, value) {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      watchdog?.stop();
       _compressPrepSettle = null;
       callback(value);
     }
     const settle = value => finish(resolve, value);
     const fallback = () => {
-      clearTimeout(timer);
+      watchdog?.stop();
       _compressPrepWorker?.terminate();
       _compressPrepWorker = null;
       _readCompressBuffer(file).then(settle, error => finish(reject, error));
@@ -1924,7 +1924,7 @@ function _compressPrep(buffer, file, preset, manual, onProgress = null) {
     // file can take longer than one watchdog period as a whole)
     _compressPrepWorker.onmessage = (e) => {
       if (e.data.type === 'progress') {
-        clearTimeout(timer); timer = setTimeout(fallback, _COMPRESS_PREP_TIMEOUT_MS);
+        watchdog.reset();
         // the bar moves through the pre-pass, 5 → 18 % (the main step starts at 18): it sat at
         // "Loading PDF..." 100 s on a 34 MB report, and people left there (2026-11-26)
         if (onProgress && e.data.total > 0) onProgress(5 + Math.round(13 * e.data.done / e.data.total), t('prog_compress_image', { n: e.data.done, total: e.data.total }));
@@ -1933,7 +1933,7 @@ function _compressPrep(buffer, file, preset, manual, onProgress = null) {
       _compressPrepXmp = e.data.xmp || 0; _compressPrepScans = e.data.d?.scans || 0; settle(e.data.result);
     };
     _compressPrepWorker.onerror   = fallback;
-    timer = setTimeout(fallback, _COMPRESS_PREP_TIMEOUT_MS);
+    watchdog = startWatchdog(fallback, _COMPRESS_PREP_TIMEOUT_MS);
     _compressPrepSettle = settle;
     // Light keeps every XMP, as handleCompress keeps the catalog's on Light.
     // CMYK Flate images re-deflated (lossless) on Standard/Maximum — never on a
@@ -2023,8 +2023,9 @@ async function _compressAttempt(original, file, step, options, signal, onProgres
     tool: 'compress', file: buffer,
     options: { ...options, preset, targetDpi: targetDpi ?? null, quality: quality ?? null },
   }, [buffer], onProgress, { signal, onScan, timeoutKey: 'err_compress_timeout' });
+  throwIfAborted(signal);
   if (!(data.result instanceof ArrayBuffer)) throw new Error('Unexpected result type from worker');
-  if (preset !== 'low') data.result = await _compressAfterWorker(data.result, step.screen);
+  if (preset !== 'low') data.result = await _compressAfterWorker(data.result, step.screen, signal, onProgress);
   throwIfAborted(signal);
   return { data: { ...data, compressedSize: data.result.byteLength }, prepXmp, prepScans };
 }
@@ -2035,7 +2036,7 @@ async function _compressAttempt(original, file, step, options, signal, onProgres
 // print PDFs passed (before the worker, its RGB pass would take them to 96 dpi).
 // A copy goes over, so a failure or a time-out keeps the worker's bytes;
 // never larger (the pass only answers smaller bytes).
-function _compressAfterWorker(buffer, screen) {
+function _compressAfterWorker(buffer, screen, signal, onProgress) {
   return new Promise(resolve => {
     let worker;
     let done = false;
@@ -2043,14 +2044,22 @@ function _compressAfterWorker(buffer, screen) {
       if (done) return;
       done = true;
       watchdog.stop();
+      signal.removeEventListener('abort', cancel);
       worker?.terminate();
       resolve(result);
     };
+    const cancel = () => finish(buffer);
     const watchdog = startWatchdog(() => finish(buffer), _COMPRESS_PREP_TIMEOUT_MS);
+    signal.addEventListener('abort', cancel, { once: true });
     try {
       worker = new Worker(new URL('./compressPrepWorker.js', import.meta.url));
       worker.onmessage = e => {
-        if (e.data.type === 'progress') { watchdog.reset(); return; }   // Screen & email works image by image
+        if (e.data.type === 'progress') {
+          watchdog.reset();
+          const { done: processed, total } = e.data;
+          if (total > 0) onProgress?.(96 + Math.round(3 * processed / total), t('prog_compress_image', { n: processed, total }));
+          return;
+        }
         finish(e.data.result instanceof ArrayBuffer && e.data.result.byteLength < buffer.byteLength ? e.data.result : buffer);
       };
       worker.onerror = () => finish(buffer);
@@ -2064,8 +2073,35 @@ function _compressAfterWorker(buffer, screen) {
 }
 
 const _PAGE_REFINE_BUDGET_MS = 750;
+const _FONT_SUBSET_BUDGET_MS = 1200;
+const _FONT_REPACK_BUDGET_MS = 4000;
+const _STREAM_REPACK_BUDGET_MS = 1000;
+const _STREAM_REPACK_MAX_OVER = 1.05;
+const _OUTLINE_BUDGET_MS = 4300;
+const _FONT_HINT_BUDGET_MS = 5000;
+const _VECTOR_BUDGET_MS = 4800;
 
-function _runOptionalCompressCheck(buffers, targetBytes, signal, budget) {
+function _isSkiaPdf(buffer) {
+  return new TextDecoder('ascii').decode(buffer.slice(0, 8192)).includes('Skia/PDF');
+}
+
+function _addFlateSavings(report, repacked) {
+  if (!repacked?.streams) return report;
+  return { ...report, flateStreamsRepacked: (report.flateStreamsRepacked || 0) + repacked.streams,
+    flateSavedBytes: (report.flateSavedBytes || 0) + repacked.savedBytes };
+}
+const _SCAN_LAYER_BUDGET_MS = 14000;
+const _SCAN_ILLUSTRATION_BUDGET_MS = 16500;
+
+function _mayCompressScanLayers(original, targetBytes) {
+  // This optional pass preserves high-resolution ink and targets layered scans.
+  if (original.byteLength > targetBytes * 4 || original.byteLength > 8 * MB) return false;
+  const header = new TextDecoder('ascii').decode(original);
+  return header.includes('/JPXDecode') && header.includes('/JBIG2Decode') && header.includes('/SMask');
+}
+
+function _runOptionalCompressWorker(url, signal, budget, post) {
+  if (signal.aborted) return Promise.resolve(null);
   return new Promise(resolve => {
     let worker;
     let timeout;
@@ -2077,18 +2113,45 @@ function _runOptionalCompressCheck(buffers, targetBytes, signal, budget) {
     };
     const cancel = () => finish(null);
     try {
-      worker = new Worker(new URL('./compressPageRefineWorker.js', import.meta.url));
+      worker = new Worker(url);
       worker.onmessage = ({ data }) => finish(data);
       worker.onerror = cancel;
       signal.addEventListener('abort', cancel, { once: true });
       timeout = setTimeout(cancel, budget);
-      const copies = Object.fromEntries(Object.entries(buffers).filter(([, bytes]) => bytes)
-        .map(([key, bytes]) => [key, bytes.slice(0)]));
-      worker.postMessage({ ...copies, targetBytes }, Object.values(copies));
+      post(worker);
     } catch {
       cancel();
     }
   });
+}
+
+function _runOptionalCompressCheck(buffers, targetBytes, signal, budget) {
+  return _runOptionalCompressWorker(new URL('./compressPageRefineWorker.js', import.meta.url), signal, budget, worker => {
+    const copies = Object.fromEntries(Object.entries(buffers).filter(([, bytes]) => bytes)
+      .map(([key, bytes]) => [key, bytes.slice(0)]));
+    worker.postMessage({ ...copies, targetBytes }, Object.values(copies));
+  });
+}
+
+async function _repackCompressStreams(buffer, targetBytes, signal) {
+  const response = await _runOptionalCompressWorker(
+    new URL('./qpdfWorker.js', import.meta.url), signal, _STREAM_REPACK_BUDGET_MS, worker => {
+      const input = buffer.slice(0);
+      worker.postMessage({
+        type: 'run',
+        qpdfJsUrl: new URL('./vendor/qpdf/lib/qpdf.js', import.meta.url).href,
+        wasmUrl: new URL('./vendor/qpdf/lib/qpdf.wasm', import.meta.url).href,
+        inputs: { 'in.pdf': input },
+        args: ['--object-streams=preserve', '--recompress-flate', '--compression-level=9', 'in.pdf', 'out.pdf'],
+        outputs: ['out.pdf'],
+      }, [input]);
+    });
+  throwIfAborted(signal);
+
+  // Warnings can indicate a repair or a stream that could not be decoded.
+  const output = response?.ok && response.exitCode === 0 && response.outputs?.['out.pdf'];
+  if (!(output instanceof Uint8Array) || !output.byteLength || output.byteLength > targetBytes) return null;
+  return { result: output.buffer, compressedSize: output.byteLength };
 }
 
 const _TARGET_CLEAR_MISS = 1.1;   // the strongest step over the target by more than this: out of reach
@@ -2115,6 +2178,14 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   let chosen = null;
   let qrFallback = null;
   const mayCheckQr = !file._signed && !file._decryptedBuffer && originalSize <= 16 * MB;
+  const canRepack = mayCheckQr && originalSize <= 8 * MB && options.preserveText && !options.removeWatermarks;
+  let triedStreamRepack = false;
+  const tryStreamRepack = (buffer) => {
+    const size = buffer.byteLength;
+    if (!canRepack || triedStreamRepack || size <= targetBytes || size > targetBytes * _STREAM_REPACK_MAX_OVER) return null;
+    triedStreamRepack = true;
+    return _repackCompressStreams(buffer, targetBytes, signal);
+  };
   const attempt = async (index, step = _TARGET_LADDER[index]) => {
     const start = 5 + tried.length * 90 / (steps + 1);
     const label = t('prog_target_try', { n: tried.length + 1 });
@@ -2135,11 +2206,90 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   // only a clear miss (over 10 %) ends the search here; a near one goes down
   // the ladder as before, the strongest pass kept for its last rung; a fit is
   // searched below.
+  let triedVector = false;
+  const tryVector = async (size, report, scans) => {
+    // Near misses can still benefit from the normal ladder and font packing.
+    if (triedVector || size <= targetBytes * 1.2 || size > targetBytes * 2.25 || originalSize > 2.2 * MB
+        || !options.preserveText || options.removeWatermarks || file._signed || file._decryptedBuffer
+        || scans || !report?.pages || _isSkiaPdf(original)) return null;
+    triedVector = true;
+    onProgress(90, t('prog_target_try', { n: tried.length + 1 }));
+    const vector = await _runOptionalCompressCheck({ vectorSource: original }, targetBytes, signal, _VECTOR_BUDGET_MS);
+    throwIfAborted(signal);
+    if (!(vector?.buffer instanceof ArrayBuffer) || vector.buffer.byteLength > targetBytes) return null;
+    const compressedSize = vector.buffer.byteLength;
+    const step = _TARGET_READABLE_FLOOR - 1;
+    tried.push([step, compressedSize]);
+    return { final: { result: vector.buffer, compressedSize },
+      data: { report: { pages: report.pages, useObjectStreams: true } }, prepXmp: 0, targetBytes,
+      target: { met: true, lossless: false, dpi: 150, quality: 0.60, heavy: false, step, tried } };
+  };
   let strongest = null;
+  if (originalSize > targetBytes && options.preserveText && !options.removeWatermarks && mayCheckQr
+      && _mayCompressScanLayers(original, targetBytes)) {
+    const label = t('prog_target_try', { n: 1 });
+    onProgress(5, label);
+    const budget = originalSize > targetBytes * 2 ? _SCAN_ILLUSTRATION_BUDGET_MS : _SCAN_LAYER_BUDGET_MS;
+    const layers = await _runOptionalCompressCheck({ scanLayers: original }, targetBytes, signal, budget);
+    throwIfAborted(signal);
+    if (layers?.buffer instanceof ArrayBuffer && layers.buffer.byteLength <= targetBytes) {
+      const compressedSize = layers.buffer.byteLength;
+      const data = { report: { useObjectStreams: true, imagesRecompressed: layers.replaced, imagesSavedBytes: layers.savedBytes } };
+      return { final: { result: layers.buffer, compressedSize }, data, prepXmp: 0, targetBytes,
+        target: { met: true, lossless: false, layeredScan: true, step: 0, tried: [[0, compressedSize]] } };
+    }
+  }
   if (originalSize > targetBytes) {
     strongest = await attempt(steps - 1);
     smallest = strongest;
-    if (strongest.data.compressedSize > targetBytes * _TARGET_CLEAR_MISS) chosen = strongest;
+    const size = strongest.data.compressedSize;
+    if (size > targetBytes * _TARGET_CLEAR_MISS) chosen = strongest;
+    else if (size > targetBytes && originalSize <= 8 * MB && options.preserveText && !options.removeWatermarks
+        && !file._signed && !file._decryptedBuffer && !strongest.prepScans
+        && strongest.data.report?.imagesRecompressed === 0) {
+      // This pass changed no images. Try lossless stream packing before
+      // re-running the image ladder on the same near miss.
+      const packed = await tryStreamRepack(strongest.data.result);
+      if (packed) {
+        tried.push([0, packed.compressedSize]);
+        return { final: packed, data: { report: strongest.data.report }, prepXmp: strongest.prepXmp,
+          targetBytes, target: { met: true, lossless: true, step: 0, tried } };
+      }
+      const repacked = await _runOptionalCompressCheck({
+        fontRepackSource: strongest.data.result, fontRepackOriginal: original,
+      }, targetBytes, signal, _FONT_REPACK_BUDGET_MS);
+      throwIfAborted(signal);
+      if (repacked?.buffer instanceof ArrayBuffer && repacked.buffer.byteLength <= targetBytes) {
+        const compressedSize = repacked.buffer.byteLength;
+        const report = _addFlateSavings(strongest.data.report, repacked.repacked);
+        tried.push([0, compressedSize]);
+        return { final: { result: repacked.buffer, compressedSize }, data: { report }, prepXmp: strongest.prepXmp,
+          targetBytes, target: { met: true, lossless: true, step: 0, tried } };
+      }
+    }
+    if (size > targetBytes * _TARGET_CLEAR_MISS && size <= targetBytes * 2
+        && targetBytes >= 500_000 && originalSize <= 8 * MB && options.preserveText && !options.removeWatermarks
+        && !file._signed && !file._decryptedBuffer && !strongest.prepScans
+        && strongest.data.report?.imagesRecompressed === 0) {
+      const outlines = _isSkiaPdf(original);
+      const request = outlines && size <= targetBytes * 1.5 ? { outlineSource: strongest.data.result }
+        : outlines ? null : { hintSource: strongest.data.result, hintOriginal: original };
+      if (request) {
+        const label = t('prog_target_try', { n: tried.length + 1 });
+        onProgress(90, label);
+        const compact = await _runOptionalCompressCheck(request, targetBytes, signal, outlines ? _OUTLINE_BUDGET_MS : _FONT_HINT_BUDGET_MS);
+        throwIfAborted(signal);
+        if (compact?.buffer instanceof ArrayBuffer && compact.buffer.byteLength <= targetBytes) {
+          const compressedSize = compact.buffer.byteLength;
+          const report = _addFlateSavings(strongest.data.report, compact.repacked);
+          tried.push([0, compressedSize]);
+          return { final: { result: compact.buffer, compressedSize }, data: { report }, prepXmp: strongest.prepXmp,
+            targetBytes, target: { met: true, lossless: false, fontOutlines: true, step: 0, tried } };
+        }
+      }
+    }
+    const vector = await tryVector(size, strongest.data.report, strongest.prepScans);
+    if (vector) return vector;
   }
 
   const missed = result => {   // a step that didn't fit, kept for the fallbacks below
@@ -2198,13 +2348,14 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   }
 
   if (!chosen) {
-    // Keep only the smallest result while searching. If the gentler fallback
-    // was discarded, reproduce it once to preserve the 3% quality tradeoff.
+    // If the gentler fallback is no longer in memory, reproduce it once to
+    // preserve the 3% quality tradeoff.
     const limit = smallest.data.compressedSize * 1.03;
     const [index] = tried.find(([, size]) => size <= limit);
     chosen = smallest;
     if (index !== smallest.index && smallest.data.compressedSize < originalSize) {
-      const gentler = await attempt(index);
+      const cached = [strongest, qrFallback].find(result => result?.index === index);
+      const gentler = cached ?? await attempt(index);
       if (gentler.data.compressedSize <= limit) chosen = gentler;
     }
   }
@@ -2213,7 +2364,9 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   // file; a size reachable only there is the user's call.
   let floorStop = false;
   if (ask && _belowReadable(chosen)) {
-    const readable = await attempt(_TARGET_READABLE_FLOOR - 1);
+    const readableIndex = _TARGET_READABLE_FLOOR - 1;
+    const cached = [qrFallback, smallest].find(result => result?.index === readableIndex);
+    const readable = cached ?? await attempt(readableIndex);
     const fits = chosen.data.compressedSize <= targetBytes;
     if (readable.data.compressedSize <= targetBytes) chosen = readable;
     else if (!fits || !await ask({ targetBytes, size: chosen.data.compressedSize, readableSize: readable.data.compressedSize })) {
@@ -2262,6 +2415,43 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
       prepXmp = check.keptCandidate ? qrFallback.prepXmp : 0;
       prepScans = check.keptCandidate ? qrFallback.prepScans : 0;
     }
+  }
+  // Use the selected result after the readability and QR checks so a lossless
+  // retry cannot bypass either quality decision.
+  if (!qrProtected) {
+    const packed = await tryStreamRepack(final.result);
+    if (packed) {
+      final = packed;
+      floorStop = false;
+      tried.push([finalIndex, final.compressedSize]);
+    }
+  }
+
+  // Near misses can reach a strict cap by trimming unused glyphs in the
+  // already chosen result. Try it once, within a fixed time budget.
+  if (!qrProtected && !file._signed && !file._decryptedBuffer
+      && final.compressedSize > targetBytes && final.compressedSize <= targetBytes * 1.1
+      && final.compressedSize <= 8 * MB) {
+    const subset = await _runOptionalCompressCheck({ fontSource: final.result }, targetBytes, signal, _FONT_SUBSET_BUDGET_MS);
+    throwIfAborted(signal);
+    if (subset?.buffer instanceof ArrayBuffer && subset.buffer.byteLength <= targetBytes) {
+      final = { result: subset.buffer, compressedSize: subset.buffer.byteLength };
+    }
+  }
+  if (!qrProtected && !file._signed && !file._decryptedBuffer && options.preserveText && !options.removeWatermarks
+      && targetBytes >= 500_000 && final.compressedSize > targetBytes && final.compressedSize <= targetBytes * 1.28
+      && data.report?.imagesRecompressed > 0) {
+    const compact = await _runOptionalCompressCheck({ hintSource: final.result }, targetBytes, signal, _FONT_HINT_BUDGET_MS);
+    throwIfAborted(signal);
+    if (compact?.buffer instanceof ArrayBuffer && compact.buffer.byteLength <= targetBytes) {
+      final = { result: compact.buffer, compressedSize: compact.buffer.byteLength };
+      data = { ...data, report: _addFlateSavings(data.report, compact.repacked) };
+      floorStop = false;
+    }
+  }
+  if (!qrProtected) {
+    const vector = await tryVector(final.compressedSize, data.report, prepScans);
+    if (vector) return vector;
   }
   const { targetDpi = null, quality = null } = finalStep;
   return { final, data, prepXmp, targetBytes, target: {
