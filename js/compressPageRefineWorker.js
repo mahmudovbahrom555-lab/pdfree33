@@ -299,6 +299,8 @@ async function repackFlate(doc) {
 }
 
 async function subsetFonts(buffer, targetBytes, original = null, trimHints = false) {
+  const started = performance.now();
+  const log = (...args) => console.log('[fontdiag]', Math.round(performance.now() - started), ...args);
   const { default: mupdf } = await import('./vendor/mupdf-1.28.1/mupdf.js');
   const bytes = new Uint8Array(buffer);
   const working = mupdf.Document.openDocument(bytes, 'application/pdf');
@@ -307,10 +309,13 @@ async function subsetFonts(buffer, targetBytes, original = null, trimHints = fal
     const trailer = working.getTrailer();
     const root = trailer.get('Root');
     if (!trailer.get('Encrypt').isNull() || !root.get('AcroForm').isNull() || !root.get('Perms').isNull()) return null;
+    log('loaded', bytes.length, targetBytes);
     working.subsetFonts();
+    log('subset');
     output = working.saveToBuffer('garbage=compact,compress,objstms');
     let repacked;
     const subsetSize = output.asUint8Array().length;
+    log('saved subset', subsetSize);
     if ((original || trimHints) && subsetSize > targetBytes) {
       // Re-encode the streams after saving all font edits into the document.
       const compact = mupdf.Document.openDocument(output.asUint8Array().slice(), 'application/pdf');
@@ -324,6 +329,7 @@ async function subsetFonts(buffer, targetBytes, original = null, trimHints = fal
           } finally { release(); }
         }
         repacked = await repackFlate(compact);
+        log('packed streams', JSON.stringify(repacked));
         if (!repacked.streams && !trimHints) return null;
         const result = compact.saveToBuffer('garbage=compact,compress,objstms');
         output.destroy();
@@ -331,15 +337,20 @@ async function subsetFonts(buffer, targetBytes, original = null, trimHints = fal
       } finally { compact.destroy(); }
     }
     const result = output.asUint8Array().slice();
+    log('packed size', result.byteLength);
     if (result.byteLength > targetBytes) return null;
     source = mupdf.Document.openDocument(original || bytes, 'application/pdf');
     candidate = mupdf.Document.openDocument(result, 'application/pdf');
     const pages = source.countPages();
     if (pages !== candidate.countPages()) return null;
     for (let i = 0; i < pages; i++) {
-      if (!samePage(source, candidate, i, mupdf)) return null;
+      if (!samePage(source, candidate, i, mupdf)) { log('page mismatch', i); return null; }
+      log('page passed', i);
     }
     return { buffer: result.buffer, repacked };
+  } catch (err) {
+    log('exception', err?.stack || err?.message);
+    return null;
   } finally {
     working.destroy(); output?.destroy(); source?.destroy(); candidate?.destroy();
   }
