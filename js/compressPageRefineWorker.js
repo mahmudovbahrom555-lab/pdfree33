@@ -13,7 +13,13 @@ const plainImageKeys = new Set([
 const decoder = new TextDecoder('ascii');
 
 function equalBytes(a, b) {
-  return a.length === b.length && a.every((byte, i) => byte === b[i]);
+  if (a.length !== b.length) return false;
+  // Page validation compares full rasters. A direct loop keeps the exact
+  // byte comparison without calling a predicate for every colour sample.
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
 }
 
 function referenceCounts(doc) {
