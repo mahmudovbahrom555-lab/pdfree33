@@ -375,7 +375,7 @@ await test('a clean text PDF compresses on the first click — the starred prese
 
 // "Fit into N MB/KB" (a person asked for 4 MB, 2026-11-13): the gentlest
 // setting whose file fits, the cost said; an unreachable size said plainly
-async function compressToSize(file, kb) {
+async function compressToSize(file, kb, inspect = null) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   try {
@@ -388,7 +388,7 @@ async function compressToSize(file, kb) {
     await page.waitForFunction(() => window.__blob, null, { timeout: 120000 });
     const size = await page.evaluate(() => window.__blob.size);
     const verdict = await page.locator('#targetVerdict').innerText();
-    return { size, verdict };
+    return { size, verdict, inspected: await inspect?.(page) };
   } finally {
     await context.close();
   }
@@ -537,6 +537,26 @@ await test('lossless font and stream packing fits a tagged Korean PDF into 1 MB'
   if (size > 1_000_000 || !verdict.includes('fits') || !verdict.includes('No quality lost')) {
     throw new Error(`${size} bytes: ${verdict}`);
   }
+});
+
+await test('vector packing fits 500 KB and retains the original arXiv stamp', async () => {
+  const file = fileURLToPath(new URL('arxiv-2609.36658.pdf', realCorpus));
+  const { size, verdict, inspected } = await compressToSize(file, 500, page => page.evaluate(async () => {
+    const { default: pdf } = await import('/js/vendor/mupdf-1.28.1/mupdf.js');
+    const document = pdf.Document.openDocument(await window.__blob.arrayBuffer(), 'application/pdf');
+    const first = document.loadPage(0);
+    const text = first.toStructuredText('preserve-whitespace');
+    try { return { pages: document.countPages(), text: text.asText() }; }
+    finally { text.destroy(); first.destroy(); document.destroy(); }
+  }));
+  if (size > 500_000 || !verdict.includes('fits') || inspected.pages !== 13
+      || !inspected.text.includes('arXiv:2609.36658v1')) throw new Error(`${size} bytes: ${verdict}`);
+});
+
+await test('a mixed illustrated scan fits into 500 KB', async () => {
+  const file = fileURLToPath(new URL('ia-goodytwoshoes00newyiala_bw.pdf', realCorpus));
+  const { size, verdict } = await compressToSize(file, 500);
+  if (size > 500_000 || !verdict.includes('fits')) throw new Error(`${size} bytes: ${verdict}`);
 });
 
 const realFiles = ['wikipedia-ar-pdf.pdf', 'irs-f1040-form.pdf'].map(corpusName => ({

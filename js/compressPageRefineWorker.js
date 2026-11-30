@@ -203,7 +203,15 @@ async function checkQr({ original, base, larger }) {
   return { buffer: keptCandidate ? larger : original, qrProtected: true, keptCandidate };
 }
 
-function samePage(source, candidate, index, mupdf) {
+function sameLinks(a, b) {
+  const before = a.getLinks(), after = b.getLinks();
+  try {
+    return before.length === after.length && before.every((link, i) =>
+      link.getURI() === after[i].getURI() && link.getBounds().every((value, j) => value === after[i].getBounds()[j]));
+  } finally { before.forEach(link => link.destroy()); after.forEach(link => link.destroy()); }
+}
+
+function samePage(source, candidate, index, mupdf, compareTiles = null) {
   const a = source.loadPage(index);
   const b = candidate.loadPage(index);
   let textA, textB, rasterA, rasterB;
@@ -212,19 +220,44 @@ function samePage(source, candidate, index, mupdf) {
     const otherBounds = b.getBounds();
     if (bounds.some((value, i) => value !== otherBounds[i])) return false;
     const [left, top, right, bottom] = bounds;
-    const scale = 96 / 72;
+    const scale = (compareTiles ? 60 : 96) / 72;
     if ((right - left) * (bottom - top) * scale ** 2 > 3_000_000) return false;
     const matrix = mupdf.Matrix.scale(scale, scale);
     textA = a.toStructuredText('preserve-whitespace');
     textB = b.toStructuredText('preserve-whitespace');
-    if (textA.asText() !== textB.asText()) return false;
+    if (textA.asText() !== textB.asText() || !sameLinks(a, b)) return false;
     rasterA = a.toPixmap(matrix, mupdf.ColorSpace.DeviceRGB, false, true);
     rasterB = b.toPixmap(matrix, mupdf.ColorSpace.DeviceRGB, false, true);
-    return equalBytes(rasterA.getPixels(), rasterB.getPixels());
+    return compareTiles ? compareTiles(rasterA, rasterB) : equalBytes(rasterA.getPixels(), rasterB.getPixels());
   } finally {
     textA?.destroy(); textB?.destroy(); rasterA?.destroy(); rasterB?.destroy();
     a.destroy(); b.destroy();
   }
+}
+
+async function inflateWithin(bytes, limit) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+  const chunks = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      length += value.length;
+      if (length > limit) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const decoded = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    decoded.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return decoded;
 }
 
 // A bounded lossless pass. Keep the encoded pixels, predictors and other
@@ -246,8 +279,10 @@ async function repackFlate(doc) {
         if (filter.asName() !== 'FlateDecode' || ['XRef', 'ObjStm'].includes(type.asName())) continue;
         raw = stream.readRawStream();
         const bytes = raw.asUint8Array();
-        if (bytes.length < 64 || bytes.length > 32_768) continue;
-        const decoded = unzlib(bytes);
+        if (bytes.length < 64 || bytes.length > 128_000) continue;
+        const decoded = bytes.length <= 32_768
+          ? unzlib(bytes) : await inflateWithin(bytes, Math.min(2_000_000, 12_000_000 - decodedBytes));
+        if (!decoded) continue;
         decodedBytes += decoded.length;
         if (decodedBytes > 12_000_000) break;
         const packed = zlib(decoded, 12);
@@ -263,7 +298,7 @@ async function repackFlate(doc) {
   } finally { release(); }
 }
 
-async function subsetFonts(buffer, targetBytes, original = null) {
+async function subsetFonts(buffer, targetBytes, original = null, trimHints = false) {
   const { default: mupdf } = await import('./vendor/mupdf-1.28.1/mupdf.js');
   const bytes = new Uint8Array(buffer);
   const working = mupdf.Document.openDocument(bytes, 'application/pdf');
@@ -275,12 +310,21 @@ async function subsetFonts(buffer, targetBytes, original = null) {
     working.subsetFonts();
     output = working.saveToBuffer('garbage=compact,compress,objstms');
     let repacked;
-    if (original && output.asUint8Array().length > targetBytes) {
+    const subsetSize = output.asUint8Array().length;
+    if ((original || trimHints) && subsetSize > targetBytes) {
       // Re-encode the streams after saving all font edits into the document.
       const compact = mupdf.Document.openDocument(output.asUint8Array().slice(), 'application/pdf');
       try {
+        if (trimHints) {
+          const { trimTrueTypeHints } = await import('./compressTrueTypeFonts.js');
+          const { init, zlib, release } = await import('./vendor/libdeflate-1.0.0/index.js');
+          await init();
+          try {
+            if (!trimTrueTypeHints(compact, bytes => zlib(bytes, 12), subsetSize - targetBytes)) return null;
+          } finally { release(); }
+        }
         repacked = await repackFlate(compact);
-        if (!repacked.streams) return null;
+        if (!repacked.streams && !trimHints) return null;
         const result = compact.saveToBuffer('garbage=compact,compress,objstms');
         output.destroy();
         output = result;
@@ -301,6 +345,25 @@ async function subsetFonts(buffer, targetBytes, original = null) {
   }
 }
 
+async function compactOutlines(buffer, targetBytes) {
+  const [{ default: mupdf }, { compactType3Fonts }, { sameRasterTiles }] = await Promise.all([
+    import('./vendor/mupdf-1.28.1/mupdf.js'), import('./compressType3Fonts.js'), import('./compressScanLayers.js'),
+  ]);
+  const result = await compactType3Fonts(buffer, self.PDFLib, mupdf);
+  if (!result || result.byteLength > targetBytes) return null;
+  const source = mupdf.Document.openDocument(buffer, 'application/pdf');
+  let candidate;
+  try {
+    candidate = mupdf.Document.openDocument(result, 'application/pdf');
+    const pages = source.countPages();
+    if (pages !== candidate.countPages()) return null;
+    for (let i = 0; i < pages; i++) {
+      if (!samePage(source, candidate, i, mupdf, sameRasterTiles)) return null;
+    }
+    return { buffer: result.buffer };
+  } finally { source.destroy(); candidate?.destroy(); }
+}
+
 self.onmessage = async ({ data }) => {
   let result = null;
   try {
@@ -310,6 +373,14 @@ self.onmessage = async ({ data }) => {
       result = await compressScanLayers(data.scanLayers, data.targetBytes, self.PDFLib, referenceCounts,
         self.cmykD.matchesJpxHeader, async () => (await import('./vendor/mupdf-1.28.1/mupdf.js')).default);
     } else if (data.fontRepackSource) result = await subsetFonts(data.fontRepackSource, data.targetBytes, data.fontRepackOriginal);
+    else if (data.hintSource) result = await subsetFonts(data.hintSource, data.targetBytes, data.hintOriginal, true);
+    else if (data.outlineSource) result = await compactOutlines(data.outlineSource, data.targetBytes);
+    else if (data.vectorSource) {
+      const [{ default: mupdf }, { compactVectorPdf }] = await Promise.all([
+        import('./vendor/mupdf-1.28.1/mupdf.js'), import('./compressVectorPdf.js'),
+      ]);
+      result = await compactVectorPdf(data.vectorSource, data.targetBytes, mupdf);
+    }
     else if (data.fontSource) result = await subsetFonts(data.fontSource, data.targetBytes);
     else if (data.original) result = await checkQr(data);
     else result = await refine(data.base, data.larger, data.targetBytes);

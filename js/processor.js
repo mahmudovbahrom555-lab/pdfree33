@@ -2075,12 +2075,25 @@ function _compressAfterWorker(buffer, screen, signal, onProgress) {
 const _PAGE_REFINE_BUDGET_MS = 750;
 const _FONT_SUBSET_BUDGET_MS = 1200;
 const _FONT_REPACK_BUDGET_MS = 4000;
+const _OUTLINE_BUDGET_MS = 4300;
+const _FONT_HINT_BUDGET_MS = 5000;
+const _VECTOR_BUDGET_MS = 4800;
+
+function _isSkiaPdf(buffer) {
+  return new TextDecoder('ascii').decode(buffer.slice(0, 8192)).includes('Skia/PDF');
+}
+
+function _addFlateSavings(report, repacked) {
+  if (!repacked?.streams) return report;
+  return { ...report, flateStreamsRepacked: (report.flateStreamsRepacked || 0) + repacked.streams,
+    flateSavedBytes: (report.flateSavedBytes || 0) + repacked.savedBytes };
+}
 const _SCAN_LAYER_BUDGET_MS = 14000;
+const _SCAN_ILLUSTRATION_BUDGET_MS = 16500;
 
 function _mayCompressScanLayers(original, targetBytes) {
-  // Layered scans that need more than a 2:1 reduction stay on the existing
-  // ladder. This optional pass preserves the high-resolution ink mask.
-  if (original.byteLength > targetBytes * 2 || original.byteLength > 8 * MB) return false;
+  // This optional pass preserves high-resolution ink and targets layered scans.
+  if (original.byteLength > targetBytes * 4 || original.byteLength > 8 * MB) return false;
   const header = new TextDecoder('ascii').decode(original);
   return header.includes('/JPXDecode') && header.includes('/JBIG2Decode') && header.includes('/SMask');
 }
@@ -2155,12 +2168,31 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
   // only a clear miss (over 10 %) ends the search here; a near one goes down
   // the ladder as before, the strongest pass kept for its last rung; a fit is
   // searched below.
+  let triedVector = false;
+  const tryVector = async (size, report, scans) => {
+    // Near misses can still benefit from the normal ladder and font packing.
+    if (triedVector || size <= targetBytes * 1.2 || size > targetBytes * 2.25 || originalSize > 2.2 * MB
+        || !options.preserveText || options.removeWatermarks || file._signed || file._decryptedBuffer
+        || scans || !report?.pages || _isSkiaPdf(original)) return null;
+    triedVector = true;
+    onProgress(90, t('prog_target_try', { n: tried.length + 1 }));
+    const vector = await _runOptionalCompressCheck({ vectorSource: original }, targetBytes, signal, _VECTOR_BUDGET_MS);
+    throwIfAborted(signal);
+    if (!(vector?.buffer instanceof ArrayBuffer) || vector.buffer.byteLength > targetBytes) return null;
+    const compressedSize = vector.buffer.byteLength;
+    const step = _TARGET_READABLE_FLOOR - 1;
+    tried.push([step, compressedSize]);
+    return { final: { result: vector.buffer, compressedSize },
+      data: { report: { pages: report.pages, useObjectStreams: true } }, prepXmp: 0, targetBytes,
+      target: { met: true, lossless: false, dpi: 150, quality: 0.60, heavy: false, step, tried } };
+  };
   let strongest = null;
   if (originalSize > targetBytes && options.preserveText && !options.removeWatermarks && mayCheckQr
       && _mayCompressScanLayers(original, targetBytes)) {
     const label = t('prog_target_try', { n: 1 });
     onProgress(5, label);
-    const layers = await _runOptionalCompressCheck({ scanLayers: original }, targetBytes, signal, _SCAN_LAYER_BUDGET_MS);
+    const budget = originalSize > targetBytes * 2 ? _SCAN_ILLUSTRATION_BUDGET_MS : _SCAN_LAYER_BUDGET_MS;
+    const layers = await _runOptionalCompressCheck({ scanLayers: original }, targetBytes, signal, budget);
     throwIfAborted(signal);
     if (layers?.buffer instanceof ArrayBuffer && layers.buffer.byteLength <= targetBytes) {
       const compressedSize = layers.buffer.byteLength;
@@ -2185,16 +2217,35 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
       throwIfAborted(signal);
       if (repacked?.buffer instanceof ArrayBuffer && repacked.buffer.byteLength <= targetBytes) {
         const compressedSize = repacked.buffer.byteLength;
-        const report = { ...strongest.data.report };
-        if (repacked.repacked) {
-          report.flateStreamsRepacked += repacked.repacked.streams;
-          report.flateSavedBytes += repacked.repacked.savedBytes;
-        }
+        const report = _addFlateSavings(strongest.data.report, repacked.repacked);
         tried.push([0, compressedSize]);
         return { final: { result: repacked.buffer, compressedSize }, data: { report }, prepXmp: strongest.prepXmp,
           targetBytes, target: { met: true, lossless: true, step: 0, tried } };
       }
     }
+    if (size > targetBytes * _TARGET_CLEAR_MISS && size <= targetBytes * 2
+        && targetBytes >= 500_000 && originalSize <= 8 * MB && options.preserveText && !options.removeWatermarks
+        && !file._signed && !file._decryptedBuffer && !strongest.prepScans
+        && strongest.data.report?.imagesRecompressed === 0) {
+      const outlines = _isSkiaPdf(original);
+      const request = outlines && size <= targetBytes * 1.5 ? { outlineSource: strongest.data.result }
+        : outlines ? null : { hintSource: strongest.data.result, hintOriginal: original };
+      if (request) {
+        const label = t('prog_target_try', { n: tried.length + 1 });
+        onProgress(90, label);
+        const compact = await _runOptionalCompressCheck(request, targetBytes, signal, outlines ? _OUTLINE_BUDGET_MS : _FONT_HINT_BUDGET_MS);
+        throwIfAborted(signal);
+        if (compact?.buffer instanceof ArrayBuffer && compact.buffer.byteLength <= targetBytes) {
+          const compressedSize = compact.buffer.byteLength;
+          const report = _addFlateSavings(strongest.data.report, compact.repacked);
+          tried.push([0, compressedSize]);
+          return { final: { result: compact.buffer, compressedSize }, data: { report }, prepXmp: strongest.prepXmp,
+            targetBytes, target: { met: true, lossless: false, fontOutlines: true, step: 0, tried } };
+        }
+      }
+    }
+    const vector = await tryVector(size, strongest.data.report, strongest.prepScans);
+    if (vector) return vector;
   }
 
   const missed = result => {   // a step that didn't fit, kept for the fallbacks below
@@ -2331,6 +2382,21 @@ async function _compressToTarget(file, original, originalSize, targetBytes, opti
     if (subset?.buffer instanceof ArrayBuffer && subset.buffer.byteLength <= targetBytes) {
       final = { result: subset.buffer, compressedSize: subset.buffer.byteLength };
     }
+  }
+  if (!qrProtected && !file._signed && !file._decryptedBuffer && options.preserveText && !options.removeWatermarks
+      && targetBytes >= 500_000 && final.compressedSize > targetBytes && final.compressedSize <= targetBytes * 1.28
+      && data.report?.imagesRecompressed > 0) {
+    const compact = await _runOptionalCompressCheck({ hintSource: final.result }, targetBytes, signal, _FONT_HINT_BUDGET_MS);
+    throwIfAborted(signal);
+    if (compact?.buffer instanceof ArrayBuffer && compact.buffer.byteLength <= targetBytes) {
+      final = { result: compact.buffer, compressedSize: compact.buffer.byteLength };
+      data = { ...data, report: _addFlateSavings(data.report, compact.repacked) };
+      floorStop = false;
+    }
+  }
+  if (!qrProtected) {
+    const vector = await tryVector(final.compressedSize, data.report, prepScans);
+    if (vector) return vector;
   }
   const { targetDpi = null, quality = null } = finalStep;
   return { final, data, prepXmp, targetBytes, target: {

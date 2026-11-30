@@ -1201,6 +1201,15 @@ def _copy_quick_edit_dependencies(out_dir):
             shutil.copyfile(source, os.path.join(target, os.path.basename(name)))
 
 
+    ghostscript = os.path.join(ROOT, 'node_modules', '@wasmedia', 'wghostscript')
+    if not os.path.isfile(os.path.join(ghostscript, 'dist', 'wghostscript.wasm')):
+        raise RuntimeError('Missing @wasmedia/wghostscript build asset. Run npm ci before building.')
+    target = os.path.join(out_dir, 'js', 'vendor', 'wghostscript-0.2.0')
+    shutil.copytree(os.path.join(ghostscript, 'dist'), target, ignore=shutil.ignore_patterns('*.map', '*.d.ts'))
+    for name in ('LICENSE', 'README.md', 'package.json'):
+        shutil.copyfile(os.path.join(ghostscript, name), os.path.join(target, name))
+
+
 def _should_skip(name, is_dir):
     if is_dir:
         return name in SKIP_DIRS

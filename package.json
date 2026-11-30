@@ -78,6 +78,7 @@
   "type": "module",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@wasmedia/wghostscript": "0.2.0",
     "@xmldom/xmldom": "^0.9.8",
     "docx": "^8.5.0",
     "eslint": "^10.14.0",

@@ -3,6 +3,10 @@
 // while reducing the resolution of the JPEG 2000 colour behind and under it.
 const BACKGROUND_DPI = 80;
 const INK_DPI = 200;
+const INK_COLOR_DPI = 48;
+const ILLUSTRATION_DPI = 70;
+const CAPTION_DPI = 135;
+const CAPTION_BAND_FRACTION = 0.105;
 const JPEG_QUALITY = 36;
 const MAX_IMAGE_PIXELS = 12_000_000;
 const jpegKeys = new Set([
@@ -63,7 +67,10 @@ function pageLayers(pdf, page, counts, lib, checkJpxHeader) {
       || dict.get(name('BitsPerComponent'))?.asNumber?.() !== 1 || dict.keys().some(key => !maskKeys.has(key.toString()))
       || decode?.size() !== 2 || decode.get(0)?.asNumber?.() !== 1 || decode.get(1)?.asNumber?.() !== 0) return null;
   mask.colors = 1;
-  return { layers, mask, width, height, hasText: !!fonts?.entries().length };
+  const hasText = !!fonts?.entries().length;
+  const prefix = content.slice(0, paint.index).trim();
+  const imageOnly = !hasText && (!prefix || /^q\s+BT\s+0\s+[\d.]+\s+Td\s+ET\s+Q\s+q\s+3\s+Tr\s+[\d.]+\s+0\s+0\s+[\d.]+\s+0\s+0\s+cm\s+Q$/.test(prefix));
+  return { layers, mask, width, height, hasText, imageOnly };
 }
 
 function averagePixels(source, width, height) {
@@ -120,7 +127,51 @@ function encodeLayer(doc, mupdf, layer, width, height, isMask, deflate) {
   } finally { resized?.destroy(); source?.destroy(); image.destroy(); object.destroy(); }
 }
 
-function tileDelta(a, b) {
+function encodeIllustration(page, mupdf, color, width, height) {
+  const space = color === 1 ? mupdf.ColorSpace.DeviceGray : mupdf.ColorSpace.DeviceRGB;
+  const scale = CAPTION_DPI / 72;
+  const original = page.toPixmap(mupdf.Matrix.scale(scale, scale), space, false, false);
+  try {
+    const w = original.getWidth(), h = original.getHeight();
+    const edge = Math.max(1, Math.round(h * CAPTION_BAND_FRACTION));
+    if (2 * edge >= h) return null;
+    const low = page.toPixmap(mupdf.Matrix.scale(ILLUSTRATION_DPI / 72, ILLUSTRATION_DPI / 72), space, false, false);
+    let base;
+    try { base = { jpeg: low.asJPEG(34).slice(), w: low.getWidth(), h: low.getHeight(), height, y: 0 }; }
+    finally { low.destroy(); }
+    const edges = [[0, edge], [h - edge, h]].map(([start, end]) => {
+      const rows = end - start;
+      const clip = new mupdf.Pixmap(space, [0, 0, w, rows], false);
+      try {
+        const stride = original.getStride();
+        // Wasm memory can grow while allocating the low resolution render.
+        clip.getPixels().set(original.getPixels().subarray(start * stride, end * stride));
+        return { jpeg: clip.asJPEG(47).slice(), w, h: rows,
+          height: rows / h * height, y: (h - end) / h * height };
+      } finally { clip.destroy(); }
+    });
+    const parts = [base, ...edges];
+    return { parts, total: parts.reduce((sum, part) => sum + part.jpeg.length, 0), width };
+  } finally { original.destroy(); }
+}
+
+function replaceIllustration(doc, page, { parts, width }, color) {
+  const xobjects = doc.newDictionary();
+  const commands = parts.map(({ jpeg, w, h, height, y }, i) => {
+    const key = `ScanBand${i}`;
+    const ref = doc.addRawStream(jpeg, {
+      Type: doc.newName('XObject'), Subtype: doc.newName('Image'), Filter: doc.newName('DCTDecode'),
+      Width: w, Height: h, BitsPerComponent: 8, ColorSpace: doc.newName(color === 1 ? 'DeviceGray' : 'DeviceRGB'),
+    });
+    xobjects.put(key, ref);
+    return `q ${width} 0 0 ${height.toFixed(6)} 0 ${y.toFixed(6)} cm /${key} Do Q`;
+  });
+  page.put('Resources', { XObject: xobjects });
+  page.put('Contents', doc.addStream(new TextEncoder().encode(commands.join('\n')), {}));
+}
+
+export function sameRasterTiles(a, b) {
+  if (a.getWidth() !== b.getWidth() || a.getHeight() !== b.getHeight()) return false;
   const width = a.getWidth(), height = a.getHeight(), stride = a.getStride();
   const before = a.getPixels(), after = b.getPixels();
   for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
@@ -156,7 +207,7 @@ function sameScanPages(original, result, mupdf) {
         if (textA.asText() !== textB.asText()) return false;
         rasterA = a.toPixmap(matrix, mupdf.ColorSpace.DeviceRGB, false, true);
         rasterB = b.toPixmap(matrix, mupdf.ColorSpace.DeviceRGB, false, true);
-        if (rasterA.getWidth() !== rasterB.getWidth() || rasterA.getHeight() !== rasterB.getHeight() || !tileDelta(rasterA, rasterB)) return false;
+        if (!sameRasterTiles(rasterA, rasterB)) return false;
       } finally { textA?.destroy(); textB?.destroy(); rasterA?.destroy(); rasterB?.destroy(); a.destroy(); b.destroy(); }
     }
     return true;
@@ -171,14 +222,32 @@ export async function compressScanLayers(buffer, targetBytes, lib, countReferenc
   const counts = countReferences(pdf);
   const pages = pdf.getPages().map(page => pageLayers(pdf, page, counts, lib, checkJpxHeader));
   if (pages.some(page => !page) || pages.filter(page => page.hasText).length * 2 < pages.length) return null;
+  const seen = new Set(pages.flatMap(({ layers, mask }) => [...layers, mask].map(layer => layer.ref.tag)));
+  if (seen.size !== pages.length * 3) return null;
+  const tight = buffer.byteLength > targetBytes * 2;
+  if (tight && !pages.some(page => page.imageOnly)) return null;
   const mupdf = await loadMuPdf();
   const doc = mupdf.Document.openDocument(buffer, 'application/pdf');
   let output, replaced = 0, savedBytes = 0;
   try {
-    for (const { layers, mask, width, height } of pages) {
+    for (const [index, { layers, mask, width, height, imageOnly }] of pages.entries()) {
+      if (tight && imageOnly) {
+        const page = doc.loadPage(index);
+        try {
+          const color = layers[0].colors;
+          const illustration = encodeIllustration(page, mupdf, color, width, height);
+          const oldSize = [...layers, mask].reduce((sum, layer) => sum + layer.stream.getContentsSize(), 0);
+          if (illustration && illustration.total < oldSize) {
+            replaceIllustration(doc, doc.findPage(index), illustration, color);
+            savedBytes += oldSize - illustration.total;
+            replaced += layers.length;
+            continue;
+          }
+        } finally { page.destroy(); }
+      }
       for (const layer of [...layers, mask]) {
         const isMask = layer === mask;
-        const dpi = isMask ? INK_DPI : BACKGROUND_DPI;
+        const dpi = isMask ? INK_DPI : tight && layer === layers[1] ? INK_COLOR_DPI : BACKGROUND_DPI;
         const scale = dpi / Math.min(layer.width * 72 / width, layer.height * 72 / height);
         if (scale >= 0.95) continue;
         const w = Math.max(1, Math.round(layer.width * scale)), h = Math.max(1, Math.round(layer.height * scale));
