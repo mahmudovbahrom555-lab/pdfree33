@@ -4,6 +4,7 @@
 import { loadPdfJs }  from './pdf2jpgUI.js';
 import { showToast, showCancelBtn, hideCancelBtn } from './ui.js';
 import { trackToolStart, trackToolSuccess, trackToolError } from './analytics.js';
+import { t, tp } from './i18n.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const RENDER_SCALE   = 1.5;
@@ -58,12 +59,12 @@ export function cancelCompare() {
   const summary = document.getElementById('compareSummary');
   if (summary) {
     summary.insertAdjacentHTML('afterbegin',
-      '<div style="margin-bottom:8px;font-size:13px;color:var(--text2);">Comparison cancelled — showing pages compared so far.</div>');
+      `<div style="margin-bottom:8px;font-size:13px;color:var(--text2);">${_esc(t('cmpx_cancelled_so_far'))}</div>`);
   } else {
     const el = document.getElementById('compareOptions');
     if (el) _renderInitUI(el);
   }
-  showToast('Comparison cancelled.');
+  showToast(t('cmpx_cancelled'));
 }
 
 export function hideCompareOptions() {
@@ -102,18 +103,18 @@ export function getCompareParams() {
 function _renderInitUI(container) {
   const count = _files.length;
   if (count === 0) {
-    container.innerHTML = _infoBoxHTML('Drop two PDF files above to compare them.');
+    container.innerHTML = _infoBoxHTML(_esc(t('cmpx_drop_two')));
     return;
   }
   if (count === 1) {
     container.innerHTML = _infoBoxHTML(
-      `<strong>${_esc(_files[0].name)}</strong> loaded — drop or add a second PDF to compare.`
+      _esc(t('cmpx_one_loaded', { name: '\u0001' })).replace('\u0001', `<strong>${_esc(_files[0].name)}</strong>`)
     );
     return;
   }
   container.innerHTML = `
     <div style="padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface);">
-      <p style="margin:0 0 8px;font-size:13px;color:var(--text2);font-weight:600;">Ready to compare:</p>
+      <p style="margin:0 0 8px;font-size:13px;color:var(--text2);font-weight:600;">${_esc(t('cmpx_ready'))}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
         <span style="padding:4px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--text);">📄 ${_esc(_truncName(_files[0].name))}</span>
         <span style="padding:4px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--text);">📄 ${_esc(_truncName(_files[1].name))}</span>
@@ -132,7 +133,7 @@ function _bindCompareBtn() {
     const mode = btn.dataset.mode || 'process';
     if (mode === 'reset') return;
     if (_files.length < 2) {
-      showToast('Please select two PDF files to compare.');
+      showToast(t('cmpx_need_two'));
       e.stopImmediatePropagation();
       return;
     }
@@ -151,7 +152,7 @@ function _bindCompareBtn() {
     } catch (err) {
       if (!_cancelled) {
         trackToolError('compare', 'compare_failed');
-        showToast('Error: ' + err.message);
+        showToast(t('cmpx_error', { msg: err.message }));
       }
     } finally {
       _running = false;
@@ -172,10 +173,10 @@ async function _runCompare() {
   _changedPageIndices = [];
   _navIdx             = -1;
 
-  _updateProgress(5, 'Loading PDF.js…');
+  _updateProgress(5, t('cmpx_opening'));
   await loadPdfJs();
 
-  _updateProgress(10, 'Opening PDFs…');
+  _updateProgress(10, t('cmpx_opening'));
   // Sequential so password dialogs never overlap
   const doc1 = await _openPdf(_files[0]);
   if (_cancelled) return;
@@ -200,7 +201,7 @@ async function _runCompare() {
     if (_cancelled) break;
 
     const pct = 15 + Math.round((i - 1) / maxPages * 75);
-    _updateProgress(pct, `Comparing page ${i} of ${maxPages}…`);
+    _updateProgress(pct, t('cmpx_comparing', { i, n: maxPages }));
 
     // Render both pages in parallel
     const [canvasLeft, canvasRight] = await Promise.all([
@@ -234,8 +235,8 @@ async function _runCompare() {
     // Time estimate
     const elapsed   = Date.now() - _startTime;
     const remaining = Math.round((maxPages - i) * (elapsed / i) / 1000);
-    const timeHint  = maxPages > i && remaining > 0 ? ` · ~${remaining}s left` : '';
-    _updateProgress(15 + Math.round(i / maxPages * 75), `Compared ${i} of ${maxPages}${timeHint}`);
+    const timeHint  = maxPages > i && remaining > 0 ? t('cmpx_time_left', { s: remaining }) : '';
+    _updateProgress(15 + Math.round(i / maxPages * 75), t('cmpx_compared', { i, n: maxPages }) + timeHint);
 
     // Yield: let browser paint the card before starting the next diff
     await new Promise(r => setTimeout(r, 0));
@@ -245,10 +246,10 @@ async function _runCompare() {
   doc2.destroy();
 
   if (!_cancelled) {
-    _updateProgress(95, 'Finalising…');
+    _updateProgress(95, t('cmpx_finalising'));
     _finalizeSummary();
     _buildControls();
-    _updateProgress(100, 'Done');
+    _updateProgress(100, t('cmpx_done'));
   }
 }
 
@@ -293,24 +294,24 @@ function _promptPassword(filename, reason, onSubmit, onCancel) {
     <div style="padding:24px 20px;border:1px solid var(--border);border-radius:12px;
       background:var(--surface);max-width:380px;margin:0 auto;text-align:center;">
       <div style="font-size:28px;margin-bottom:10px;">🔒</div>
-      <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:var(--text);">Password protected</p>
+      <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:var(--text);">${_esc(t('cmpx_pw_title'))}</p>
       <p style="margin:0 0 16px;font-size:12px;color:var(--text2);word-break:break-all;">${_esc(shortName)}</p>
       ${isRetry ? `
         <div style="margin:0 0 14px;padding:8px 10px;background:var(--red-light);
           border:1px solid var(--red);border-radius:6px;font-size:13px;color:var(--red);">
-          Incorrect password — try again.
+          ${_esc(t('cmpx_pw_wrong'))}
         </div>` : ''}
-      <input id="pwInput" type="password" placeholder="Enter password…" autocomplete="current-password"
+      <input id="pwInput" type="password" placeholder="${_esc(t('cmpx_pw_placeholder'))}" autocomplete="current-password"
         style="width:100%;box-sizing:border-box;padding:9px 12px;margin-bottom:12px;
           border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;
           background:var(--bg);color:var(--text);outline:none;text-align:left;">
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button id="pwCancel" type="button" style="padding:8px 16px;border:1px solid var(--border);
           border-radius:8px;background:var(--bg);color:var(--text);font-size:13px;font-weight:600;
-          cursor:pointer;font-family:inherit;">Cancel</button>
+          cursor:pointer;font-family:inherit;">${_esc(t('cmpx_cancel'))}</button>
         <button id="pwOpen" type="button" style="padding:8px 16px;border:none;border-radius:8px;
           background:var(--green);color:#fff;font-size:13px;font-weight:600;
-          cursor:pointer;font-family:inherit;">Open</button>
+          cursor:pointer;font-family:inherit;">${_esc(t('cmpx_open'))}</button>
       </div>
     </div>`;
 
@@ -435,23 +436,22 @@ function _showPageLimitChoice(rawMax) {
 
     container.innerHTML = `
       <div style="padding:16px;border:1px solid var(--border);border-radius:10px;background:var(--surface);">
-        <p style="margin:0 0 6px;font-size:14px;font-weight:600;color:var(--text);">Large document</p>
+        <p style="margin:0 0 6px;font-size:14px;font-weight:600;color:var(--text);">${_esc(t('cmpx_large_title'))}</p>
         <p style="margin:0 0 14px;font-size:13px;color:var(--text2);">
-          This comparison has <strong>${rawMax} pages</strong>.
-          Comparing all pages may use significant memory and take several minutes.
+          ${t('cmpx_large_body', { n: rawMax })}
         </p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="cmpAll" type="button" style="
             padding:8px 16px;border:1px solid var(--border);border-radius:8px;
             background:var(--bg);color:var(--text);font-size:13px;font-weight:600;
             cursor:pointer;font-family:inherit;">
-            Compare all ${rawMax} pages
+            ${_esc(t('cmpx_all_pages', { n: rawMax }))}
           </button>
           <button id="cmpFirst" type="button" style="
             padding:8px 16px;border:none;border-radius:8px;
             background:var(--green);color:#fff;font-size:13px;font-weight:600;
             cursor:pointer;font-family:inherit;">
-            Compare first ${PAGE_LIMIT} pages
+            ${_esc(t('cmpx_first_pages', { n: PAGE_LIMIT }))}
           </button>
         </div>
       </div>`;
@@ -474,7 +474,7 @@ function _initResultsContainer() {
   let headerMsg = '';
   if (_n1 !== _n2) {
     headerMsg = `<div style="margin-bottom:12px;padding:10px 14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;font-size:13px;color:#92400e;">
-      Page count differs: ${_esc(_truncName(_files[0].name))} has ${_n1} page${_n1 !== 1 ? 's' : ''}, ${_esc(_truncName(_files[1].name))} has ${_n2} page${_n2 !== 1 ? 's' : ''}.
+      ${_esc(t('cmpx_count_differs', { a: _truncName(_files[0].name), na: tp(_n1, 'page_count_one', 'page_count_many'), b: _truncName(_files[1].name), nb: tp(_n2, 'page_count_one', 'page_count_many') }))}
     </div>`;
   }
 
@@ -484,10 +484,10 @@ function _initResultsContainer() {
       ${_modeSwitcherHTML()}
       <div id="compareLegend" style="display:flex;gap:14px;margin-bottom:10px;font-size:11px;color:var(--text2);">
         <span style="display:flex;align-items:center;gap:4px;">
-          <span style="display:inline-block;width:12px;height:12px;border-radius:2px;flex-shrink:0;background:rgba(220,50,50,0.85);"></span>Changed pixels
+          <span style="display:inline-block;width:12px;height:12px;border-radius:2px;flex-shrink:0;background:rgba(220,50,50,0.85);"></span>${_esc(t('cmpx_changed_pixels'))}
         </span>
         <span style="display:flex;align-items:center;gap:4px;">
-          <span style="display:inline-block;width:12px;height:12px;border-radius:2px;flex-shrink:0;background:rgba(150,150,150,0.4);"></span>Identical content
+          <span style="display:inline-block;width:12px;height:12px;border-radius:2px;flex-shrink:0;background:rgba(150,150,150,0.4);"></span>${_esc(t('cmpx_identical_content'))}
         </span>
       </div>
       <div id="compareSummary"></div>
@@ -521,11 +521,11 @@ function _finalizeSummary() {
   const onlyA     = _pageData.filter(p =>  p.urlLeft && !p.urlRight).length;
   const onlyB     = _pageData.filter(p => !p.urlLeft &&  p.urlRight).length;
 
-  const parts = [`<strong style="color:var(--text)">${total} page${total !== 1 ? 's' : ''} compared</strong>`];
-  if (identical > 0) parts.push(`<span style="color:#16a34a;">&#x2713; ${identical} identical</span>`);
-  if (changed   > 0) parts.push(`<span style="color:var(--red);">&#x26A0;&#xFE0E; ${changed} changed</span>`);
-  if (onlyA     > 0) parts.push(`<span style="color:#92400e;">${onlyA} only in ${_esc(_tabLabel(0))}</span>`);
-  if (onlyB     > 0) parts.push(`<span style="color:#92400e;">${onlyB} only in ${_esc(_tabLabel(1))}</span>`);
+  const parts = [`<strong style="color:var(--text)">${_esc(tp(total, 'cmpx_page_compared', 'cmpx_pages_compared'))}</strong>`];
+  if (identical > 0) parts.push(`<span style="color:#16a34a;">${_esc(t('cmpx_n_identical', { n: identical }))}</span>`);
+  if (changed   > 0) parts.push(`<span style="color:var(--red);">&#x26A0;&#xFE0E; ${_esc(t('cmpx_n_changed', { n: changed }))}</span>`);
+  if (onlyA     > 0) parts.push(`<span style="color:#92400e;">${_esc(t('cmpx_n_only_in', { n: onlyA, name: _tabLabel(0) }))}</span>`);
+  if (onlyB     > 0) parts.push(`<span style="color:#92400e;">${_esc(t('cmpx_n_only_in', { n: onlyB, name: _tabLabel(1) }))}</span>`);
 
   el.innerHTML = `<div style="margin-bottom:12px;font-size:13px;color:var(--text2);">${parts.join('&nbsp;&nbsp;·&nbsp;&nbsp;')}</div>`;
 }
@@ -546,12 +546,12 @@ function _buildControls() {
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       ${totalChanged < totalPages ? `
         <button id="cmpFilterBtn" type="button" style="${btnStyle}border:1px solid var(--border);background:var(--bg);color:var(--text);">
-          Show changed only&nbsp;(${totalChanged})
+          ${_esc(t('cmpx_show_changed', { n: totalChanged }))}
         </button>` : ''}
       <div style="display:flex;gap:6px;align-items:center;margin-left:auto;">
-        <button id="cmpPrev" type="button" style="${btnStyle}border:1px solid var(--border);background:var(--bg);color:var(--text);" aria-label="Previous change">← Prev</button>
+        <button id="cmpPrev" type="button" style="${btnStyle}border:1px solid var(--border);background:var(--bg);color:var(--text);" aria-label="${_esc(t('cmpx_prev_aria'))}">${_esc(t('cmpx_prev'))}</button>
         <span id="cmpNavPos" style="font-size:12px;color:var(--text2);min-width:48px;text-align:center;">– / ${totalChanged}</span>
-        <button id="cmpNext" type="button" style="${btnStyle}border:1px solid var(--border);background:var(--bg);color:var(--text);" aria-label="Next change">Next →</button>
+        <button id="cmpNext" type="button" style="${btnStyle}border:1px solid var(--border);background:var(--bg);color:var(--text);" aria-label="${_esc(t('cmpx_next_aria'))}">${_esc(t('cmpx_next'))}</button>
       </div>
     </div>`;
 
@@ -560,8 +560,8 @@ function _buildControls() {
     filterBtn.addEventListener('click', () => {
       _filterActive = !_filterActive;
       filterBtn.textContent = _filterActive
-        ? `Show all (${totalPages})`
-        : `Show changed only (${totalChanged})`;
+        ? t('cmpx_show_all', { n: totalPages })
+        : t('cmpx_show_changed', { n: totalChanged });
       filterBtn.style.background = _filterActive ? 'var(--green)' : 'var(--bg)';
       filterBtn.style.color      = _filterActive ? '#fff'         : 'var(--text)';
       filterBtn.style.border     = _filterActive ? 'none'         : '1px solid var(--border)';
@@ -622,7 +622,7 @@ function _modeSwitcherHTML() {
             ? 'background:var(--green);color:#fff;'
             : 'background:transparent;color:var(--text2);'
           }">
-          ${m === 'left' ? _tabLabel(0) : m === 'right' ? _tabLabel(1) : 'Differences'}
+          ${_esc(m === 'left' ? _tabLabel(0) : m === 'right' ? _tabLabel(1) : t('cmpx_differences'))}
         </button>`).join('')}
     </div>`;
 }
@@ -632,13 +632,13 @@ function _pageCardHTML({ urlLeft, urlRight, urlDiff, diffPct, pageIndex }) {
   const hasB = urlRight !== null;
 
   let badge = '';
-  if (!hasA)      badge = `<span style="font-size:11px;padding:2px 7px;background:#fef3c7;color:#92400e;border-radius:4px;font-weight:600;">Only in ${_esc(_tabLabel(1))}</span>`;
-  else if (!hasB) badge = `<span style="font-size:11px;padding:2px 7px;background:#fef3c7;color:#92400e;border-radius:4px;font-weight:600;">Only in ${_esc(_tabLabel(0))}</span>`;
+  if (!hasA)      badge = `<span style="font-size:11px;padding:2px 7px;background:#fef3c7;color:#92400e;border-radius:4px;font-weight:600;">${_esc(t('cmpx_only_in', { name: _tabLabel(1) }))}</span>`;
+  else if (!hasB) badge = `<span style="font-size:11px;padding:2px 7px;background:#fef3c7;color:#92400e;border-radius:4px;font-weight:600;">${_esc(t('cmpx_only_in', { name: _tabLabel(0) }))}</span>`;
   else if (diffPct !== null) {
     const pctStr = diffPct < 0.1 ? '< 0.1' : diffPct.toFixed(1);
     badge = diffPct < 0.05
-      ? '<span style="font-size:11px;padding:2px 7px;background:#dcfce7;color:#166534;border-radius:4px;font-weight:600;">Identical</span>'
-      : `<span style="font-size:11px;padding:2px 7px;background:#fee2e2;color:#991b1b;border-radius:4px;font-weight:600;">${pctStr}% changed</span>`;
+      ? `<span style="font-size:11px;padding:2px 7px;background:#dcfce7;color:#166534;border-radius:4px;font-weight:600;">${_esc(t('cmpx_identical'))}</span>`
+      : `<span style="font-size:11px;padding:2px 7px;background:#fee2e2;color:#991b1b;border-radius:4px;font-weight:600;">${_esc(t('cmpx_pct_changed', { pct: pctStr }))}</span>`;
   }
 
   const dataUrl = _getPageUrl({ urlLeft, urlRight, urlDiff, hasA, hasB });
@@ -648,13 +648,13 @@ function _pageCardHTML({ urlLeft, urlRight, urlDiff, diffPct, pageIndex }) {
       margin-bottom:16px;padding:12px;
       border:1px solid var(--border);border-radius:10px;background:var(--surface);">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-        <span style="font-size:13px;font-weight:600;color:var(--text);">Page ${pageIndex}</span>
+        <span style="font-size:13px;font-weight:600;color:var(--text);">${_esc(t('cmpx_page', { n: pageIndex }))}</span>
         ${badge}
       </div>
       <div class="compare-canvas-wrap" style="text-align:center;background:var(--bg);border-radius:6px;padding:8px;overflow:auto;">
         ${dataUrl
-          ? `<img src="${dataUrl}" alt="Page ${pageIndex}" style="max-width:100%;height:auto;border-radius:4px;">`
-          : `<div style="padding:24px;color:var(--text3);font-size:13px;">Page not available in this PDF</div>`
+          ? `<img src="${dataUrl}" alt="${_esc(t('cmpx_page', { n: pageIndex }))}" style="max-width:100%;height:auto;border-radius:4px;">`
+          : `<div style="padding:24px;color:var(--text3);font-size:13px;">${_esc(t('cmpx_page_missing'))}</div>`
         }
       </div>
     </div>`;
@@ -686,8 +686,8 @@ function _refreshModeUI(container) {
     const hasB = p.urlRight !== null;
     const url  = _getPageUrl({ ...p, hasA, hasB });
     wrap.innerHTML = url
-      ? `<img src="${url}" alt="Page ${p.pageIndex}" style="max-width:100%;height:auto;border-radius:4px;">`
-      : `<div style="padding:24px;color:var(--text3);font-size:13px;">Page not available in this PDF</div>`;
+      ? `<img src="${url}" alt="${_esc(t('cmpx_page', { n: p.pageIndex }))}" style="max-width:100%;height:auto;border-radius:4px;">`
+      : `<div style="padding:24px;color:var(--text3);font-size:13px;">${_esc(t('cmpx_page_missing'))}</div>`;
   });
 }
 
@@ -711,7 +711,7 @@ function _truncName(name) {
 }
 
 function _tabLabel(idx) {
-  const name = _files[idx]?.name ?? `File ${idx + 1}`;
+  const name = _files[idx]?.name ?? t('cmpx_file', { n: idx + 1 });
   return name.length > 20 ? name.slice(0, 17) + '…' : name;
 }
 
