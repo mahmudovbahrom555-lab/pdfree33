@@ -1194,6 +1194,7 @@ def _generate_search_keywords(config, dist_root):
 def _copy_quick_edit_dependencies(out_dir):
     packages = {
         'mupdf-1.28.1': ('mupdf', ('LICENSE', 'dist/mupdf.js', 'dist/mupdf-wasm.js', 'dist/mupdf-wasm.wasm')),
+        'libdeflate-1.0.0': ('libdeflate-wasm', ('LICENSE', 'THIRD_PARTY_NOTICES.md', 'dist/index.js', 'dist/libdeflate.wasm')),
         'read-excel-file-9.3.14': ('read-excel-file', ('LICENSE', 'bundle/read-excel-file.min.js')),
     }
     for directory, (package, files) in packages.items():
@@ -1204,6 +1205,15 @@ def _copy_quick_edit_dependencies(out_dir):
             if not os.path.isfile(source):
                 raise RuntimeError(f'Missing {package} build asset. Run npm ci before building.')
             shutil.copyfile(source, os.path.join(target, os.path.basename(name)))
+
+
+    ghostscript = os.path.join(ROOT, 'node_modules', '@wasmedia', 'wghostscript')
+    if not os.path.isfile(os.path.join(ghostscript, 'dist', 'wghostscript.wasm')):
+        raise RuntimeError('Missing @wasmedia/wghostscript build asset. Run npm ci before building.')
+    target = os.path.join(out_dir, 'js', 'vendor', 'wghostscript-0.2.0')
+    shutil.copytree(os.path.join(ghostscript, 'dist'), target, ignore=shutil.ignore_patterns('*.map', '*.d.ts'))
+    for name in ('LICENSE', 'README.md', 'package.json'):
+        shutil.copyfile(os.path.join(ghostscript, name), os.path.join(target, name))
 
 
 def _should_skip(name, is_dir):

@@ -518,7 +518,7 @@ export function renderCompressionReport(data) {
   // warning when it's a heavy one, and the smallest size when nothing fit
   if (targetBytes && target) {
     const targetLabel = formatTargetBytes(targetBytes);
-    const cost = target.pageRefined || target.qrProtected ? '' : target.lossless ? t('compress_target_lossless')
+    const cost = target.pageRefined || target.qrProtected || target.layeredScan || target.fontOutlines ? '' : target.lossless ? t('compress_target_lossless')
       : t('compress_target_cost', { dpi: target.dpi, quality: Math.round(target.quality * 100) });
     const verdictEl   = document.createElement('div');
     verdictEl.id        = 'targetVerdict';
