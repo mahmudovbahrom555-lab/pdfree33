@@ -156,6 +156,30 @@ for (const t of TOOLS) {
   });
 }
 
+// The Chinese Compare page (2026-12-01): its own address, and the tool speaks Chinese end to end
+if (!ONLY || ONLY.includes('compare-zh')) {
+  await test('compare-zh: /zh/duibi-pdf/ compares in Chinese', async () => {
+    const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message.slice(0, 160)));
+    try {
+      const res = await page.goto(`${BASE_URL}/zh/duibi-pdf/`, { waitUntil: 'load', timeout: 45_000 });
+      if (!res || res.status() >= 400) throw new Error(`page ${res?.status()}`);
+      await page.setInputFiles('#fileInput', [file, file2]);
+      await page.waitForFunction(() => /准备对比/.test(document.getElementById('compareOptions')?.innerText || ''), null, { timeout: 15_000 });
+      const head = await page.evaluate(() => [document.getElementById('toolTitle').innerText, document.getElementById('mergeBtn').innerText].join(' | '));
+      if (!/对比 PDF.*对比 PDF/.test(head)) throw new Error(`header/button: ${head}`);
+      await page.click('#mergeBtn');
+      await page.waitForFunction(() => /已对比 2 页/.test(document.getElementById('compareSummary')?.innerText || ''), null, { timeout: 60_000 });
+      const summary = (await page.locator('#compareSummary').innerText()).replace(/\s+/g, ' ');
+      if (!/2 页相同/.test(summary) || /[A-Za-z]{4}/.test(summary.replace(/pdfjs-smoke[-\w.]*/g, ''))) throw new Error(`summary: ${summary}`);
+      if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
+      return summary;
+    } finally {
+      await page.context().close();
+    }
+  });
+}
+
 await browser.close();
 fs.unlinkSync(file);
 fs.unlinkSync(file2);

@@ -232,8 +232,9 @@ def _build_nav_items(lang, all_tools):
             _draw_slug = _draw_slugs.get(lang, _draw_slugs['en'])
             _draw_href = f'/{_draw_slug}/'
             items.append({'href': _draw_href, 'label': _draw_labels.get(lang, 'Draw'), 'tool_key': 'draw-pdf'})
-    # Compare — EN-only, no locale slugs
-    items.append({'href': '/compare-pdf/', 'label': 'Compare', 'tool_key': 'compare'})
+    # Compare — EN, and a Chinese page of its own
+    _compare = {'zh-CN': ('/zh/duibi-pdf/', '对比')}.get(lang, ('/compare-pdf/', 'Compare'))
+    items.append({'href': _compare[0], 'label': _compare[1], 'tool_key': 'compare'})
     return items
 
 
@@ -651,6 +652,11 @@ def _write_sitemap(config, out_dir):
     # ── Specialty / SEO pages ──────────────────────────────────
     # Localized alternates for the 3 specific-intent landing pages
     _localized_specialty = {
+        # Compare: the Chinese page (2026-12-01) — Compare is the most-chosen
+        # tool in Chinese homepage search (10 people/30 days)
+        'compare-pdf': {
+            'zh-CN': 'zh/duibi-pdf',
+        },
         'compress-pdf-for-email': {
             'de': 'de/pdf-fuer-email-komprimieren',
             'fr': 'fr/compresser-pdf-pour-email',
