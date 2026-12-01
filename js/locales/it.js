@@ -86,6 +86,7 @@ window.PDFREE_LOCALE = {
   prog_zip:          'Creazione ZIP...',
   prog_compressing:  'Comprimendo...',
   prog_compress_image: 'Compressione immagine {n} di {total}…',
+  prog_reading_page: 'Lettura della pagina {n} di {total}…',
   prog_processing:   'Elaborando...',
   prog_rendering:    'Rendering pagina {i} di {n}...',
   prog_watermark:    'Aggiunta filigrana...',
