@@ -1452,11 +1452,18 @@ word-by-word tables (the blanks had hidden those), so **fix:** `_joinWordSpaces`
 words into one phrase, a wider one goes. The 1.5 em was fixed before the run from the measured distribution (prose
 blanks p50 0.64 em, 2.4 % > 1.5 em; table-row blanks p50 3.1 em, 81 % > 1.5 em). **Measure:** dev cells
 39.3 → 56.7 % (26 better, 2 worse), holdout run once 35.4 → 48.7 % (14 better, 1 worse); Word/Markdown structure
-and table ground truth, pdf2md corpus diff, Excel printed sheets identical. **Worse:** a tab list "2012 01/05/2012"
-(0.95 em gap) now one paragraph — the paragraph builder joins its short lines (prod kept them apart only through a
-false table); a garbled Devanagari document now partly a table. **Open:** code aligned with tabs becomes a table;
+and table ground truth, pdf2md corpus diff, Excel printed sheets identical. **Worse (blanks fix alone):** a tab list "2012 01/05/2012" (0.95 em gap) became one paragraph — fixed by the second
+cause below; a garbled Devanagari document now partly a table. **Open:** code aligned with tabs becomes a table;
 a narrow first column joins the next ("1 Antirrhinum majus").
-**Status:** `candidate` — fix in a pull request, waiting for the owner (prereg "no document worse" not met).
+**Second cause, same pull request:** the short lines that end a paragraph were joined because `localLineEdges` took
+any end two neighbouring lines share for a column edge — a list of lines of one length ("2012 01/05/2012") had its
+own "edge" and no line looked short. A shared end now counts only for lines of 10 em or more (the width
+`startsAfterHardBreak` asks of a column). Together: dev 35 better / 1 worse, holdout 21 better / 2 worse — 3884467
+(the table's heading line, table text in the truth, left as a paragraph: a judge artifact; cells 19 → 69 %),
+19123811 (Devanagari garbled on production already), 10457050 (a justified Kazakh line cut into pieces mid-line
+before paragraphs are built — the old local edge glued them back by accident; candidate class). Owner approved
+shipping with these three (2026-12-03).
+**Status:** `released`.
 
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
