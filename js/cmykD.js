@@ -54,16 +54,41 @@ const CMYKD_BATCH_BYTES = 48 * 1024 * 1024;   // uncompressed samples per qpdf r
 
 // ── Where each image is drawn: the smallest effective dpi over its uses ──────
 
-// Content-stream tokens, enough to follow q/Q, cm and Do. Strings, hex
-// strings, dicts and inline image data are skipped, not interpreted.
-function* _cmykdTokens(bytes) {
-  const n = bytes.length;
-  const ws = c => c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09 || c === 0x0c || c === 0x00;
-  const delim = c => ws(c) || c === 0x28 || c === 0x29 || c === 0x3c || c === 0x3e || c === 0x5b || c === 0x5d || c === 0x7b || c === 0x7d || c === 0x2f || c === 0x25;
+// The operators a placement needs — q, Q, cm (its 6 numbers) and Do (its
+// name) — read straight from the bytes. A token object for every number and
+// name of a content stream cost 37 s on a 288 MB textbook (932 MB of page
+// content; people left the bar sitting at "Loading PDF…", 2026-12-01): only
+// the token boundaries since the last operator are kept, and a number or a
+// name is read only for cm or Do. Strings, hex strings, dicts and inline image
+// data are skipped, not interpreted; what counts as a number is unchanged.
+const _CMYKD_WS = new Uint8Array(256);
+for (const c of [0x20, 0x0a, 0x0d, 0x09, 0x0c, 0x00]) _CMYKD_WS[c] = 1;
+const _CMYKD_DELIM = _CMYKD_WS.slice();
+for (const c of [0x28, 0x29, 0x3c, 0x3e, 0x5b, 0x5d, 0x7b, 0x7d, 0x2f, 0x25]) _CMYKD_DELIM[c] = 1;
+// [+-]? (digits [. digits?] | . digits)
+function _cmykdIsNumber(bytes, s, e) {
+  let i = s;
+  if (bytes[i] === 0x2b || bytes[i] === 0x2d) i++;
+  let digits = 0;
+  while (i < e && bytes[i] >= 0x30 && bytes[i] <= 0x39) { i++; digits++; }
+  if (i < e && bytes[i] === 0x2e) {
+    i++;
+    let frac = 0;
+    while (i < e && bytes[i] >= 0x30 && bytes[i] <= 0x39) { i++; frac++; }
+    if (!digits && !frac) return false;
+  } else if (!digits) return false;
+  return i === e;
+}
+// onOp(op, arg): op 'q' | 'Q' | 'cm' (arg: 6 numbers, or null) | 'Do' (arg: the name, or null)
+function _cmykdOps(bytes, onOp) {
+  const n = bytes.length, WS = _CMYKD_WS, DELIM = _CMYKD_DELIM;
+  const kind = new Uint8Array(6), from = new Int32Array(6), to = new Int32Array(6);   // the last 6 operands: 1 number, 2 name, 3 other
+  let count = 0;
+  const operand = (k, s, e) => { const at = count % 6; kind[at] = k; from[at] = s; to[at] = e; count++; };
   let i = 0;
   while (i < n) {
     const c = bytes[i];
-    if (ws(c)) { i++; continue; }
+    if (WS[c]) { i++; continue; }
     if (c === 0x25) { while (i < n && bytes[i] !== 0x0a && bytes[i] !== 0x0d) i++; continue; }   // comment
     if (c === 0x28) {                                                                            // (string)
       let depth = 0;
@@ -72,26 +97,40 @@ function* _cmykdTokens(bytes) {
         if (bytes[i] === 0x28) depth++;
         else if (bytes[i] === 0x29 && --depth === 0) { i++; break; }
       }
-      yield { t: 'str' }; continue;
+      operand(3, 0, 0); continue;
     }
-    if (c === 0x3c && bytes[i + 1] === 0x3c) { i += 2; yield { t: '<<' }; continue; }
-    if (c === 0x3e && bytes[i + 1] === 0x3e) { i += 2; yield { t: '>>' }; continue; }
-    if (c === 0x3c) { while (i < n && bytes[i] !== 0x3e) i++; i++; yield { t: 'str' }; continue; }   // <hex>
-    if (c === 0x5b || c === 0x5d || c === 0x7b || c === 0x7d) { i++; yield { t: String.fromCharCode(c) }; continue; }
+    if ((c === 0x3c || c === 0x3e) && bytes[i + 1] === c) { i += 2; operand(3, 0, 0); continue; }   // << >>
+    if (c === 0x3c) { while (i < n && bytes[i] !== 0x3e) i++; i++; operand(3, 0, 0); continue; }   // <hex>
+    if (c === 0x5b || c === 0x5d || c === 0x7b || c === 0x7d) { i++; operand(3, 0, 0); continue; }
     const start = i;
     i++;
-    while (i < n && !delim(bytes[i])) i++;
-    const word = String.fromCharCode.apply(null, bytes.subarray(start, i));
-    if (c === 0x2f) { yield { t: 'name', v: word.slice(1) }; continue; }
-    const num = Number(word);
-    if (word !== '' && !Number.isNaN(num) && /^[+-]?(\d+\.?\d*|\.\d+)$/.test(word)) { yield { t: 'num', v: num }; continue; }
-    if (word === 'ID') {                       // inline image data: skip to "EI" between whitespace
+    while (i < n && !DELIM[bytes[i]]) i++;
+    if (c === 0x2f) { operand(2, start + 1, i); continue; }
+    if (_cmykdIsNumber(bytes, start, i)) { operand(1, start, i); continue; }
+    const len = i - start;
+    if (len === 2 && c === 0x49 && bytes[start + 1] === 0x44) {   // ID: inline image data, skip to "EI" between whitespace
       i++;
-      while (i < n - 2 && !(ws(bytes[i - 1]) && bytes[i] === 0x45 && bytes[i + 1] === 0x49 && (i + 2 >= n || ws(bytes[i + 2]) || delim(bytes[i + 2])))) i++;
+      while (i < n - 2 && !(WS[bytes[i - 1]] && bytes[i] === 0x45 && bytes[i + 1] === 0x49 && (i + 2 >= n || WS[bytes[i + 2]] || DELIM[bytes[i + 2]]))) i++;
       i += 2;
       continue;
     }
-    yield { t: 'op', v: word };
+    if (len === 1 && (c === 0x71 || c === 0x51)) onOp(c === 0x71 ? 'q' : 'Q', null);
+    else if (len === 2 && c === 0x63 && bytes[start + 1] === 0x6d) {   // cm
+      let m = null;
+      if (count >= 6) {
+        m = [];
+        for (let k = 6; k >= 1; k--) {
+          const at = (count - k) % 6;
+          if (kind[at] !== 1) { m = null; break; }
+          m.push(Number(String.fromCharCode.apply(null, bytes.subarray(from[at], to[at]))));
+        }
+      }
+      onOp('cm', m);
+    } else if (len === 2 && c === 0x44 && bytes[start + 1] === 0x6f) {   // Do
+      const at = (count - 1) % 6;
+      onOp('Do', count >= 1 && kind[at] === 2 ? String.fromCharCode.apply(null, bytes.subarray(from[at], to[at])) : null);
+    }
+    count = 0;
   }
 }
 
@@ -104,7 +143,7 @@ const _cmykdMul = (m, n) => [
 // → { minInch: Map<imageRefTag, { inchX, inchY }>, xobjectDicts: Set<PDFDict> }
 // inchX/inchY: the largest size, in inches, each image axis is drawn at over
 // all its uses on the pages (forms followed) — the lowest effective dpi.
-function _cmykdPlacements(pdf) {
+function _cmykdPlacements(pdf, onPage = null) {
   const { PDFName, PDFDict, PDFArray, PDFRawStream, PDFRef, PDFNumber, decodePDFRawStream } = PDFLib;
   const ctx = pdf.context;
   const lookup = v => (v instanceof PDFRef ? ctx.lookup(v) : v);
@@ -122,16 +161,14 @@ function _cmykdPlacements(pdf) {
     if (depth > 12) throw new Error('form nesting too deep');
     const xo = lookup(lookup(resources)?.get?.(PDFName.of('XObject')));
     if (xo instanceof PDFDict) xobjectDicts.add(xo);
-    const stack = []; let ctm = ctm0; let ops = [];
-    for (const tk of _cmykdTokens(bytes)) {
-      if (tk.t !== 'op') { ops.push(tk); continue; }
-      if (tk.v === 'q') stack.push(ctm);
-      else if (tk.v === 'Q') ctm = stack.pop() || ctm0;
-      else if (tk.v === 'cm') {
-        const m = ops.slice(-6).map(o => o.v);
-        if (m.length === 6 && m.every(Number.isFinite)) ctm = _cmykdMul(m, ctm);
-      } else if (tk.v === 'Do') {
-        const name = ops[ops.length - 1]?.t === 'name' ? ops[ops.length - 1].v : null;
+    const stack = []; let ctm = ctm0;
+    _cmykdOps(bytes, (op, arg) => {
+      if (op === 'q') stack.push(ctm);
+      else if (op === 'Q') ctm = stack.pop() || ctm0;
+      else if (op === 'cm') {
+        if (arg && arg.every(Number.isFinite)) ctm = _cmykdMul(arg, ctm);
+      } else if (op === 'Do') {
+        const name = arg;
         const ref = name && xo instanceof PDFDict ? xo.get(PDFName.of(name)) : null;
         const obj = lookup(ref);
         if (obj instanceof PDFRawStream) {
@@ -150,10 +187,11 @@ function _cmykdPlacements(pdf) {
           }
         }
       }
-      ops = [];
-    }
+    });
   };
-  for (const page of pdf.getPages()) {
+  const pages = pdf.getPages();
+  for (const [index, page] of pages.entries()) {
+    onPage?.(index + 1, pages.length);   // a page of a big print can take a second: the bar says where it is
     const uu = lookup(page.node.get(PDFName.of('UserUnit')));
     const unit = uu instanceof PDFNumber ? uu.asNumber() : 1;
     const contents = page.node.Contents();
@@ -805,7 +843,7 @@ async function cmykD(pdf, opts) {
   }
   if (!cands.size) return { replaced: 0, jpx: 0, placed: 0, bitonal: 0, scans: 0, before: 0, after: 0, skipped };
 
-  const { minInch, xobjectDicts } = _cmykdPlacements(pdf);
+  const { minInch, xobjectDicts } = _cmykdPlacements(pdf, opts.onPage);
   let medianPage = null;
   if (opts.rgb?.preferNativeScans) {
     try { medianPage = _cmykdMedianPage(pdf); } catch { /* malformed page box */ }
