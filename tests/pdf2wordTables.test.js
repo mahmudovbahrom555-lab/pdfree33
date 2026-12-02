@@ -349,6 +349,23 @@ test('a word split at a ligature ("Scienti" "fi" "c calculator") is one cell, no
   expect(t.rows[2][0]).toBe('Scientific calculator');
 });
 
+test('a ligature split repeated row after row ("Scienti" "fi" "c") still joins: its pieces never follow a gap', () => {
+  const sci = (y, q, d) => mkLine(y, [[66, 'Scienti', 34], [100, 'fi', 7], [107, 'c calculator', 58], [243, q, 13], [302, '18.50', 28], [359, '222.00', 35], [414, d, 57]]);
+  const [t] = detectTables([ROW(738, 'Paper'), sci(717, '12', '2026-09-14'), sci(696, '3', '2026-09-15'), sci(675, '7', '2026-09-16')]);
+  expect(t.colCount).toBe(5);
+  expect(t.rows[1][0]).toBe('Scientific calculator');
+});
+
+test('a word clipped at its cell\'s edge, touching the next column\'s text, stays out of that cell ("Hardware" | "South")', () => {
+  // a printed sheet: "Hardware" runs to 238.9, the next column starts at 239 on every row
+  const row = (y, a, b, aw, bw) => mkLine(y, [[111, String(y), 25], [138, 'Food', 20], [198.8, a, aw], [239, b, bw], [404, '366', 13]]);
+  const lines = [row(717, 'Lamp', 'Ink', 22, 12), row(696, 'Food', 'Paper', 20, 24), row(675, 'Hardware', 'South', 40.1, 24), row(654, 'Office', 'Ink', 24, 12)];
+  const [t] = detectTables(lines);
+  expect(t.colCount).toBe(5);
+  expect(t.rows[2][2]).toBe('Hardware');
+  expect(t.rows[2][3]).toBe('South');
+});
+
 test('a cell wrapping above and below its vertically centred row joins that row, in order', () => {
   const lines = [ROW(717, 'Paper'), ROW(696, 'Ink'),
     mkLine(670.6, [[66, 'Large A4 mailing envelopes', 142]]),

@@ -19,10 +19,11 @@
   {
    "id": "C44",
    "tool": "pdf-to-excel",
-   "status": "released",
+   "status": "fixed",
    "date": "2026-12-02",
+   "verified": "2026-12-02, on pdfree.io: four printed small-print sheets come back as one table each, every value and heading in its own column; PDF to Excel e2e 8/8",
    "title": "Neighbouring columns of a small-print table ran together",
-   "summary": "When a wide spreadsheet is printed fit to the page, its columns sit very close. A narrow column of numbers or dates next to a text column came back as one column (\"24% Office\"), and a long word could pull the next column's heading into its own (\"Desk 2 Ink 3\"). Each value and each heading now stays in its own column, on every page."
+   "summary": "When a wide spreadsheet is printed fit to the page, its columns sit very close. A narrow column of numbers or dates next to a text column came back as one column (\"24% Office\"), and a long word could pull the next column's heading into its own (\"Desk 2 Ink 3\"). Each value and each heading now stays in its own column, on every page, and a long word no longer runs into the next cell (\"HardwareSouth\")."
   },
   {
    "id": "C43",
