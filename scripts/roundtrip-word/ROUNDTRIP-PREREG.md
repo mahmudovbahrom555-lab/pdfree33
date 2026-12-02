@@ -38,3 +38,11 @@ The criteria above are not changed after a run to make a fix pass.
 4-page table, 175 rows, three horizontal rules, no cell borders. Production PDF→Word: text 100 %, order 100 %,
 tables 1 → 0, cells 0 of 1238 — each page of the table is one paragraph ("1 Antirrhinum majus L. 182 257 41 68 548
 2 Sisymbrium …").
+
+## R1 amendment (2026-12-03, before the run it governs)
+Dropping pdf.js blank items found the rules-only tables (dev cells 39 → 58 %) but also made tables of justified
+prose word by word (10428263, 14171838), a contents list with leaders (15599292) and a code listing (221118) —
+blank items had hidden those by accident. Measured on dev before choosing: blank-item width / font size on lines that
+are truth prose 7,971 blanks: p50 0.64 em, 2.4 % > 1.5 em; on truth table rows 8,101: p50 3.1 em, 81 % > 1.5 em
+(the rest are word spaces inside cells). **Rule fixed now, not tuned after:** words with a pdf.js space item between
+them no wider than 1.5 em are one phrase; wider blanks are dropped. Judged by the same acceptance rules above.
