@@ -1418,6 +1418,22 @@ rows: frozen and filtered below both). No merge is written: its extent can't be 
 pre-registered (wip-bench `GROUPROW-PREREG.md`). **Acceptance:** group row in place dev 1 → 4 of 9, holdout
 5 → 10 of 14, none worse; data judge unchanged on both (40/60, 37/60; sheets 305, 231); groundtruth identical.
 **Open:** ruled (bordered/gridline) tables — the group row is missing from the grid or doubled (w1_010, w1_057).
+**Status:** `fixed` — pdf2excel-preview e2e on pdfree.io 2026-11-27 (a3e9344a; two-row heading test passes, failed before).
+
+## C44 — PDF→Excel: neighbouring columns of a small-print table run together
+
+A sheet printed fit to width sets its columns a few points apart, and two causes joined them. (1) A word wider than
+its column runs on under the next label (the sheet clips it at the cell's edge, the PDF keeps its full width), so
+the label was placed by that word's end and joined its neighbour: "Desk 2 Ink 3" over an empty column. (2) A narrow
+column of right-aligned numbers or dates ends a point or two before the next column's text, and the column detector
+clustered both into one column: "24% Office", "979 07.10.2025". Pages after the first often have no heading.
+**Fix:** `_p2eHeadingAbove` ends a column's data where the next column's begins; `_p2eSplitGluedColumns` cuts a
+column at a heading label's left edge when no piece of its data crosses it, both sides hold data in half its rows,
+each side has a label and every cell joins back to its text; the cut is remembered for later pages of the document
+(`learnedCuts`). Shared table code (`detectTables`) untouched. **Acceptance:** dev PASS 40 → 48 of 60, holdout
+37 → 42 of 60; cell by cell against production on all 120: 16,244 cells fixed, 0 broken.
+**Open:** a word touching the next column's text is joined without a space ("HardwareSouth", 6 rows of w1_023) —
+`_joinTouchingItems` in pdf2wordTables.js, shared with PDF→Word; its own change.
 **Status:** `released`.
 
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)

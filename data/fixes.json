@@ -17,10 +17,19 @@
    "summary": "Today the 5 / 10 / 25 MB choices apply fixed settings and don't check the result. We measured it: the target was met for 13–50 % of large files. We are building a size check that keeps small print, stamps and Chinese text readable, and says so honestly when a size can't be reached."
   },
   {
-   "id": "C43",
+   "id": "C44",
    "tool": "pdf-to-excel",
    "status": "released",
+   "date": "2026-12-02",
+   "title": "Neighbouring columns of a small-print table ran together",
+   "summary": "When a wide spreadsheet is printed fit to the page, its columns sit very close. A narrow column of numbers or dates next to a text column came back as one column (\"24% Office\"), and a long word could pull the next column's heading into its own (\"Desk 2 Ink 3\"). Each value and each heading now stays in its own column, on every page."
+  },
+  {
+   "id": "C43",
+   "tool": "pdf-to-excel",
+   "status": "fixed",
    "date": "2026-11-26",
+   "verified": "2026-11-27, e2e on pdfree.io: a printed table with a two-row heading keeps its group row above the column names",
    "title": "The top row of a two-row heading was lost",
    "summary": "When a table's heading has two rows (a group name such as \"Costs\" over several columns, the column names below), PDF to Excel moved the group names to a separate Text sheet. They now stay above the column names, in the column where each group starts."
   },

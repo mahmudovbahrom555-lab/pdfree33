@@ -4042,6 +4042,7 @@ export function _p2eHasUnrepresentedImage(images, items, view) {
 async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
   const tables = [];
   const textRows = [];
+  const learnedCuts = [];   // columns cut under a heading, for later pages (_p2eSplitGluedColumns)
   const skippedPages = [];
   const imagePages = [];
 
@@ -4142,7 +4143,7 @@ async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
         imagePages.push(p);
       }
     } catch { /* unreadable image operators: retain the extracted text */ }
-    const pageResult = _p2eExtractPage(lines, grids, p, pageView, k);
+    const pageResult = _p2eExtractPage(lines, grids, p, pageView, k, learnedCuts);
     for (const table of pageResult.tables) {
       try { styleExcelTable(table, items, paint); }
       catch { /* keep the extracted table when optional presentation is unreadable */ }
@@ -4184,6 +4185,59 @@ function _p2eRunning(lines, other) {
 // no later than column j's data end. The line must be right above the table
 // (within 2.5 row pitches), cover at least half the columns with one label
 // each, and be mostly words, not numbers.
+// Two columns read as one (2026-12-02): a narrow column of right-aligned
+// numbers or dates sits so close to the next column's text that the column
+// detector, which clusters by position, joins them — "24% Office", "979
+// 07.10.2025" (a 6-character column printed fit to width). The heading above
+// still shows a label for each. The column is cut at the right label's left
+// edge when every piece of its data lies wholly on one side, both sides hold
+// data in at least half its rows, and each side has a label of its own. A cell
+// whose pieces don't join back to its text exactly leaves the column as it is.
+// A printed sheet keeps its columns in place from page to page, and pages
+// after the first often have no heading: a cut made under a heading is
+// remembered in `learned` (page units, before `scale`) and tried on every
+// later table, with the same checks on its data.
+function _p2eSplitGluedColumns(rest, tbl, isFree, learned = [], scale = 1) {
+  if (tbl.rowLines.length < 2) return;
+  const h = tbl.startIdx - 1;
+  const labels = h >= 0 && isFree(h) ? rest[h].items.map(item => item.x).sort((a, b) => a - b) : [];
+  const known = learned.map(x => x * scale);
+  if (!labels.length && !known.length) return;
+  const end = item => item.x + (item.width || 0);
+  for (let j = tbl.colCenters.length - 1; j >= 0; j--) {   // right to left: a cut leaves the columns still to visit in place
+    const centers = tbl.colCenters;
+    const nearest = item => {
+      const cx = item.x + (item.width || 0) / 2;
+      let best = 0;
+      for (let c = 1; c < centers.length; c++) if (Math.abs(centers[c] - cx) < Math.abs(centers[best] - cx)) best = c;
+      return best;
+    };
+    const cells = tbl.rowLines.map(lis => lis.flatMap(li => rest[li].items).filter(item => nearest(item) === j));
+    const all = cells.flat();
+    if (!all.length) continue;
+    const lo = Math.min(...all.map(item => item.x)), hi = Math.max(...all.map(end));
+    const clean = x => x > lo + 0.5 && x < hi - 0.5 && all.every(item => item.x >= x - 0.5 || end(item) <= x + 0.5);
+    let cut = known.find(clean);
+    if (cut === undefined) {
+      const before = tbl.rowLines.flatMap(lis => lis.flatMap(li => rest[li].items)).filter(item => nearest(item) === j - 1);
+      const prevEnd = before.length ? Math.max(...before.map(end)) : -Infinity;
+      cut = labels.find(x => clean(x) && labels.some(l => l < x && l > prevEnd));
+    }
+    if (cut === undefined) continue;
+    const parts = cells.map(items => [items.filter(item => item.x < cut - 0.5), items.filter(item => item.x >= cut - 0.5)]);
+    const rows = parts.filter(([a, b]) => a.length || b.length).length;
+    if (parts.filter(([a]) => a.length).length * 2 < rows || parts.filter(([, b]) => b.length).length * 2 < rows) continue;
+    const text = items => items.map(item => item.str).join(' ').trim();
+    if (parts.some(([a, b], r) => text([...a, ...b]) !== tbl.rows[r][j])) continue;
+    const mid = items => items.reduce((sum, item) => sum + item.x + (item.width || 0) / 2, 0) / items.length;
+    tbl.rows.forEach((row, r) => row.splice(j, 1, text(parts[r][0]), text(parts[r][1])));
+    tbl.cellFonts?.forEach(row => row.splice(j, 1, row[j], row[j]));
+    centers.splice(j, 1, mid(parts.flatMap(([a]) => a)), mid(parts.flatMap(([, b]) => b)));
+    if (tbl.colCount) tbl.colCount = centers.length;
+    if (!known.includes(cut)) learned.push(cut / scale);
+  }
+}
+
 function _p2eHeadingAbove(rest, tbl, isFree) {
   const h = tbl.startIdx - 1;
   if (h < 0 || !isFree(h) || tbl.rowLines.length < 2) return null;
@@ -4191,14 +4245,21 @@ function _p2eHeadingAbove(rest, tbl, isFree) {
   const rowYs = tbl.rowLines.map(lis => rest[lis[0]].y);
   const pitch = rowYs.slice(1).map((y, i) => rowYs[i] - y).sort((a, b) => a - b)[Math.floor((rowYs.length - 1) / 2)];
   if (!(pitch > 0) || rest[h].y - rowYs[0] > pitch * 2.5) return null;
-  const right = Array(n).fill(-Infinity);
+  const right = Array(n).fill(-Infinity), left = Array(n).fill(Infinity);
   for (const lis of tbl.rowLines) for (const li of lis) for (const item of rest[li].items) {
     const cx = item.x + (item.width || 0) / 2;
     let j = 0;
     for (let c = 1; c < n; c++) if (Math.abs(tbl.colCenters[c] - cx) < Math.abs(tbl.colCenters[j] - cx)) j = c;
     right[j] = Math.max(right[j], item.x + (item.width || 0));
+    left[j] = Math.min(left[j], item.x);
   }
   if (right.some(r => r === -Infinity)) return null;
+  // A word wider than its cell runs on under the next column's label: the
+  // spreadsheet clips it at the cell's edge, the PDF keeps its full width
+  // ("Hardware" in a narrow column ran 3 pt past the next column's start, and
+  // that column's label joined this one's — "Desk 2 Ink 3", 2026-12-02). A
+  // column's data ends before the next column's data begins.
+  for (let c = 0; c + 1 < n; c++) right[c] = Math.min(right[c], left[c + 1] - 1);
   const cells = Array(n).fill('');
   let last = -1;
   for (const item of [...rest[h].items].sort((a, b) => a.x - b.x)) {
@@ -4403,7 +4464,7 @@ function _p2eHasDataColumns(rows) {
 // names glued onto the previous record). Lines outside every grid still go
 // through detectTables, unchanged — it remains the only option for
 // borderless tables. Anything neither claims becomes a Text-sheet row.
-export function _p2eExtractPage(lines, grids, page, pageView, scale = 1) {
+export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learnedCuts = []) {
   lines = _p2eMergeWrappedLines(lines, grids);
   const tables = [];
   const contentLines = lines.filter(line => !_p2ePageFurniture(line));
@@ -4543,6 +4604,7 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1) {
   for (const tbl of textTables) {
     _p2eGrowSparseRows(tbl, rest, i => !consumedLines.has(restIdx[i]) && !_p2ePageFurniture(rest[i]) && !inOtherTable(i, tbl));
     _p2eDropMisplacedHeading(tbl);
+    _p2eSplitGluedColumns(rest, tbl, i => !consumedLines.has(restIdx[i]) && !_p2ePageFurniture(rest[i]), learnedCuts, scale);
     const head = _p2eHeadingAbove(rest, tbl, i => !consumedLines.has(restIdx[i]) && !_p2ePageFurniture(rest[i]));
     if (head) {
       tbl.rows.unshift(head.cells);

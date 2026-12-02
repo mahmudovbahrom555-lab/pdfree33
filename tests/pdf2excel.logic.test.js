@@ -537,6 +537,51 @@ test('the heading row of a printed spreadsheet is the table\'s first row, not a 
   expect(tables[0].rows.length).toBe(5);
   expect(textRows.length).toBe(0);
 });
+// Small print, real geometry (2026-12-02; LibreOffice, fit to width, read at
+// 10 pt): a word wider than its column runs on under the next label
+// ("Hardware" past "Ink 3"), and a 6-character column of right-aligned
+// percentages ends 2 pt before the next column's text ("24%" | "Office").
+const rows3 = (y0, rows) => rows.flatMap((cells, k) => [0, 1].map(rep => at(y0 - 13.5 * (k + 3 * rep), cells)));
+test('a word running on under the next column\'s label leaves that label in its own column ("Desk 2" | "Ink 3")', () => {
+  const lines = [at(1332.2, [['ID', 42.8, 53.3], ['Hardware 1', 138.4, 192.9], ['Desk 2', 198.8, 229.8], ['Ink 3', 239, 262.6], ['Review 4', 374.9, 416.7]]),
+    ...rows3(1318.8, [[['10000', 111.2, 136.5], ['Food', 138.4, 158.8], ['Lamp', 198.8, 221], ['Ink', 239, 251.3], ['366', 404, 416.7]],
+      [['10001', 111.2, 136.5], ['Hardware', 138.4, 178.5], ['Hardware', 198.8, 238.9], ['Hardware', 239, 279.2], ['698', 404, 416.7]],
+      [['10002', 111.2, 136.5], ['Hardware', 138.4, 178.5], ['Office', 198.8, 222.7], ['Ink', 239, 251.3], ['726', 404, 416.7]]])];
+  const [table] = _p2eExtractPage(lines, [], 1, [0, 0, 1960, 1386]).tables;
+  expect(table.rows[0]).toEqual(['ID', 'Hardware 1', 'Desk 2', 'Ink 3', 'Review 4']);
+  expect(table.rows[1]).toEqual(['10000', 'Food', 'Lamp', 'Ink', '366']);
+});
+test('two columns read as one are cut at the second label: "24%" | "Office", each under its own heading', () => {
+  const lines = [at(1895.9, [['ID', 45.9, 56.4], ['Audit 2', 200.7, 234.1], ['West 4', 350.5, 381.8], ['Cable 5', 475.4, 508.9], ['South 6', 520.3, 554.9], ['East 7', 615.2, 642.7]]),
+    ...rows3(1882.6, [[['10000', 113.6, 138.9], ['23.04.2025', 243.2, 288.7], ['3,893.37', 438.1, 473.5], ['24%', 501.2, 518.5], ['Office', 520.3, 544.2], ['187', 625, 642.7]],
+      [['10001', 113.6, 138.9], ['20.04.2025', 243.2, 288.7], ['(1,994.30)', 432.1, 473.5], ['98%', 501.2, 518.5], ['Ink', 520.3, 532.6], ['850', 625, 642.7]],
+      [['10002', 113.6, 138.9], ['15.01.2024', 243.2, 288.7], ['4,681.80', 438.1, 473.5], ['80%', 501.2, 518.5], ['Lamp', 520.3, 542.6], ['628', 625, 642.7]]])];
+  const [table] = _p2eExtractPage(lines, [], 1, [0, 0, 1960, 2000]).tables;
+  expect(table.rows[0]).toEqual(['ID', 'Audit 2', 'West 4', 'Cable 5', 'South 6', 'East 7']);
+  expect(table.rows[1]).toEqual(['10000', '23.04.2025', '3,893.37', '24%', 'Office', '187']);
+});
+test('a cut made under the heading on page 1 is made again on page 2, which has no heading: one table, columns in place', () => {
+  const head = at(1895.9, [['ID', 45.9, 56.4], ['Audit 2', 200.7, 234.1], ['West 4', 350.5, 381.8], ['Cable 5', 475.4, 508.9], ['South 6', 520.3, 554.9], ['East 7', 615.2, 642.7]]);
+  const data = (y0, first) => rows3(y0, [0, 1, 2].map(k => [[String(first + k), 113.6, 138.9], ['23.04.2025', 243.2, 288.7], ['3,893.37', 438.1, 473.5],
+    [`${20 + k}%`, 501.2, 518.5], [['Office', 'Ink', 'Lamp'][k], 520.3, 540], [String(100 + k), 625, 642.7]]));
+  const learned = [];
+  const out = _p2eStitchTables([
+    ..._p2eExtractPage([head, ...data(1882.6, 10000)], [], 1, [0, 1800, 1960, 1910], 1, learned).tables,
+    ..._p2eExtractPage(data(1895.9, 10006), [], 2, [0, 1800, 1960, 1910], 1, learned).tables,
+  ]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows[0]).toEqual(['ID', 'Audit 2', 'West 4', 'Cable 5', 'South 6', 'East 7']);
+  expect(out[0].rows[out[0].rows.length - 1]).toEqual(['10008', '23.04.2025', '3,893.37', '22%', 'Lamp', '102']);
+});
+test('no cut when the second label has data in under half the rows: "Cable 5 South 6" stays one column', () => {
+  const lines = [at(1895.9, [['ID', 45.9, 56.4], ['Audit 2', 200.7, 234.1], ['West 4', 350.5, 381.8], ['Cable 5', 475.4, 508.9], ['South 6', 520.3, 554.9], ['East 7', 615.2, 642.7]]),
+    ...rows3(1882.6, [[['10000', 113.6, 138.9], ['23.04.2025', 243.2, 288.7], ['3,893.37', 438.1, 473.5], ['24%', 501.2, 518.5], ['Office', 520.3, 544.2], ['187', 625, 642.7]],
+      [['10001', 113.6, 138.9], ['20.04.2025', 243.2, 288.7], ['(1,994.30)', 432.1, 473.5], ['98%', 501.2, 518.5], ['850', 625, 642.7]],
+      [['10002', 113.6, 138.9], ['15.01.2024', 243.2, 288.7], ['4,681.80', 438.1, 473.5], ['80%', 501.2, 518.5], ['628', 625, 642.7]]])];
+  const [table] = _p2eExtractPage(lines, [], 1, [0, 0, 1960, 2000]).tables;
+  expect(table.rows[0].length).toBe(5);
+  expect(table.rows[1][3]).toBe('24% Office');
+});
 test('a heading reprinted on every page: one table, the heading once', () => {
   const out = _p2eStitchTables([
     ..._p2eExtractPage([SHEET_HEAD(769), ...SHEET_ROWS(754, 48, 1000)], [], 1, SHEET_VIEW).tables,
