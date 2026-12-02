@@ -22,7 +22,8 @@ const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../js/co
   .replace(/importScripts\([^)]+\);?/g, 'void 0;')
   .replace(/self\.onmessage\s*=[\s\S]*?^};/m, '');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-const { _encodeRawImages, _mayHaveObjectXmp, _afterWorker } = await new AsyncFunction(src + '\nreturn { _encodeRawImages, _mayHaveObjectXmp, _afterWorker };')();
+const { _encodeRawImages, _scanBytes, _afterWorker } = await new AsyncFunction(src + '\nreturn { _encodeRawImages, _scanBytes, _afterWorker };')();
+const _mayHaveObjectXmp = bytes => _scanBytes(bytes, { objectXmp: true }).objectXmp;
 
 let passed = 0, failed = 0;
 async function test(name, fn) {
@@ -252,6 +253,19 @@ await test('not a PDF: the same bytes back, no throw', async () => {
   const junk = new Uint8Array([1, 2, 3]).buffer;
   const out = await _afterWorker(junk);
   assert(out.result === junk && out.dropped === 0, 'unchanged');
+});
+
+await test('one pass: a dict across a 1 MB chunk edge is seen, and each key is answered as if asked alone', async () => {
+  const edge = (1 << 20) - 3;   // "/Image" starts 3 bytes before the first chunk ends
+  const head = '%PDF-1.7\n1 0 obj\n<< /Type /XObject /Subtype';
+  const pad = ' '.repeat(edge - head.length);
+  const tail = '/Image /Width 800 /Height 600 /BitsPerComponent 8 /ColorSpace /DeviceCMYK /Length 4 >>\nstream\nabcd\nendstream\nendobj\n%%EOF\n';
+  const bytes = new Uint8Array(Buffer.from(head + pad + ' ' + tail, 'latin1'));
+  const all = _scanBytes(bytes, { rawImage: true, bigImage: true, cmyk: true, jpx: true, dimRefs: true, bitonal: true });
+  assert(all.rawImage && all.bigImage && all.cmyk, `missed at the edge: ${JSON.stringify(all)}`);
+  assert(!all.jpx && !all.dimRefs && !all.bitonal, `false yes: ${JSON.stringify(all)}`);
+  for (const k of Object.keys(all)) assert(_scanBytes(bytes, { [k]: true })[k] === all[k], `${k} differs when asked alone`);
+  assert(!('cmyk' in _scanBytes(bytes, { rawImage: true })), 'a key not asked is not answered');
 });
 
 console.log(`\n${'─'.repeat(50)}`);

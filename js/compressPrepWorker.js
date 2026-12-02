@@ -96,45 +96,93 @@ self.onmessage = async (e) => {
   self.postMessage({ type: 'done', ...out }, [out.result]);
 };
 
-// Cheap byte scan run before the full parse: does any image XObject dict lack
-// a /Filter? Parsing costs scale with object count, not bytes — a 1500-page
-// text PDF (67k objects, no images) cost ~4 s here for nothing. Stream dicts
-// can't live inside compressed object streams, so every image dict is plain
-// text in the file. Wrong in either direction is safe: a false "yes" just
-// costs the parse (the old behaviour), a false "no" only forgoes savings.
-const _IMAGE = [0x2f, 0x49, 0x6d, 0x61, 0x67, 0x65]; // "/Image"
+// Cheap byte scans run before the full parse, all in one pass over the file
+// (2026-12-02): six separate passes cost ~0.5 s each on a 288 MB textbook,
+// ~3 s of "Loading PDF" before the first page was read. Parsing costs scale
+// with object count, not bytes — a 1500-page text PDF (67k objects, no
+// images) cost ~4 s for nothing — so a scan that says "nothing to do" saves
+// the parse. Stream dicts can't live inside compressed object streams, so
+// every image dict is plain text in the file. Wrong in either direction is
+// safe: a false "yes" just costs the parse, a false "no" only forgoes savings.
+//
+// _scanBytes(bytes, want) answers each key of `want` that is true:
+//   rawImage  an image XObject dict without a /Filter
+//   bigImage  C35 (figures drawn smaller than the page): an image of 250,000
+//             pixels or more — below that, the bytes a downsample could save
+//             don't pay for the parse; a size given by reference counts as big
+//   dimRefs   "/Width 10 0 R" (or /Height, /BitsPerComponent): a size given by reference
+//   objectXmp two or more XMP streams ("/Type /Metadata") — then at least one
+//             isn't the catalog's. The keys pointing at them may sit in object
+//             streams: InDesign's marked-content properties (/Properties /MC0
+//             << /Metadata … >>) — a scan for "/Metadata n 0 R" missed 1.28 MB
+//             of XMP in an 8.4 MB Maximum output (C24, 2026-11-11). Or one XMP
+//             stream of 64 KB or more: the catalog's, which handleCompress
+//             unhooks on Standard/Maximum but pdf-lib still writes — 0.24–0.34
+//             MB left in three USGS outputs. Below that, not worth a parse.
+//   cmyk, jpx, icc  "/DeviceCMYK", "/JPXDecode", "/ICCBased" anywhere; a colour
+//             space given by reference to a compressed object is missed
+//   bitonal   a 1-bit image (C36)
+// Stops as soon as every asked key is true.
+const _IMAGE = '/Image';
 const _DELIM = new Set([0x20, 0x0a, 0x0d, 0x09, 0x0c, 0x00, 0x2f, 0x3e, 0x3c, 0x5b, 0x5d, 0x28, 0x29, 0x25]);
 const _WINDOW = 2048;
+const _BIG_IMAGE_PX = 250000;
+const _BIG_XMP = 64 * 1024;
+const _METADATA = /\/Type\s*\/Metadata\b/g;
+const _SCAN_TESTS = {
+  dimRefs: /\/(?:Width|Height|BitsPerComponent)\s+\d+\s+\d+\s+R\b/,
+  bitonal: /\/BitsPerComponent\s*1(?!\d)|\/ImageMask\s*true/,
+  cmyk: '/DeviceCMYK', jpx: '/JPXDecode', icc: '/ICCBased',
+};
+const _OVERLAP = 64;
 
-function _mayHaveRawImage(bytes) {
-  const n = bytes.length;
-  for (let i = bytes.indexOf(0x2f); i !== -1 && i <= n - 7; i = bytes.indexOf(0x2f, i + 1)) {
-    let hit = true;
-    for (let k = 1; k < 6; k++) if (bytes[i + k] !== _IMAGE[k]) { hit = false; break; }
-    if (!hit || !_DELIM.has(bytes[i + 6])) continue; // skip /ImageB /ImageC /ImageI (ProcSet)
-    // The dict around the hit: back to its "<<", forward to "stream"
-    const from = Math.max(0, i - _WINDOW), to = Math.min(n, i + _WINDOW);
-    const text  = String.fromCharCode.apply(null, bytes.subarray(from, to));
-    const start = text.lastIndexOf('<<', i - from);
-    const end   = text.indexOf('stream', i - from);
-    if (start === -1 || end === -1) return true; // can't tell — let the parse decide
-    if (!text.slice(start, end).includes('/Filter')) return true;
-  }
-  return false;
-}
-
-// Same cheap scan for "/Width 10 0 R" (or /Height, /BitsPerComponent): a
-// size given by reference. Text-level, so a false "yes" only costs a parse.
-const _DIM_REF = /\/(?:Width|Height|BitsPerComponent)\s+\d+\s+\d+\s+R\b/;
-function _mayHaveIndirectDims(bytes) {
+function _scanBytes(bytes, want) {
+  const found = {}, left = new Set();
+  for (const k of Object.keys(want)) if (want[k]) { found[k] = false; left.add(k); }
+  const hit = k => { if (left.delete(k)) found[k] = true; };
+  const n = bytes.length, CHUNK = 1 << 20, latin1 = new TextDecoder('latin1');
+  let xmpSeen = 0;
   // decoded piecewise (no 100 MB string for a big file), overlapping so a
   // match across a chunk edge isn't lost; TextDecoder, not
   // String.fromCharCode.apply — a 1 MB argument list overflows the stack
-  const CHUNK = 1 << 20, latin1 = new TextDecoder('latin1');
-  for (let i = 0; i < bytes.length; i += CHUNK - 64) {
-    if (_DIM_REF.test(latin1.decode(bytes.subarray(i, Math.min(bytes.length, i + CHUNK))))) return true;
+  for (let i = 0; left.size && i < n; i += CHUNK - _OVERLAP) {
+    const end = Math.min(n, i + CHUNK), part = latin1.decode(bytes.subarray(i, end));
+    for (const k of left) {
+      const t = _SCAN_TESTS[k];
+      if (t && (typeof t === 'string' ? part.includes(t) : t.test(part))) hit(k);
+    }
+    if (left.has('objectXmp')) {
+      for (const m of part.matchAll(_METADATA)) {
+        // a match in the overlap is seen twice — counted only in the chunk it starts in
+        if (i !== 0 && m.index < _OVERLAP) continue;
+        if (++xmpSeen >= 2) { hit('objectXmp'); break; }
+        // its own dictionary, around the match: a direct /Length that is big
+        const dict = part.slice(Math.max(0, part.lastIndexOf('<<', m.index)), part.indexOf('>>', m.index) + 1 || m.index + 512);
+        const len = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(dict);
+        if (len && Number(len[1]) >= _BIG_XMP) { hit('objectXmp'); break; }
+      }
+    }
+    if (left.has('rawImage') || left.has('bigImage')) {
+      for (let j = part.indexOf(_IMAGE); j !== -1; j = part.indexOf(_IMAGE, j + 1)) {
+        const at = i + j;
+        if (at > n - 7) break;
+        if (!_DELIM.has(bytes[at + 6])) continue; // skip /ImageB /ImageC /ImageI (ProcSet)
+        // The dict around the hit: back to its "<<", forward to "stream"
+        const from = Math.max(0, at - _WINDOW), to = Math.min(n, at + _WINDOW);
+        const text  = String.fromCharCode.apply(null, bytes.subarray(from, to));
+        const start = text.lastIndexOf('<<', at - from), stop = text.indexOf('stream', at - from);
+        if (start === -1 || stop === -1) { hit('rawImage'); hit('bigImage'); break; } // can't tell — let the parse decide
+        const dict = text.slice(start, stop);
+        if (left.has('rawImage') && !dict.includes('/Filter')) hit('rawImage');
+        if (left.has('bigImage')) {
+          const w = /\/Width\s+(\d+)(\s+\d+\s+R)?/.exec(dict), h = /\/Height\s+(\d+)(\s+\d+\s+R)?/.exec(dict);
+          if (!w || !h || w[2] || h[2] || Number(w[1]) * Number(h[1]) >= _BIG_IMAGE_PX) hit('bigImage');
+        }
+        if (!left.has('rawImage') && !left.has('bigImage')) break;
+      }
+    }
   }
-  return false;
+  return found;
 }
 
 // Plain numbers for an image's /Width, /Height, /BitsPerComponent given by
@@ -156,37 +204,6 @@ function _resolveImageDims(pdf) {
     if (touched) changed++;
   }
   return changed;
-}
-
-// Cheap scan: two or more XMP streams ("/Type /Metadata") in the file's plain
-// text — then at least one isn't the catalog's. A stream's dictionary is
-// never inside an object stream, so every XMP stream is seen; the keys that
-// point at them may not be: InDesign's marked-content properties
-// (/Properties /MC0 << /Metadata … >>) sit in compressed object streams, and
-// a scan for "/Metadata n 0 R" missed them — 1.28 MB of XMP left in an
-// 8.4 MB Maximum output (C24, found 2026-11-11). Or one XMP stream of 64 KB
-// or more: the catalog's, which handleCompress unhooks on Standard/Maximum
-// but pdf-lib still writes — 0.24–0.34 MB left in three USGS outputs. Below
-// that, a full parse for a few KB isn't worth it. A false "yes" only costs
-// the parse.
-const _METADATA = /\/Type\s*\/Metadata\b/g;
-const _BIG_XMP = 64 * 1024;
-function _mayHaveObjectXmp(bytes) {
-  const CHUNK = 1 << 20, latin1 = new TextDecoder('latin1');
-  let seen = 0;
-  for (let i = 0; i < bytes.length; i += CHUNK - 64) {
-    const part = latin1.decode(bytes.subarray(i, Math.min(bytes.length, i + CHUNK)));
-    // a match in the 64-byte overlap is seen twice — counted only in the chunk it starts in
-    for (const m of part.matchAll(_METADATA)) {
-      if (i !== 0 && m.index < 64) continue;
-      if (++seen >= 2) return true;
-      // its own dictionary, around the match: a direct /Length that is big
-      const dict = part.slice(Math.max(0, part.lastIndexOf('<<', m.index)), part.indexOf('>>', m.index) + 1 || m.index + 512);
-      const len = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(dict);
-      if (len && Number(len[1]) >= _BIG_XMP) return true;
-    }
-  }
-  return false;
 }
 
 // Removes /Metadata from every object, the catalog's too, then every object
@@ -257,7 +274,7 @@ async function _afterWorker(buffer, screen = null) {
     const pdf = await PDFLib.PDFDocument.load(buffer, { ignoreEncryption: true, updateMetadata: false });
     if (pdf.context.trailerInfo.Encrypt) return same;
     let converted = 0;
-    if (screen && (_mayHaveCmyk(new Uint8Array(buffer)) || _mayHaveName(new Uint8Array(buffer), '/ICCBased'))) {
+    if (screen && Object.values(_scanBytes(new Uint8Array(buffer), { cmyk: true, icc: true })).some(Boolean)) {
       if (!self.cmykRgbLut) importScripts('./cmykRgbLut.js');   // Screen & email only: 263 KB
       const d = await self.cmykD(pdf, {
         screen: { ...screen, lut: self.cmykRgbLut }, target: screen.target, quality: screen.quality,
@@ -282,45 +299,6 @@ function _cmykdUrls() {
     qpdfWasm: new URL('./vendor/qpdf/lib/qpdf.wasm', self.location.href).href,
     utif:     new URL('./vendor/UTIF.js', self.location.href).href,
   };
-}
-
-// Cheap scans: "/DeviceCMYK" or "/JPXDecode" anywhere in the plain text. An
-// image's stream dict is never in an object stream; a colour space given by
-// reference to a compressed object is missed — that only forgoes savings.
-function _mayHaveCmyk(bytes) { return _mayHaveName(bytes, '/DeviceCMYK'); }
-
-// Cheap scan for C35 (figures drawn smaller than the page): an image of
-// 250,000 pixels or more — below that, the bytes a downsample could save
-// don't pay for parsing the document. Same text-level window as
-// _mayHaveRawImage; a size given by reference counts as big (let the parse decide).
-const _BIG_IMAGE_PX = 250000;
-function _mayHaveBigImage(bytes) {
-  const n = bytes.length;
-  for (let i = bytes.indexOf(0x2f); i !== -1 && i <= n - 7; i = bytes.indexOf(0x2f, i + 1)) {
-    let hit = true;
-    for (let k = 1; k < 6; k++) if (bytes[i + k] !== _IMAGE[k]) { hit = false; break; }
-    if (!hit || !_DELIM.has(bytes[i + 6])) continue;
-    const from = Math.max(0, i - _WINDOW), to = Math.min(n, i + _WINDOW);
-    const text  = String.fromCharCode.apply(null, bytes.subarray(from, to));
-    const start = text.lastIndexOf('<<', i - from), end = text.indexOf('stream', i - from);
-    if (start === -1 || end === -1) return true;
-    const dict = text.slice(start, end);
-    const w = /\/Width\s+(\d+)(\s+\d+\s+R)?/.exec(dict), h = /\/Height\s+(\d+)(\s+\d+\s+R)?/.exec(dict);
-    if (!w || !h || w[2] || h[2]) return true;
-    if (Number(w[1]) * Number(h[1]) >= _BIG_IMAGE_PX) return true;
-  }
-  return false;
-}
-function _mayHaveJpx(bytes) { return _mayHaveName(bytes, '/JPXDecode'); }
-// a 1-bit image (C36): a false "yes" only costs the parse
-function _mayHaveBitonal(bytes) { return _mayHaveName(bytes, /\/BitsPerComponent\s*1(?!\d)|\/ImageMask\s*true/); }
-function _mayHaveName(bytes, name) {
-  const CHUNK = 1 << 20, latin1 = new TextDecoder('latin1');
-  const found = typeof name === 'string' ? t => t.includes(name) : t => name.test(t);
-  for (let i = 0; i < bytes.length; i += CHUNK - 64) {
-    if (found(latin1.decode(bytes.subarray(i, Math.min(bytes.length, i + CHUNK))))) return true;
-  }
-  return false;
 }
 
 // The inflated length a CMYK image's Flate data must have, or 0 when it
@@ -398,10 +376,12 @@ function _repackCmykFlate(pdf) {
 async function _encodeRawImages(buffer, stripXmp = false, cmykFlate = false, dOpts = null) {
   const { PDFDocument, PDFName, PDFRawStream, PDFArray, PDFRef, ParseSpeeds } = PDFLib;
   const bytesIn = new Uint8Array(buffer);
-  const rawImages = _mayHaveRawImage(bytesIn), dimRefs = _mayHaveIndirectDims(bytesIn);
-  const objectXmp = stripXmp && _mayHaveObjectXmp(bytesIn);
-  const anyCmyk = (cmykFlate || dOpts) && _mayHaveCmyk(bytesIn);
-  const cmyk = cmykFlate && anyCmyk, wantD = !!dOpts && (anyCmyk || (!!dOpts.rgb && (_mayHaveJpx(bytesIn) || (!!dOpts.rgb.target && _mayHaveBigImage(bytesIn)))) || (!!dOpts.bitonal && _mayHaveBitonal(bytesIn)));
+  const scan = _scanBytes(bytesIn, {
+    rawImage: true, dimRefs: true, objectXmp: stripXmp, cmyk: !!(cmykFlate || dOpts),
+    jpx: !!dOpts?.rgb, bigImage: !!dOpts?.rgb?.target, bitonal: !!dOpts?.bitonal,
+  });
+  const rawImages = scan.rawImage, dimRefs = scan.dimRefs, objectXmp = !!scan.objectXmp;
+  const cmyk = cmykFlate && scan.cmyk, wantD = !!dOpts && (scan.cmyk || scan.jpx || scan.bigImage || scan.bitonal);
   const none = { result: buffer, encoded: 0, resolved: 0, xmp: 0, cmyk: 0, d: null };
   if (!rawImages && !dimRefs && !objectXmp && !cmyk && !wantD) return none;
   // No yielding while parsing or writing: pdf-lib pauses every 100 objects
