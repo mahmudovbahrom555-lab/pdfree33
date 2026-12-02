@@ -4,6 +4,7 @@
 import { loadPdfJs }  from './pdf2jpgUI.js';
 import { showToast, showCancelBtn, hideCancelBtn } from './ui.js';
 import { trackToolStart, trackToolSuccess, trackToolError } from './analytics.js';
+import { alignPages } from './comparePages.js';
 import { t, tp } from './i18n.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -14,6 +15,7 @@ const PAGE_LIMIT     = 50;
 // ── State ─────────────────────────────────────────────────────────────────────
 let _files              = [];
 let _viewMode           = 'diff'; // 'left' | 'right' | 'diff'
+let _textOnly           = false;
 let _pageData           = [];     // [{ urlLeft, urlRight, urlDiff, diffPct, pageIndex }]
 let _n1                 = 0;
 let _n2                 = 0;
@@ -49,7 +51,6 @@ export function initCompareOptions(files) {
 // screen the new file pair is showing until its loop happens to finish.
 export function cancelCompare() {
   _cancelled = true;
-  _running   = false;
   if (_resolveChoice) { _resolveChoice(0); _resolveChoice = null; }
   hideCancelBtn();
   const bar = document.getElementById('progressBar');
@@ -82,6 +83,7 @@ export function hideCompareOptions() {
   _revokePageData();
   _files              = [];
   _viewMode           = 'diff';
+  _textOnly           = false;
   _pageData           = [];
   _n1                 = 0;
   _n2                 = 0;
@@ -119,7 +121,21 @@ function _renderInitUI(container) {
         <span style="padding:4px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--text);">📄 ${_esc(_truncName(_files[0].name))}</span>
         <span style="padding:4px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--text);">📄 ${_esc(_truncName(_files[1].name))}</span>
       </div>
+      ${_textModeOption()}
     </div>`;
+  _bindTextModeOption(container);
+}
+
+function _textModeOption() {
+  return `<label style="display:block;margin:10px 0;font-size:13px;">
+    <input id="compareTextOnly" type="checkbox" ${_textOnly ? 'checked' : ''}> ${_esc(t('cmpx_text_only'))}
+  </label>`;
+}
+
+function _bindTextModeOption(container) {
+  container.querySelector('#compareTextOnly').addEventListener('change', event => {
+    _textOnly = event.target.checked;
+  });
 }
 
 // ── Button binding ────────────────────────────────────────────────────────────
@@ -132,6 +148,7 @@ function _bindCompareBtn() {
   _clickHandler = async e => {
     const mode = btn.dataset.mode || 'process';
     if (mode === 'reset') return;
+    if (_running) { e.stopImmediatePropagation(); return; }
     if (_files.length < 2) {
       showToast(t('cmpx_need_two'));
       e.stopImmediatePropagation();
@@ -174,15 +191,26 @@ async function _runCompare() {
   _navIdx             = -1;
 
   _updateProgress(5, t('cmpx_opening'));
+  const files = _files.slice(0, 2);
+  const textOnly = _textOnly;
   await loadPdfJs();
+  if (_cancelled) return;
 
   _updateProgress(10, t('cmpx_opening'));
   // Sequential so password dialogs never overlap
-  const doc1 = await _openPdf(_files[0]);
-  if (_cancelled) return;
-  const doc2 = await _openPdf(_files[1]);
-  if (_cancelled) return;
+  const doc1 = await _openPdf(files[0]);
+  let doc2;
+  try {
+    if (_cancelled) return;
+    doc2 = await _openPdf(files[1]);
+    if (_cancelled) return;
+    await _compareDocuments(doc1, doc2, textOnly);
+  } finally {
+    await Promise.allSettled([doc1.destroy(), doc2?.destroy()]);
+  }
+}
 
+async function _compareDocuments(doc1, doc2, textOnly) {
   _n1 = doc1.numPages;
   _n2 = doc2.numPages;
   const rawMax = Math.max(_n1, _n2);
@@ -190,23 +218,41 @@ async function _runCompare() {
   let maxPages = rawMax;
   if (rawMax > PAGE_LIMIT) {
     maxPages = await _showPageLimitChoice(rawMax);
-    if (_cancelled || maxPages === 0) { doc1.destroy(); doc2.destroy(); return; }
+    if (_cancelled || maxPages === 0) return;
   }
 
+  _revokePageData();
   _pageData  = [];
   _startTime = Date.now();
-  _initResultsContainer();
-
+  const left = [];
+  const right = [];
   for (let i = 1; i <= maxPages; i++) {
-    if (_cancelled) break;
+    if (_cancelled) return;
+    _updateProgress(10 + Math.round(i / maxPages * 15), t('cmpx_matching', { i, n: maxPages }));
+    const profile = textOnly ? _extractPageText : _pageSignature;
+    const [a, b] = await Promise.all([
+      i <= _n1 ? profile(doc1, i) : null,
+      i <= _n2 ? profile(doc2, i) : null,
+    ]);
+    if (i <= _n1) left.push(a);
+    if (i <= _n2) right.push(b);
+  }
+  if (_cancelled) return;
+  const pairs = alignPages(left, right);
+  _initResultsContainer(textOnly);
 
-    const pct = 15 + Math.round((i - 1) / maxPages * 75);
-    _updateProgress(pct, t('cmpx_comparing', { i, n: maxPages }));
+  for (const [index, [leftPage, rightPage]] of pairs.entries()) {
+    if (_cancelled) break;
+    const i = index + 1;
+    const total = pairs.length;
+
+    const pct = 25 + Math.round(index / total * 65);
+    _updateProgress(pct, t('cmpx_comparing', { i, n: total }));
 
     // Render both pages in parallel
     const [canvasLeft, canvasRight] = await Promise.all([
-      i <= _n1 ? _renderPage(doc1, i) : Promise.resolve(null),
-      i <= _n2 ? _renderPage(doc2, i) : Promise.resolve(null),
+      !textOnly && leftPage ? _renderPage(doc1, leftPage) : null,
+      !textOnly && rightPage ? _renderPage(doc2, rightPage) : null,
     ]);
     if (_cancelled) { _freeCanvas(canvasLeft); _freeCanvas(canvasRight); break; }
 
@@ -228,22 +274,30 @@ async function _runCompare() {
     _freeCanvas(canvasRight);
     _freeCanvas(canvasDiff);
 
-    const pageEntry = { urlLeft, urlRight, urlDiff, diffPct, pageIndex: i };
+    const leftText = textOnly && leftPage ? left[leftPage - 1] : '';
+    const rightText = textOnly && rightPage ? right[rightPage - 1] : '';
+    const textUnavailable = Boolean(textOnly && leftPage && rightPage && (!leftText || !rightText));
+    if (textOnly && leftPage && rightPage && !textUnavailable) diffPct = Number(leftText !== rightText);
+    if (_cancelled) {
+      for (const url of new Set([urlLeft, urlRight, urlDiff])) if (url) URL.revokeObjectURL(url);
+      break;
+    }
+    const pageEntry = {
+      urlLeft, urlRight, urlDiff, diffPct, pageIndex: i, leftPage, rightPage,
+      textOnly, leftText, rightText, textUnavailable,
+    };
     _pageData.push(pageEntry);
     _appendPageCard(pageEntry);
 
     // Time estimate
     const elapsed   = Date.now() - _startTime;
-    const remaining = Math.round((maxPages - i) * (elapsed / i) / 1000);
-    const timeHint  = maxPages > i && remaining > 0 ? t('cmpx_time_left', { s: remaining }) : '';
-    _updateProgress(15 + Math.round(i / maxPages * 75), t('cmpx_compared', { i, n: maxPages }) + timeHint);
+    const remaining = Math.round((total - i) * (elapsed / i) / 1000);
+    const timeHint  = remaining > 0 ? t('cmpx_time_left', { s: remaining }) : '';
+    _updateProgress(25 + Math.round(i / total * 65), t('cmpx_compared', { i, n: total }) + timeHint);
 
     // Yield: let browser paint the card before starting the next diff
     await new Promise(r => setTimeout(r, 0));
   }
-
-  doc1.destroy();
-  doc2.destroy();
 
   if (!_cancelled) {
     _updateProgress(95, t('cmpx_finalising'));
@@ -329,12 +383,32 @@ function _promptPassword(filename, reason, onSubmit, onCancel) {
   container.querySelector('#pwCancel').addEventListener('click', onCancel);
 }
 
-async function _renderPage(doc, pageNum) {
+async function _extractPageText(doc, pageNum) {
+  const page = await doc.getPage(pageNum);
+  const { items } = await page.getTextContent();
+  return items.map(item => (item.str ?? '') + (item.hasEOL ? ' ' : ''))
+    .join('').normalize('NFC').replace(/\s+/g, ' ').trim();
+}
+
+async function _pageSignature(doc, pageNum) {
+  const canvas = await _renderPage(doc, pageNum, 0.25);
+  const { width, height } = canvas;
+  try {
+    const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+    let hash = 2166136261;
+    for (const value of pixels) hash = Math.imul(hash ^ value, 16777619);
+    return `${width}:${height}:${hash}`;
+  } finally {
+    _freeCanvas(canvas);
+  }
+}
+
+async function _renderPage(doc, pageNum, scale = RENDER_SCALE) {
   const page    = await doc.getPage(pageNum);
-  const vp      = page.getViewport({ scale: RENDER_SCALE });
+  const vp      = page.getViewport({ scale });
   const canvas  = document.createElement('canvas');
-  canvas.width  = Math.round(vp.width);
-  canvas.height = Math.round(vp.height);
+  canvas.width  = Math.max(1, Math.round(vp.width));
+  canvas.height = Math.max(1, Math.round(vp.height));
   await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
   return canvas;
 }
@@ -422,8 +496,8 @@ function _revokePageData() {
   }
 }
 
-function _isChangedPage({ diffPct }) {
-  return diffPct !== 0;
+function _isChangedPage({ diffPct, textUnavailable }) {
+  return !textUnavailable && diffPct !== 0;
 }
 
 // ── Page limit choice ─────────────────────────────────────────────────────────
@@ -467,7 +541,7 @@ function _showPageLimitChoice(rawMax) {
 
 // ── Streaming result display ──────────────────────────────────────────────────
 
-function _initResultsContainer() {
+function _initResultsContainer(textOnly) {
   const container = document.getElementById('compareOptions');
   if (!container) return;
 
@@ -481,8 +555,9 @@ function _initResultsContainer() {
   container.innerHTML = `
     <div id="compareResults">
       ${headerMsg}
-      ${_modeSwitcherHTML()}
-      <div id="compareLegend" style="display:flex;gap:14px;margin-bottom:10px;font-size:11px;color:var(--text2);">
+      ${_textModeOption()}
+      ${textOnly ? '' : _modeSwitcherHTML()}
+      <div id="compareLegend" style="display:${!textOnly && _viewMode === 'diff' ? 'flex' : 'none'};gap:14px;margin-bottom:10px;font-size:11px;color:var(--text2);">
         <span style="display:flex;align-items:center;gap:4px;">
           <span style="display:inline-block;width:12px;height:12px;border-radius:2px;flex-shrink:0;background:rgba(220,50,50,0.85);"></span>${_esc(t('cmpx_changed_pixels'))}
         </span>
@@ -495,6 +570,7 @@ function _initResultsContainer() {
       <div id="comparePages"></div>
     </div>`;
 
+  _bindTextModeOption(container);
   container.querySelectorAll('[data-cmode]').forEach(btn => {
     btn.addEventListener('click', () => {
       _viewMode = btn.dataset.cmode;
@@ -516,16 +592,18 @@ function _finalizeSummary() {
   if (!el || !_pageData.length) return;
 
   const total     = _pageData.length;
-  const identical = _pageData.filter(p =>  p.urlLeft && p.urlRight && !_isChangedPage(p)).length;
-  const changed   = _pageData.filter(p =>  p.urlLeft && p.urlRight && _isChangedPage(p)).length;
-  const onlyA     = _pageData.filter(p =>  p.urlLeft && !p.urlRight).length;
-  const onlyB     = _pageData.filter(p => !p.urlLeft &&  p.urlRight).length;
+  const identical = _pageData.filter(p => p.diffPct === 0).length;
+  const changed   = _pageData.filter(p => p.diffPct > 0).length;
+  const onlyA     = _pageData.filter(p => p.leftPage && !p.rightPage).length;
+  const onlyB     = _pageData.filter(p => !p.leftPage && p.rightPage).length;
+  const unavailable = _pageData.filter(p => p.textUnavailable).length;
 
   const parts = [`<strong style="color:var(--text)">${_esc(tp(total, 'cmpx_page_compared', 'cmpx_pages_compared'))}</strong>`];
   if (identical > 0) parts.push(`<span style="color:#16a34a;">${_esc(t('cmpx_n_identical', { n: identical }))}</span>`);
   if (changed   > 0) parts.push(`<span style="color:var(--red);">&#x26A0;&#xFE0E; ${_esc(t('cmpx_n_changed', { n: changed }))}</span>`);
   if (onlyA     > 0) parts.push(`<span style="color:#92400e;">${_esc(t('cmpx_n_only_in', { n: onlyA, name: _tabLabel(0) }))}</span>`);
   if (onlyB     > 0) parts.push(`<span style="color:#92400e;">${_esc(t('cmpx_n_only_in', { n: onlyB, name: _tabLabel(1) }))}</span>`);
+  if (unavailable > 0) parts.push(`<span style="color:var(--text2);">${_esc(t('cmpx_n_no_text', { n: unavailable }))}</span>`);
 
   el.innerHTML = `<div style="margin-bottom:12px;font-size:13px;color:var(--text2);">${parts.join('&nbsp;&nbsp;·&nbsp;&nbsp;')}</div>`;
 }
@@ -628,18 +706,22 @@ function _modeSwitcherHTML() {
 }
 
 function _pageCardHTML(page) {
-  const { urlLeft, urlRight, urlDiff, diffPct, pageIndex } = page;
-  const hasA = urlLeft  !== null;
-  const hasB = urlRight !== null;
+  const { urlLeft, urlRight, urlDiff, diffPct, pageIndex, leftPage, rightPage, textOnly } = page;
+  const hasA = leftPage !== null;
+  const hasB = rightPage !== null;
+  const title = hasA && hasB && leftPage !== rightPage
+    ? `${_tabLabel(0)} · ${t('cmpx_page', { n: leftPage })} → ${_tabLabel(1)} · ${t('cmpx_page', { n: rightPage })}`
+    : t('cmpx_page', { n: leftPage ?? rightPage });
 
   let badge = '';
   if (!hasA)      badge = `<span style="font-size:11px;padding:2px 7px;background:#fef3c7;color:#92400e;border-radius:4px;font-weight:600;">${_esc(t('cmpx_only_in', { name: _tabLabel(1) }))}</span>`;
   else if (!hasB) badge = `<span style="font-size:11px;padding:2px 7px;background:#fef3c7;color:#92400e;border-radius:4px;font-weight:600;">${_esc(t('cmpx_only_in', { name: _tabLabel(0) }))}</span>`;
+  else if (page.textUnavailable) badge = `<span>${_esc(t('cmpx_no_text'))}</span>`;
   else if (diffPct !== null) {
-    const pctStr = diffPct < 0.1 ? '< 0.1' : diffPct.toFixed(1);
+    const changed = textOnly ? t('cmpx_text_changed') : t('cmpx_pct_changed', { pct: diffPct < 0.1 ? '< 0.1' : diffPct.toFixed(1) });
     badge = !_isChangedPage(page)
-      ? `<span style="font-size:11px;padding:2px 7px;background:#dcfce7;color:#166534;border-radius:4px;font-weight:600;">${_esc(t('cmpx_identical'))}</span>`
-      : `<span style="font-size:11px;padding:2px 7px;background:#fee2e2;color:#991b1b;border-radius:4px;font-weight:600;">${_esc(t('cmpx_pct_changed', { pct: pctStr }))}</span>`;
+      ? `<span style="font-size:11px;padding:2px 7px;background:#dcfce7;color:#166534;border-radius:4px;font-weight:600;">${_esc(t(textOnly ? 'cmpx_text_identical' : 'cmpx_identical'))}</span>`
+      : `<span style="font-size:11px;padding:2px 7px;background:#fee2e2;color:#991b1b;border-radius:4px;font-weight:600;">${_esc(changed)}</span>`;
   }
 
   const dataUrl = _getPageUrl({ urlLeft, urlRight, urlDiff, hasA, hasB });
@@ -649,16 +731,42 @@ function _pageCardHTML(page) {
       margin-bottom:16px;padding:12px;
       border:1px solid var(--border);border-radius:10px;background:var(--surface);">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-        <span style="font-size:13px;font-weight:600;color:var(--text);">${_esc(t('cmpx_page', { n: pageIndex }))}</span>
+        <span style="font-size:13px;font-weight:600;color:var(--text);">${_esc(title)}</span>
         ${badge}
       </div>
       <div class="compare-canvas-wrap" style="text-align:center;background:var(--bg);border-radius:6px;padding:8px;overflow:auto;">
-        ${dataUrl
-          ? `<img src="${dataUrl}" alt="${_esc(t('cmpx_page', { n: pageIndex }))}" style="max-width:100%;height:auto;border-radius:4px;">`
+        ${textOnly ? _textComparisonHTML(page) : dataUrl
+          ? `<img src="${dataUrl}" alt="${_esc(t('cmpx_page', { n: leftPage ?? rightPage }))}" style="max-width:100%;height:auto;border-radius:4px;">`
           : `<div style="padding:24px;color:var(--text3);font-size:13px;">${_esc(t('cmpx_page_missing'))}</div>`
         }
       </div>
     </div>`;
+}
+
+function _textComparisonHTML({ leftText, rightText, leftPage, rightPage, diffPct, textUnavailable }) {
+  if (textUnavailable) return '';
+  if (diffPct === 0) return '';
+
+  const left = Array.from(leftText);
+  const right = Array.from(rightText);
+  let prefix = 0;
+  while (prefix < left.length && prefix < right.length && left[prefix] === right[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < left.length - prefix && suffix < right.length - prefix
+      && left[left.length - 1 - suffix] === right[right.length - 1 - suffix]) suffix++;
+
+  return `<div style="display:flex;flex-wrap:wrap;gap:12px;text-align:start;overflow-wrap:anywhere;">
+    ${[left, right].map((chars, i) => {
+      if (!(i ? rightPage : leftPage)) return '';
+      const start = Math.max(0, prefix - 60);
+      const end = chars.length - suffix;
+      const after = Math.min(chars.length, end + 60);
+      return `<div style="flex:1 1 220px;min-width:0;">
+        <strong>${_esc(_tabLabel(i))}</strong>
+        <p dir="auto">${chars.length ? `${start ? '…' : ''}${_esc(chars.slice(start, prefix).join(''))}<mark>${_esc(chars.slice(prefix, end).join(''))}</mark>${_esc(chars.slice(end, after).join(''))}${after < chars.length ? '…' : ''}` : _esc(t('cmpx_no_text'))}</p>
+      </div>`;
+    }).join('')}
+  </div>`;
 }
 
 function _getPageUrl({ urlLeft, urlRight, urlDiff, hasA, hasB }) {
