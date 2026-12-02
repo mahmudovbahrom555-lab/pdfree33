@@ -86,6 +86,7 @@ window.PDFREE_LOCALE = {
   prog_zip:          'ZIP aanmaken...',
   prog_compressing:  'Comprimeren...',
   prog_compress_image: 'Afbeelding {n} van {total} comprimeren…',
+  prog_reading_page: 'Pagina {n} van {total} lezen…',
   prog_processing:   'Verwerken...',
   prog_rendering:    'Pagina {i} van {n} renderen...',
   prog_watermark:    'Watermerk toepassen...',

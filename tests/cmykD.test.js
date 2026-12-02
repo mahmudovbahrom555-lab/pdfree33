@@ -152,6 +152,30 @@ await test('placements: the largest drawing decides; a form\'s /Matrix is follow
   assert(p && Math.abs(p.inchX - 2) < 1e-9 && Math.abs(p.inchY - 2) < 1e-9, JSON.stringify(p));
 });
 
+await test('placements: numbers, names and operators read from the bytes as before; strings, comments and inline images skipped', async () => {
+  const pdf = await PDFDocument.create();
+  const img = cmykImage(pdf, 64, 64, photo(64, 64));
+  const page = pdf.addPage([600, 800]);
+  page.node.set(PDFName.of('Resources'), pdf.context.obj({ XObject: { Im0: img } }));
+  // ".5" and "5." are numbers; "1e5" is not (that cm is skipped); "cm" and "Do" inside a
+  // string, a comment or inline image data are not operators
+  page.node.set(PDFName.of('Contents'), content(pdf, [
+    'q (1 0 0 1 0 0 cm /Im0 Do) Tj 1e5 0 0 1 0 0 cm % 9 0 0 9 0 0 cm /Im0 Do',
+    'BI /W 1 /H 1 /BPC 8 /CS /G ID 1 0 0 1 cm /Im0 Do EI',
+    '144. 0 0 .5 0 0 cm /Im0 Do Q',
+  ].join('\n')));
+  const p = D._cmykdPlacements(pdf).minInch.get(img.tag);
+  assert(p && Math.abs(p.inchX - 2) < 1e-9 && Math.abs(p.inchY - 0.5 / 72) < 1e-9, JSON.stringify(p));
+});
+
+await test('placements: a page-by-page callback for the progress bar', async () => {
+  const pdf = await PDFDocument.create();
+  for (let i = 0; i < 3; i++) pdf.addPage([600, 800]);
+  const seen = [];
+  D._cmykdPlacements(pdf, (n, total) => seen.push(`${n}/${total}`));
+  assert(seen.join() === '1/3,2/3,3/3', seen.join());
+});
+
 await test('an image also used in a pattern is left alone', async () => {
   const pdf = await PDFDocument.create();
   const img = cmykImage(pdf, 64, 64, photo(64, 64));

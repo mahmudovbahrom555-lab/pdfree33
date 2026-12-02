@@ -87,6 +87,7 @@ window.PDFREE_LOCALE = {
   prog_zip:          'Membuat ZIP...',
   prog_compressing:  'Sedang mengompres...',
   prog_compress_image: 'Mengompres gambar {n} dari {total}…',
+  prog_reading_page: 'Membaca halaman {n} dari {total}…',
   prog_processing:   'Sedang memproses...',
   prog_rendering:    'Merender halaman {i} dari {n}...',
   prog_watermark:    'Menerapkan tanda air...',

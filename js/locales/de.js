@@ -87,6 +87,7 @@ window.PDFREE_LOCALE = {
   prog_zip:          'ZIP wird erstellt...',
   prog_compressing:  'Wird komprimiert...',
   prog_compress_image: 'Bild {n} von {total} wird komprimiert…',
+  prog_reading_page: 'Seite {n} von {total} wird gelesen…',
   prog_processing:   'Wird verarbeitet...',
   prog_rendering:    'Seite {i} von {n} wird gerendert...',
   prog_watermark:    'Wasserzeichen wird angewendet...',

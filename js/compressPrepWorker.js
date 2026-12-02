@@ -429,6 +429,7 @@ async function _encodeRawImages(buffer, stripXmp = false, cmykFlate = false, dOp
         },
         urls: _cmykdUrls(),
         onProgress: (done, total) => self.postMessage({ type: 'progress', done, total }),
+        onPage: (done, total) => self.postMessage({ type: 'progress', phase: 'pages', done, total }),
       });
     } catch { d = null; }   // D300 failed as a whole: the document as the steps above left it
   }
