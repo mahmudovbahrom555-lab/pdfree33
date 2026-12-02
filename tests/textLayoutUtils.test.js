@@ -897,6 +897,15 @@ test('a narrow justified column beside a picture: lines at its own edge are not 
   assert.equal(startsAfterHardBreak(narrow[1], narrow[2], m), true);
 });
 
+test('a list of short lines of ONE length ("2012 01/05/2012") is no column edge: each line ends its paragraph', () => {
+  // real geometry (round-trip corpus, Zenodo 6338508): 12 pt, every line 71–161 pt (90 pt, 7.5 em), the body runs to 540
+  const list = [0, 1, 2, 3, 4].map(i => bl(512 - i * 13.8, `${2012 + i} 01/05/${2012 + i}`, 71, 90, 12));
+  const m = lineStartMargins([...column, ...list]);
+  const edges = localLineEdges(list, m);
+  assert.equal(edges.get(list[1]), undefined);
+  assert.equal(startsAfterHardBreak(list[1], list[2], m, edges.get(list[1])), true);
+});
+
 test('a stack of short lines of different lengths has no edge of its own: the page edge stands', () => {
   const stack = [bl(700, 'Last Name: ______', 56, 100), bl(687, 'First Name: __________', 56, 130), bl(674, 'Middle: ___', 56, 70)];
   const m = lineStartMargins([...column, ...stack]);

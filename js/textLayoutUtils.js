@@ -832,7 +832,11 @@ export function startsSpacedParagraph(prevLn, ln, pitch, margins) {
 // line read as short against the page's full width, and came apart line by
 // line — 2026-10-27). None where no two neighbours share an end: a stack of
 // short lines of different lengths (a list, form fields) has no column edge of
-// its own, and the page's body edge stands.
+// its own, and the page's body edge stands. Nor where the lines sharing it are
+// short themselves (under 10 em, the width startsAfterHardBreak asks of a
+// column): a list of lines of one length — "2012 01/05/2012", "2013
+// 01/05/2013" — ends together without being a column, and read as one
+// paragraph (round-trip corpus, 2026-12-03).
 export function localLineEdges(lines, margins) {
   const edges = new Map();
   const isBody = ln => {
@@ -843,7 +847,8 @@ export function localLineEdges(lines, margins) {
   };
   lines.forEach((ln, i) => {
     if (!isBody(ln)) return;
-    const near = lines.slice(Math.max(0, i - 4), i + 5).filter(l => !!l.rtl === !!ln.rtl && isBody(l))
+    const near = lines.slice(Math.max(0, i - 4), i + 5)
+      .filter(l => !!l.rtl === !!ln.rtl && isBody(l) && Math.abs(_lineEnd(l) - _lineStart(l)) >= 10 * _lineEm(l))
       .map(_lineEnd).sort((a, b) => (ln.rtl ? a - b : b - a));
     const shared = near.find((e, k) => k + 1 < near.length && Math.abs(e - near[k + 1]) <= 2);
     if (shared !== undefined) edges.set(ln, shared);
