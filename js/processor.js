@@ -2075,8 +2075,10 @@ function _compressAfterWorker(buffer, screen, signal, onProgress) {
 }
 
 const _PAGE_REFINE_BUDGET_MS = 750;
-const _FONT_SUBSET_BUDGET_MS = 1200;
-const _FONT_REPACK_BUDGET_MS = 4000;
+// Font candidates compare text, links and raster output on every page.
+// Leave room for those checks on a busy device before using the fallback.
+const _FONT_SUBSET_BUDGET_MS = 2000;
+const _FONT_REPACK_BUDGET_MS = 5000;
 const _STREAM_REPACK_BUDGET_MS = 1000;
 const _STREAM_REPACK_MAX_OVER = 1.05;
 const _OUTLINE_BUDGET_MS = 4300;
