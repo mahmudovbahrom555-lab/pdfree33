@@ -22,7 +22,7 @@ let _cancelled          = false;
 let _running            = false; // true only while _runCompare() is actually in flight
 let _resolveChoice      = null;
 let _startTime          = 0;
-let _changedPageIndices = []; // page indices with diffPct >= 0.05 or missing page
+let _changedPageIndices = []; // page indices with detected differences or a missing page
 let _navIdx             = -1; // current position in _changedPageIndices (−1 = not yet navigated)
 let _filterActive       = false;
 
@@ -422,8 +422,8 @@ function _revokePageData() {
   }
 }
 
-function _isChangedPage(p) {
-  return p.diffPct === null || p.diffPct >= 0.05;
+function _isChangedPage({ diffPct }) {
+  return diffPct !== 0;
 }
 
 // ── Page limit choice ─────────────────────────────────────────────────────────
@@ -516,8 +516,8 @@ function _finalizeSummary() {
   if (!el || !_pageData.length) return;
 
   const total     = _pageData.length;
-  const identical = _pageData.filter(p =>  p.urlLeft && p.urlRight && p.diffPct !== null && p.diffPct < 0.05).length;
-  const changed   = _pageData.filter(p =>  p.urlLeft && p.urlRight && p.diffPct !== null && p.diffPct >= 0.05).length;
+  const identical = _pageData.filter(p =>  p.urlLeft && p.urlRight && !_isChangedPage(p)).length;
+  const changed   = _pageData.filter(p =>  p.urlLeft && p.urlRight && _isChangedPage(p)).length;
   const onlyA     = _pageData.filter(p =>  p.urlLeft && !p.urlRight).length;
   const onlyB     = _pageData.filter(p => !p.urlLeft &&  p.urlRight).length;
 
@@ -627,7 +627,8 @@ function _modeSwitcherHTML() {
     </div>`;
 }
 
-function _pageCardHTML({ urlLeft, urlRight, urlDiff, diffPct, pageIndex }) {
+function _pageCardHTML(page) {
+  const { urlLeft, urlRight, urlDiff, diffPct, pageIndex } = page;
   const hasA = urlLeft  !== null;
   const hasB = urlRight !== null;
 
@@ -636,7 +637,7 @@ function _pageCardHTML({ urlLeft, urlRight, urlDiff, diffPct, pageIndex }) {
   else if (!hasB) badge = `<span style="font-size:11px;padding:2px 7px;background:#fef3c7;color:#92400e;border-radius:4px;font-weight:600;">${_esc(t('cmpx_only_in', { name: _tabLabel(0) }))}</span>`;
   else if (diffPct !== null) {
     const pctStr = diffPct < 0.1 ? '< 0.1' : diffPct.toFixed(1);
-    badge = diffPct < 0.05
+    badge = !_isChangedPage(page)
       ? `<span style="font-size:11px;padding:2px 7px;background:#dcfce7;color:#166534;border-radius:4px;font-weight:600;">${_esc(t('cmpx_identical'))}</span>`
       : `<span style="font-size:11px;padding:2px 7px;background:#fee2e2;color:#991b1b;border-radius:4px;font-weight:600;">${_esc(t('cmpx_pct_changed', { pct: pctStr }))}</span>`;
   }
