@@ -287,6 +287,20 @@ await test('CJK continuation (no terminal punctuation): gap just over 3.5x (42.0
   expect(paragraphs.length).toBe(2);
 });
 
+await test('CJK paragraph spacing is recognized after a sentence inside full-width parentheses', async () => {
+  const lines = [
+    mkLine(mkItem('用于填写和签署您自己的表单，可以', 50), 700),
+    mkLine(mkItem('发送给其他人。（也可以自己填写表单。）', 50), 684),
+    mkLine(mkItem('这取决于展平字段选项，默认状态下会', 50), 661),
+    mkLine(mkItem('将填写的内容锁定为普通页面内容。', 50), 645),
+    mkLine(mkItem('打开后仍然可以查看之前的内容。', 50), 629),
+  ];
+  const { paragraphs } = await build(lines, 12, { useTables: false });
+  expect(paragraphs.length).toBe(2);
+  expect(paragraphText(paragraphs[0])).toContain('自己填写表单。）');
+  expect(paragraphText(paragraphs[1])).toContain('这取决于展平字段选项');
+});
+
 await test('CJK line ending in terminal punctuation uses the 2.0x threshold, not 3.5x', async () => {
   // Regression target: if the !lastEndsSent check were dropped, this gap
   // (30, which is > 2.0x=24 but < 3.5x=42) would wrongly merge instead of
