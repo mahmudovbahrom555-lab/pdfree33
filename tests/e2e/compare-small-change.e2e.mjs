@@ -56,7 +56,9 @@ try {
   assert.match(await compare(original, shifted), /2 changed/);
   assert.match(await compare(original, shifted, true), /2 identical/);
   assert.match(await compare(original, await invoice(101, { offset: 12 }), true), /1 identical.*1 changed/s);
+  assert.match(await page.locator('[data-page="2"]').innerText(), /Text changed/);
   assert.deepEqual(await page.locator('[data-page="2"] mark').allTextContents(), ['0', '1']);
+  assert.equal(await page.locator('#comparePages img').count(), 0);
   assert.match(await compare(original, inserted, true), /2 identical.*1 only in revised\.pdf/s);
   assert.match(await compare(original, await invoice(100, { blank: true }), true), /2 without comparable text/);
   console.log('Text mode ignores position, highlights changed text, and flags unavailable text.');
