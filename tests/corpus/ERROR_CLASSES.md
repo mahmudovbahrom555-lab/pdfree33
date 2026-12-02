@@ -1440,6 +1440,24 @@ items follow a real gap on two or more lines (`_columnStarts`); a ligature piece
 corpus diff 0 FAIL; printed sheets 68 cells fixed, 0 broken (w1_023 100 %).
 **Status:** `fixed` — #315 on pdfree.io 2026-12-02 (eff320c7): w1_009/016/018/023 PASS, pdf2excel-preview e2e 8/8.
 
+## C45 — PDF→Word: a table drawn with rules only is not found
+
+A table without cell borders — a paper's three rules (top, under the heading, bottom) or none — came out as text,
+often one paragraph per page ("1 Antirrhinum majus L. 182 257 41 68 548 2 Sisymbrium …"). Round-trip corpus
+(DOCX → LibreOffice PDF → PDF→Word, Zenodo, open licences, one per creator): 15 of 54 dev documents with tables lost
+every rules-only table (0 cells), 4 more their borderless ones. **Cause:** pdf.js puts a " " item in every gap it
+reads as a space, as wide as the gap (142–201 pt across a table); PDF→Word kept them and `detectTables` counted
+each as a cell between the columns. PDF→Excel had already dropped them. Dropping alone made justified prose into
+word-by-word tables (the blanks had hidden those), so **fix:** `_joinWordSpaces` — a blank ≤ 1.5 em joins its two
+words into one phrase, a wider one goes. The 1.5 em was fixed before the run from the measured distribution (prose
+blanks p50 0.64 em, 2.4 % > 1.5 em; table-row blanks p50 3.1 em, 81 % > 1.5 em). **Measure:** dev cells
+39.3 → 56.7 % (26 better, 2 worse), holdout run once 35.4 → 48.7 % (14 better, 1 worse); Word/Markdown structure
+and table ground truth, pdf2md corpus diff, Excel printed sheets identical. **Worse:** a tab list "2012 01/05/2012"
+(0.95 em gap) now one paragraph — the paragraph builder joins its short lines (prod kept them apart only through a
+false table); a garbled Devanagari document now partly a table. **Open:** code aligned with tabs becomes a table;
+a narrow first column joins the next ("1 Antirrhinum majus").
+**Status:** `candidate` — fix in a pull request, waiting for the owner (prereg "no document worse" not met).
+
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
 (6 of 9 fail), repeated title columns (8 of 16), two-row headings (4 of 9), fit-to-width (5 of 12); and a column

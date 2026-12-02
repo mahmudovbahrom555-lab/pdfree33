@@ -56,6 +56,19 @@ export function spacedText(item) {
 }
 
 export function detectTables(lines, { debug = false } = {}) {
+  // Spaces first. pdf.js puts a " " item in every gap it reads as a space, as
+  // wide as the gap — 142 pt between a name and its numbers, 201 pt across a
+  // header — and each counted as a cell between the columns: a table drawn
+  // with rules only (a paper's three lines, no cell borders) was never found
+  // in PDF→Word, 4 pages of 175 rows came out one paragraph a page (round-trip
+  // corpus, 2026-12-02). Dropping them alone found those tables but cut
+  // justified prose into tables word by word, which the blanks had hidden. So
+  // a blank no wider than 1.5 em is a word space and joins its two words into
+  // one phrase; a wider one is a gap between cells and goes. Measured on 100
+  // documents: prose spaces 0.64 em at the median, 2.4 % wider than 1.5 em;
+  // table gaps 3.1 em, 81 % wider (the rest are spaces inside a cell).
+  // PDF→Excel passes no blank items: unchanged there.
+  lines = lines.map(_joinWordSpaces);
   const starts = _columnStarts(lines);
   lines = lines.map(line => _joinTouchingItems(line, starts));
   const tables = [];
@@ -362,6 +375,32 @@ function _foldHeaderOnlyColumns(rows, cellFonts, colBounds) {
     for (const f of cellFonts) f.splice(c, 1);
     colBounds.splice(c, 1);
   }
+}
+
+const WORD_SPACE_EM = 1.5;
+function _joinWordSpaces(line) {
+  const items = line.items;
+  if (!items?.some(item => !(item.str ?? '').trim())) return line;
+  const sorted = [...items].sort((a, b) => a.x - b.x);
+  const out = [];
+  let space = null;   // the blank since the last word, if no wider than a word space
+  for (const item of sorted) {
+    if (!(item.str ?? '').trim()) {
+      const em = item.fontSize || out[out.length - 1]?.fontSize || 10;
+      space = out.length && (item.width || 0) <= WORD_SPACE_EM * em ? item : null;
+      continue;
+    }
+    const prev = out[out.length - 1];
+    const em = Math.max(prev?.fontSize || 0, item.fontSize || 0) || 10;
+    if (prev && space && item.x - (prev.x + (prev.width || 0)) <= WORD_SPACE_EM * em
+        && !_RTL_RE.test(prev.str) && !_RTL_RE.test(item.str)) {
+      out[out.length - 1] = { ...prev, str: `${prev.str} ${item.str}`, width: item.x + (item.width || 0) - prev.x };
+    } else {
+      out.push(item);
+    }
+    space = null;
+  }
+  return { ...line, items: out };
 }
 
 function _anchor(item) {
