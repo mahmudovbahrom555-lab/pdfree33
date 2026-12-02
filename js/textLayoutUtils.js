@@ -749,7 +749,7 @@ export function lineIsIndented(ln, margins) {
 // margin by more than 1 em, or on sentence-final punctuation. A full-width line
 // running into a display formula ("…can be written as" | centred equation) does
 // neither — without this the formula split its sentence (arXiv corpus 2026-10-01).
-const _SENTENCE_END_RE = /[.!?。！？؟…]["'”’»)\]]*$/;
+const _SENTENCE_END_RE = /[.!?。！？؟…]["'”’»)\]）］】」』》〉]*$/;
 // "Short" counts only for a line that starts like body text — at the start margin
 // or at a paragraph indent: a centred display formula is short too, and the
 // sentence goes on after it ("where …").
