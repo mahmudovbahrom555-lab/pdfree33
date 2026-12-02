@@ -168,6 +168,22 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   });
 }
 
+// ── deviceSlowness: compress time budgets on a slower device (2026-12-02) ──
+{
+  const { slownessFrom, cpuBenchmarkMs, deviceSlowness } = await import('../js/utils.js');
+  test('slownessFrom: 1 on the reference machine or faster, proportional when slower, at most 6', () => {
+    if (slownessFrom(5) !== 1 || slownessFrom(14) !== 1) throw new Error('faster or equal must be 1');
+    if (Math.abs(slownessFrom(56) - 4) > 1e-9) throw new Error(`56 ms → ${slownessFrom(56)}`);
+    if (slownessFrom(1000) !== 6) throw new Error('capped at 6');
+  });
+  test('cpuBenchmarkMs is a positive time, and deviceSlowness is measured once', () => {
+    const ms = cpuBenchmarkMs();
+    if (!(ms > 0 && ms < 5000)) throw new Error(`${ms} ms`);
+    const first = deviceSlowness();
+    if (!(first >= 1 && first <= 6) || deviceSlowness() !== first) throw new Error(`${first}`);
+  });
+}
+
 // ── Summary ────────────────────────────────────────────────
 console.log(`\n${'─'.repeat(40)}`);
 console.log(`Tests: ${passed + failed} | ✓ ${passed} passed | ${failed > 0 ? '✗ ' + failed + ' failed' : '0 failed'}`);

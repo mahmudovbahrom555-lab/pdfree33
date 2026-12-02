@@ -122,6 +122,32 @@ export function throwIfAborted(signal) {
 // last reset → a full `ms` again. A worker that truly hangs still times out:
 // `ms` of silence with the tab in view. reset() on each sign of progress;
 // stop() when the work ends.
+// How much slower this device is than the one the compress time budgets were
+// set on (2026-12-02). A fixed budget let a fast Mac fit a PDF under 1 MB and a
+// slower machine — CI, a budget laptop — return the same file over it: the
+// optional steps ran out of time and were dropped without a word. A short fixed
+// task, timed once (best of three): 1 on a machine like that Mac, at most 6 —
+// assumed: the budgets were tuned on the owner's Mac, where they all fit.
+const _SLOWNESS_REF_MS = 14;   // the task in Chromium on that Mac: 13.5 ms (its efficiency cores: 58)
+export function slownessFrom(ms) {
+  return Math.min(6, Math.max(1, ms / _SLOWNESS_REF_MS));
+}
+export function cpuBenchmarkMs() {
+  const a = new Uint32Array(1 << 18);
+  let best = Infinity, h = 2166136261;
+  for (let run = 0; run < 3; run++) {
+    const t = performance.now();
+    for (let r = 0; r < 40; r++) for (let i = 0; i < a.length; i++) h = Math.imul(h ^ (a[i] = (a[i] + i * 2654435761) >>> 0), 16777619);
+    best = Math.min(best, performance.now() - t);
+  }
+  return h === 42 ? best + 1e-9 : best;   // h read: the loop can't be dropped
+}
+let _slowness = null;
+export function deviceSlowness() {
+  _slowness ??= slownessFrom(cpuBenchmarkMs());
+  return _slowness;
+}
+
 export function startWatchdog(onTimeout, ms, doc = globalThis.document) {
   let timer = null;
   let wasHidden = !!doc?.hidden;

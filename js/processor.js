@@ -6,7 +6,7 @@
 // ============================================================
 
 import { readExcelPaint, styleExcelTable, applyExcelStyles } from './pdf2excelStyles.js';
-import { fmtSize, formatTargetBytes, throwIfAborted, isMergeImage, startWatchdog } from './utils.js';
+import { fmtSize, formatTargetBytes, throwIfAborted, isMergeImage, startWatchdog, deviceSlowness } from './utils.js';
 import { t, tp } from './i18n.js';
 import { setProgress, hideProgress, setButtonProcessing, setButtonReady,
          showCancelBtn, hideCancelBtn, showToast, startLongOpHint, clearLongOpHint } from './ui.js';
@@ -2119,7 +2119,7 @@ function _runOptionalCompressWorker(url, signal, budget, post) {
       worker.onmessage = ({ data }) => finish(data);
       worker.onerror = cancel;
       signal.addEventListener('abort', cancel, { once: true });
-      timeout = setTimeout(cancel, budget);
+      timeout = setTimeout(cancel, budget * deviceSlowness());   // a slower device gets the time the step needs there
       post(worker);
     } catch {
       cancel();
