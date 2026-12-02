@@ -6,28 +6,36 @@ import { chromium } from 'playwright';
 
 const baseURL = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
 
-async function invoice(total) {
+async function invoice(total, { insert = false, offset = 0, blank = false } = {}) {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
-  for (const text of ['Invoice cover', `Invoice total: ${total}`]) {
+  const pages = ['Invoice cover', ...(insert ? ['New appendix'] : []), `Invoice total: ${total}`];
+  for (const text of pages) {
     const page = doc.addPage([595, 842]);
-    page.drawText(text, { x: 70, y: 760, size: 12, font });
+    if (!blank) page.drawText(text, { x: 70 + offset, y: 760, size: 12, font });
   }
   return Buffer.from(await doc.save());
 }
 
 const browser = await chromium.launch();
-try {
-  const page = await browser.newPage({ serviceWorkers: 'block' });
+const page = await browser.newPage({ serviceWorkers: 'block' });
+async function compare(left, right, textOnly = false) {
   await page.goto(`${baseURL}/compare-pdf/`, { waitUntil: 'domcontentloaded' });
   await page.locator('#fileInput').setInputFiles([
-    { name: 'original.pdf', mimeType: 'application/pdf', buffer: await invoice(100) },
-    { name: 'revised.pdf', mimeType: 'application/pdf', buffer: await invoice(101) },
+    { name: 'original.pdf', mimeType: 'application/pdf', buffer: left },
+    { name: 'revised.pdf', mimeType: 'application/pdf', buffer: right },
   ]);
-  await page.waitForFunction(() => document.querySelector('#mergeBtn')?._compareBound);
+  await page.locator('#compareTextOnly').waitFor();
+  if (textOnly) await page.locator('#compareTextOnly').check();
   await page.locator('#mergeBtn').click();
   await page.waitForFunction(() => document.querySelector('#compareSummary')?.textContent.trim());
-  assert.match(await page.locator('#compareSummary').innerText(), /1 identical.*1 changed/s);
+  return page.locator('#compareSummary').innerText();
+}
+
+try {
+  const original = await invoice(100);
+  const revised = await invoice(101);
+  assert.match(await compare(original, revised), /1 identical.*1 changed/s);
   await page.locator('#cmpFilterBtn').click();
   const changed = page.locator('.compare-page-card:visible');
   assert.equal(await changed.count(), 1);
@@ -36,6 +44,22 @@ try {
   await page.locator('#cmpNext').click();
   assert.match(await page.locator('#cmpNavPos').innerText(), /1 \/ 1/);
   console.log('Compare PDF shows a one-digit change in the summary, filter, and navigation.');
+
+  const inserted = await invoice(100, { insert: true });
+  assert.match(await compare(original, inserted), /2 identical.*1 only in revised\.pdf/s);
+  assert.match(await page.locator('[data-page="2"]').innerText(), /Only in revised\.pdf/);
+  assert.match(await page.locator('[data-page="3"]').innerText(), /original\.pdf · Page 2 → revised\.pdf · Page 3/);
+  assert.match(await compare(inserted, original), /2 identical.*1 only in original\.pdf/s);
+  console.log('Compare PDF aligns the unchanged pages after a middle insertion or deletion.');
+
+  const shifted = await invoice(100, { offset: 12 });
+  assert.match(await compare(original, shifted), /2 changed/);
+  assert.match(await compare(original, shifted, true), /2 identical/);
+  assert.match(await compare(original, await invoice(101, { offset: 12 }), true), /1 identical.*1 changed/s);
+  assert.deepEqual(await page.locator('[data-page="2"] mark').allTextContents(), ['0', '1']);
+  assert.match(await compare(original, inserted, true), /2 identical.*1 only in revised\.pdf/s);
+  assert.match(await compare(original, await invoice(100, { blank: true }), true), /2 without comparable text/);
+  console.log('Text mode ignores position, highlights changed text, and flags unavailable text.');
 } finally {
   await browser.close();
 }
