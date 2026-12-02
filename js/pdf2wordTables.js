@@ -56,7 +56,8 @@ export function spacedText(item) {
 }
 
 export function detectTables(lines, { debug = false } = {}) {
-  lines = lines.map(_joinTouchingItems);
+  const starts = _columnStarts(lines);
+  lines = lines.map(line => _joinTouchingItems(line, starts));
   const tables = [];
   let i = 0;
 
@@ -366,7 +367,34 @@ function _foldHeaderOnlyColumns(rows, cellFonts, colBounds) {
 function _anchor(item) {
   return _RTL_LETTER_RE.test(item.str) && item.width > 0 ? item.x + item.width : item.x;
 }
-function _joinTouchingItems(line) {
+// Where columns start: an x at which an item follows a real gap (or opens its
+// line) on two or more lines. A spreadsheet printed fit to width clips a word
+// at its cell's edge but the PDF keeps the word's full width, so it can end
+// right where the next column's text starts — "Hardware" + "South" read as
+// "HardwareSouth", the next cell empty (6 rows of one printed sheet,
+// 2026-12-02). A ligature piece ("fi" in "Scienti" "fi" "c") always touches
+// the piece before it, so its x is never such a start, even repeated row
+// after row.
+const START_SLACK = 0.5;
+function _columnStarts(lines) {
+  const seen = new Map();   // rounded x → lines with an item starting there after a gap
+  lines.forEach((line, li) => {
+    let prevRight = -Infinity, prevEm = 10;
+    for (const item of line.items || []) {
+      const em = Math.max(prevEm, item.fontSize || 0) || 10;
+      if (item.x - prevRight > TOUCH_EM * em) {
+        const key = Math.round(item.x / START_SLACK);
+        if (!seen.has(key)) seen.set(key, new Set());
+        seen.get(key).add(li);
+      }
+      prevRight = Math.max(prevRight, item.x + (item.width || 0));
+      prevEm = item.fontSize || 10;
+    }
+  });
+  return { has: x => [-1, 0, 1].some(d => (seen.get(Math.round(x / START_SLACK) + d)?.size || 0) >= 2) };
+}
+
+function _joinTouchingItems(line, starts = null) {
   const items = line.items;
   if (!items || items.length < 2) return line;
   const joined = [];
@@ -375,7 +403,7 @@ function _joinTouchingItems(line) {
     const gap  = prev ? item.x - (prev.x + (prev.width || 0)) : Infinity;
     const em   = Math.max(prev?.fontSize || 0, item.fontSize || 0) || 10;
     if (prev && prev.width > 0 && item.width > 0 && Math.abs(gap) <= TOUCH_EM * em &&
-        !_RTL_RE.test(prev.str) && !_RTL_RE.test(item.str)) {
+        !_RTL_RE.test(prev.str) && !_RTL_RE.test(item.str) && !starts?.has(item.x)) {
       joined[joined.length - 1] = { ...prev, str: prev.str + item.str, width: item.x + item.width - prev.x };
     } else {
       joined.push(item);

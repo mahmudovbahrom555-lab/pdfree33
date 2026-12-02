@@ -1432,9 +1432,13 @@ column at a heading label's left edge when no piece of its data crosses it, both
 each side has a label and every cell joins back to its text; the cut is remembered for later pages of the document
 (`learnedCuts`). Shared table code (`detectTables`) untouched. **Acceptance:** dev PASS 40 → 48 of 60, holdout
 37 → 42 of 60; cell by cell against production on all 120: 16,244 cells fixed, 0 broken.
-**Open:** a word touching the next column's text is joined without a space ("HardwareSouth", 6 rows of w1_023) —
-`_joinTouchingItems` in pdf2wordTables.js, shared with PDF→Word; its own change.
-**Status:** `released`.
+(3) A word clipped at its cell's edge touches the next column's text and was joined to it without a space
+("HardwareSouth", 6 rows of w1_023): `_joinTouchingItems` (pdf2wordTables.js) joins touching pieces as one word
+(pdf.js splits words at ligatures). It no longer joins where the right piece starts at a column start — an x where
+items follow a real gap on two or more lines (`_columnStarts`); a ligature piece never follows a gap. Gates: PDF→Word
+/ PDF→Markdown structure ground truth and table ground truth (Excel, Markdown) identical to production, pdf2md
+corpus diff 0 FAIL; printed sheets 68 cells fixed, 0 broken (w1_023 100 %).
+**Status:** `fixed` — #315 on pdfree.io 2026-12-02 (eff320c7): w1_009/016/018/023 PASS, pdf2excel-preview e2e 8/8.
 
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
