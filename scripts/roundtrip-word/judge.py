@@ -80,32 +80,33 @@ def all_tokens(blocks):
     return out
 
 def para_scores(tb, ob):
+    """Paragraph boundaries through a global token alignment (difflib): a greedy
+    in-order search let one early false match shift everything after it (paraR 0
+    on documents whose paragraphs were all kept — found by hand, 2026-12-02)."""
+    from difflib import SequenceMatcher
     tp = [toks(b['text']) for b in tb if b['kind'] == 'p' and toks(b['text'])]
     op = [toks(b['text']) for b in ob if b['kind'] == 'p' and toks(b['text'])]
-    # label each output token with the true paragraph it aligns to (greedy, in order)
-    seq = [(t, i) for i, p in enumerate(tp) for t in p]
-    lab, k = [], 0
-    for p in op:
-        ls = []
-        for t in p:
-            j = k
-            while j < len(seq) and j < k + 400 and seq[j][0] != t: j += 1
-            if j < len(seq) and seq[j][0] == t: ls.append(seq[j][1]); k = j + 1
-            else: ls.append(None)
-        lab.append(ls)
-    # output paragraph → its majority true paragraph
+    tseq = [(t, i) for i, p in enumerate(tp) for t in p]
+    oseq = [(t, n) for n, p in enumerate(op) for t in p]
+    sm = SequenceMatcher(None, [t for t, _ in tseq], [t for t, _ in oseq], autojunk=False)
+    where = {}            # true token index → output paragraph
+    olab = [None] * len(oseq)
+    for a, b, size in sm.get_matching_blocks():
+        for k in range(size):
+            where[a + k] = oseq[b + k][1]; olab[b + k] = tseq[a + k][1]
+    # true boundary i|i+1 kept: the last aligned token of i and the first of i+1 sit in different output paragraphs
+    first, last = {}, {}
+    for idx, (_, i) in enumerate(tseq):
+        if idx in where: first.setdefault(i, where[idx]); last[i] = where[idx]
+    pairs = [(last[i], first[i + 1]) for i in range(len(tp) - 1) if i in last and i + 1 in first]
+    paraR = sum(a != b for a, b in pairs) / len(pairs) if pairs else 1.0
+    # output boundary n|n+1 is true when the two paragraphs' majority true paragraphs differ
     maj = []
-    for ls in lab:
-        c = [x for x in ls if x is not None]
+    for n in range(len(op)):
+        c = [olab[k] for k, (_, m) in enumerate(oseq) if m == n and olab[k] is not None]
         maj.append(max(set(c), key=c.count) if c else None)
-    obound = [(maj[i], maj[i + 1]) for i in range(len(maj) - 1) if maj[i] is not None and maj[i + 1] is not None]
-    paraP = sum(a != b for a, b in obound) / len(obound) if obound else 1.0
-    kept = 0
-    for i in range(len(tp) - 1):
-        # boundary i|i+1 kept when some output paragraph holds i and a different one holds i+1
-        holders_i = {n for n, ls in enumerate(lab) if i in ls}; holders_j = {n for n, ls in enumerate(lab) if i + 1 in ls}
-        if holders_i and holders_j and not (holders_i & holders_j): kept += 1
-    paraR = kept / (len(tp) - 1) if len(tp) > 1 else 1.0
+    ob_ = [(maj[n], maj[n + 1]) for n in range(len(maj) - 1) if maj[n] is not None and maj[n + 1] is not None]
+    paraP = sum(a != b for a, b in ob_) / len(ob_) if ob_ else 1.0
     return paraP, paraR
 
 def match_share(tb, ob, key):
