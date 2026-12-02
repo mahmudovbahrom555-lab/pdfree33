@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sample open DOCX files from Zenodo for the round-trip corpus.
-python3 fetch_zenodo.py <out-dir> <seed> <N>
+python3 fetch_zenodo.py <out-dir> <seed> <N> [--exclude other/manifest.jsonl …]
 One .docx per record, one record per first creator (independent authors), open licences only (cc-*, cc0, etc.),
 10 KB–5 MB. Records are drawn from random result pages of year-sliced queries (2015–2026) so no year, topic or
 uploader dominates. Writes <out>/<id>.docx and <out>/manifest.jsonl (id, url, licence, language, creator, title)."""
@@ -9,9 +9,12 @@ out, seed, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 os.makedirs(out, exist_ok=True); rnd = random.Random(seed)
 seen_c, seen_r = set(), set()
 man = os.path.join(out, 'manifest.jsonl')
-if os.path.exists(man):
-    for l in open(man):
-        d = json.loads(l); seen_c.add(d['creator']); seen_r.add(d['id'])
+excl = [a for i, a in enumerate(sys.argv) if i > 0 and sys.argv[i - 1] == '--exclude']
+for path in [man] + excl:   # records and creators of another set (dev vs holdout) never repeat
+    if os.path.exists(path):
+        for l in open(path):
+            d = json.loads(l); seen_c.add(d['creator']); seen_r.add(d['id'])
+got = sum(1 for _ in open(man)) if os.path.exists(man) else 0
 def get(url):
     for t in range(4):
         try:
@@ -19,7 +22,6 @@ def get(url):
         except Exception as e:
             time.sleep(3 * (t + 1))
     return None
-got = len(seen_r)
 while got < N:
     y = rnd.randint(2015, 2026); page = rnd.randint(1, 40)
     q = urllib.parse.urlencode({'file_type': 'docx', 'q': f'publication_date:[{y}-01-01 TO {y}-12-31]', 'size': 25, 'page': page})
