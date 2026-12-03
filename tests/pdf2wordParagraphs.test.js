@@ -506,6 +506,46 @@ await test('a genuine 2-column table becomes a Table when useTables is true', as
   expect(cs.totalTables).toBe(1);
 });
 
+// A table run over a page is one table (round-trip corpus 2026-12-03: a 3-page
+// table came back as 17 tables, a page break and a new table at every page).
+const tablePage = (rows, top = 700) => rows.map(([a, b, c], i) =>
+  mkLine([mkItem(a, 50, 12), mkItem(b, 200, 12), mkItem(c, 350, 12)], top - i * 20));
+const twoPages = pages => _p2wBuildParagraphs({}, pages.map(lines => mkPageData(lines)[0]), 12, new Set(), baseCs(pages.length), { useTables: true });
+
+await test('a table continued on the next page is one table; its heading row repeated there is dropped', async () => {
+  const head = ['Name', 'Amount', 'Date'];
+  const p1 = tablePage([head, ['Alice', '100', '2024'], ['Bob', '200', '2025'], ['Carol', '300', '2026']]);
+  const p2 = tablePage([head, ['Dan', '400', '2027'], ['Eve', '500', '2028'], ['Finn', '600', '2029']]);
+  const { paragraphs } = await twoPages([p1, p2]);
+  const tables = paragraphs.filter(isTable);
+  expect(tables.length).toBe(1);
+  const rows = tableRows(tables[0]).map(r => r.map(c => c.text));
+  expect(rows.length).toBe(7);
+  expect(JSON.stringify(rows[6])).toBe(JSON.stringify(['Finn', '600', '2029']));
+});
+
+await test('a table with a heading of its own on the next page, same columns, stays a table of its own', async () => {
+  const p1 = tablePage([['Code', 'Energy (kcal)', 'Protein (g)'], ['HK 53', '680.8', '19.2'], ['HK 54', '702.1', '21.0'], ['HK 55', '655.4', '18.7']]);
+  const p2 = tablePage([['Code', 'Zinc (mg)', 'Iron (mg)'], ['HK 53', '0.9', '1.6'], ['HK 54', '1.1', '1.9'], ['HK 55', '1.0', '1.7']]);
+  const { paragraphs } = await twoPages([p1, p2]);
+  expect(paragraphs.filter(isTable).length).toBe(2);
+});
+
+await test('tables on two pages with different columns stay two tables', async () => {
+  const p1 = tablePage([['Name', 'Amount', 'Date'], ['Alice', '100', '2024'], ['Bob', '200', '2025'], ['Carol', '300', '2026']]);
+  const p2 = [['Code', 'Qty'], ['A1', '5'], ['B2', '7'], ['C3', '9']].map(([a, b], i) => mkLine([mkItem(a, 50, 12), mkItem(b, 420, 12)], 700 - i * 20));
+  const { paragraphs } = await twoPages([p1, p2]);
+  expect(paragraphs.filter(isTable).length).toBe(2);
+});
+
+await test('text between the tables keeps them apart, even with the same columns', async () => {
+  const p1 = tablePage([['Name', 'Amount', 'Date'], ['Alice', '100', '2024'], ['Bob', '200', '2025'], ['Carol', '300', '2026']]);
+  const p2 = [mkLine([mkItem('Table 2. The second survey, a separate table with its own rows.', 50, 12)], 740),
+    ...tablePage([['Name', 'Amount', 'Date'], ['Dan', '400', '2027'], ['Eve', '500', '2028'], ['Finn', '600', '2029']], 700)];
+  const { paragraphs } = await twoPages([p1, p2]);
+  expect(paragraphs.filter(isTable).length).toBe(2);
+});
+
 await test('the same table fixture with useTables:false produces zero Table instances', async () => {
   const rows = [['Name', 'Amount'], ['Alice', '100'], ['Bob', '200'], ['Carol', '300']];
   const lines = rows.map(([a, b], i) =>

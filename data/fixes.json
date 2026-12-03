@@ -17,10 +17,19 @@
    "summary": "Today the 5 / 10 / 25 MB choices apply fixed settings and don't check the result. We measured it: the target was met for 13–50 % of large files. We are building a size check that keeps small print, stamps and Chinese text readable, and says so honestly when a size can't be reached."
   },
   {
-   "id": "C45",
+   "id": "C46",
    "tool": "pdf-to-word",
    "status": "released",
    "date": "2026-12-03",
+   "title": "A table running over several pages came back in pieces",
+   "summary": "PDF to Word read tables page by page, so a long table became a new table on every page, with page breaks in between. A table that continues on the next page is now one table, and its heading row repeated on each page appears once."
+  },
+  {
+   "id": "C45",
+   "tool": "pdf-to-word",
+   "status": "fixed",
+   "date": "2026-12-03",
+   "verified": "2026-12-03, on pdfree.io: research-paper tables with only horizontal lines come back as tables (one went from 0 % to 80 % of its cells in place)",
    "title": "Tables without cell borders were lost in PDF to Word",
    "summary": "A table drawn with only horizontal lines, as in most research papers, came out as plain text, often one long paragraph per page. PDF to Word now finds these tables. Lines that end early, such as a list of dates or short items, also stay separate paragraphs instead of running together."
   },

@@ -6023,6 +6023,10 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
   let _numberedHeads = new Set();   // this page's numbered section headings (set per page below)
   const _repeatPatternSet = repeatPatternSet;
   const _cs = { ...cs, totalTables: 0, totalGapVisuals: 0, totalInlineVisuals: 0 };
+  // tables are parts until the end, where a table run over a page joins (_p2wJoinTableParts)
+  const _pageBreaks = new Set(), _spacers = new Set();
+  const _tablePart = part => ({ __tablePart: true, ...part });
+  const _tableSpacer = () => { const p = new Paragraph({ children: [], spacing: { after: 120 } }); _spacers.add(p); return p; };
   // isCancelled defaults to reading the module-level isProcessing flag —
   // zero behavior change for every existing caller (_runPdf2Word's own
   // table-retry call, tests/pdf2wordParagraphs.test.js). Made injectable
@@ -6461,9 +6465,8 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
 
           // ── Emit docx Table ───────────────────────────────────────────────
           const rtlTable = _isRtlTable(tbl.rows);
-          paragraphs.push(new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
-            visuallyRightToLeft: rtlTable,
+          paragraphs.push(_tablePart({
+            kind: 'text', rtl: rtlTable, cols: tbl.colCenters, cells: tbl.rows,
             rows: tbl.rows.map(row =>
               new TableRow({
                 children: (rtlTable ? [...row].reverse() : row).map(cellText =>
@@ -6478,7 +6481,7 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
               })
             ),
           }));
-          paragraphs.push(new Paragraph({ children: [], spacing: { after: 120 } }));
+          paragraphs.push(_tableSpacer());
 
           // Mark all lines in this table consumed
           for (let li2 = tbl.startIdx; li2 <= tbl.endIdx; li2++) consumedLines.add(li2);
@@ -6635,10 +6638,12 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
         // One table row per ruled row, its text lines stacked inside each
         // cell (gridRowsOfLines) — not one row per text line.
         const bands = gridRowsOfLines(hdrLines, grid);
+        const gridCells = [];   // each band's cell texts, for joining a table run over a page
         const gridRows = bands.map((band, idx) => {
           const perLine = band.map(ln =>
             _assignLineToGridCols(ln.rtl ? cellRuns(ln, grid.colXs) : joinTouchingItems(ln.items, grid.colXs), grid.colXs));
           const rawCells = perLine[0].map((_, c) => perLine.map(cells => cells[c]).filter(t => t && t.trim()).join('\n'));
+          gridCells.push(rawCells);
           const activeDivider = _activeDividersForY(grid, band[0].y);
           const cellGroups    = _groupGridCellsWithSpans(rawCells, activeDivider);
           return new TableRow({
@@ -6668,12 +6673,8 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
         }
 
         if (gridRows.length > 0) {
-          paragraphs.push(new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
-            visuallyRightToLeft: rtlGrid,
-            rows: gridRows,
-          }));
-          paragraphs.push(new Paragraph({ children: [], spacing: { after: 120 } }));
+          paragraphs.push(_tablePart({ kind: 'grid', rtl: rtlGrid, cols: grid.colXs, cells: gridCells, rows: gridRows }));
+          paragraphs.push(_tableSpacer());
         }
       }
     }
@@ -6716,7 +6717,9 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
       continue;
     }
     if (pi > 0 && !paragraphs[paragraphs.length - 1]?.layered) {
-      paragraphs.push(new Paragraph({ children: [], pageBreakBefore: true }));
+      const pageBreak = new Paragraph({ children: [], pageBreakBefore: true });
+      _pageBreaks.add(pageBreak);
+      paragraphs.push(pageBreak);
     }
 
     const { lines, rotatedItems, borderGrids, items: textItems, pageH, columnRegions: regions } = pageData[pi];
@@ -6786,7 +6789,66 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
     }
   }
 
-  return { paragraphs, cs: _cs };
+  return { paragraphs: _p2wJoinTableParts(paragraphs, _pageBreaks, _spacers, median, { Table, WidthType }), cs: _cs };
+}
+
+// A table continued on the next page is one table (round-trip corpus,
+// 2026-12-03: 24 of 100 documents had a table running over a page; a 3-page
+// table came back as 17 tables, and a reader got a page break and a new
+// table at every page). Tables are kept as parts while the pages are read;
+// here two parts with only a page break between them (and the spacing after
+// a table) join when they are the same kind (text-detected or ruled) and
+// their columns are the same, each within 2 em; a heading row repeated on
+// the next page is dropped, and a heading of its own (another table, its
+// columns the same — tables of one survey on consecutive pages) keeps the
+// tables apart. Word breaks the long table over pages itself.
+export function _p2wJoinTableParts(paragraphs, pageBreaks, spacers, median, { Table, WidthType }) {
+  const em = median || 10;
+  const sameCols = (a, b) => a.kind === b.kind && a.cols?.length && a.cols.length === b.cols?.length
+    && a.cols.every((x, i) => Math.abs(x - b.cols[i]) <= 2 * em);
+  const out = [];
+  for (const p of paragraphs) {
+    if (p?.__tablePart) {
+      // the previous part, if only a page break and table spacing lie between
+      let k = out.length - 1, broke = false;
+      while (k >= 0 && (spacers.has(out[k]) || pageBreaks.has(out[k]))) { broke ||= pageBreaks.has(out[k]); k--; }
+      const prev = out[k];
+      if (broke && prev?.__tablePart && sameCols(prev, p)) {
+        const repeated = _sameRow(p.cells[0], prev.cells[0]);
+        // a heading of its own (labels over columns of numbers) starts another table
+        if (repeated || !_headingOver(p.cells[0], prev.cells.slice(1))) {
+          out.length = k + 1;
+          prev.rows.push(...(repeated ? p.rows.slice(1) : p.rows));
+          prev.cells.push(...(repeated ? p.cells.slice(1) : p.cells));
+          continue;
+        }
+      }
+      out.push({ ...p, rows: [...p.rows], cells: [...p.cells] });
+      continue;
+    }
+    out.push(p);
+  }
+  return out.map(p => (p?.__tablePart
+    ? new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, visuallyRightToLeft: p.rtl, rows: p.rows })
+    : p));
+}
+
+const _norm = t => (t || '').replace(/\s+/g, ' ').trim();
+const _sameRow = (a, b) => !!a && !!b && a.length === b.length && a.some(Boolean) && a.every((t, i) => _norm(t) === _norm(b[i]));
+const _NUMBER_CELL = /^[-+−(]?[$€£¥]?\d[\d\s.,:/%)]*$/;
+// A row that heads columns: text where the rows below hold numbers, in at
+// least half of those columns ("Manganese (mg)" over "0.9", "1.1"). A table's
+// next page starting so is another table, not this one continued.
+function _headingOver(row, body) {
+  if (!row || !body.length) return false;
+  const numeric = row.map((_, c) => {
+    const vals = body.map(r => _norm(r[c])).filter(Boolean);
+    return vals.length > 0 && vals.filter(v => _NUMBER_CELL.test(v)).length * 2 > vals.length;
+  });
+  const cols = numeric.filter(Boolean).length;
+  if (!cols) return false;
+  const labels = row.filter((t, c) => numeric[c] && _norm(t) && !_NUMBER_CELL.test(_norm(t))).length;
+  return labels * 2 >= cols;
 }
 
 // Computes a confidence score from accumulated conversion stats.
