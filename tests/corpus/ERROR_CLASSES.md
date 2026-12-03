@@ -1463,6 +1463,21 @@ own "edge" and no line looked short. A shared end now counts only for lines of 1
 19123811 (Devanagari garbled on production already), 10457050 (a justified Kazakh line cut into pieces mid-line
 before paragraphs are built — the old local edge glued them back by accident; candidate class). Owner approved
 shipping with these three (2026-12-03).
+**Status:** `fixed` — #319 on pdfree.io 2026-12-03 (bc4ca9bf): round-trip documents 4283088 cells 0 → 80 %, 3884467
+19 → 69 %, the pilot's table found (0 → 18 %), 6338508 boundaries 86 %; PDF→Word structure ground truth unchanged.
+
+## C46 — PDF→Word: a table run over a page comes back as one table per page
+
+Round-trip corpus (2026-12-03): 24 of 100 dev documents had a table running over a page; PDF→Word read tables page
+by page and wrote a page break and a new table at every page (a 3-page table came back as 17 tables). **Fix:**
+tables are kept as parts while pages are read (`_tablePart`); `_p2wJoinTableParts` joins two parts with only a page
+break between them when they are the same kind (text-detected or ruled) and their columns match within 2 em; a
+heading row repeated on the next page is dropped; a heading of its own (labels over columns of numbers,
+`_headingOver`) keeps two tables of one survey apart — found as a false join on dev (3403562). **Measure** (vs
+production bc4ca9bf): dev cells 56.7 → 58.6 %, tables out 216 → 180 (truth 193), 4 better, 0 worse; holdout cells
+48.7 → 52.8 %, tables out 367 → 299 (truth 246), 7 better, 0 worse; PDF→Word / PDF→Markdown structure ground truth
+identical; all CI e2e. **Open:** parts whose columns are found differently on each page stay apart (3853589,
+14249029).
 **Status:** `released`.
 
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
