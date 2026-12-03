@@ -225,13 +225,14 @@ export const TOOLS = {
   nup: {
     icon:   '🗂️',
     title:  'Pages per Sheet',
-    desc:   'Put 2, 4, 6, 9 or 16 PDF pages on one sheet — or invoices two to an A4 page',
+    desc:   'Put 2, 4, 6, 9 or 16 PDF pages on one sheet — invoices two to an A4, or receipts of any size, as many as fit',
     // Real on-site searches that found nothing (Analytics Engine Search Miss,
     // 2026-10-13): "Put multiple pages on one page", "combine every two
     // pages in one", "QUATRO"; Chinese: printing e-invoices 2–4 per A4.
     tags:   ['pages per sheet', 'multiple pages per sheet', 'multiple pages on one page', 'put multiple pages on one page',
              'n-up', 'nup', '2 pages per sheet', '4 pages per sheet', 'two pages on one page', 'combine pages on one sheet',
              'combine every two pages in one', '2 up', '4 up', 'print multiple pages', 'invoice print', 'save paper',
+             'receipts on one page', 'print receipts on a4', 'tickets on one page', 'fit as many as possible',
              'booklet', 'make a booklet', 'make into a book', 'booklet printing', 'zine', 'fold and staple', '4up', '2up', '4-up', '2-up'],
     btn:    '🗂️ Arrange Pages',
     titles: { en: 'Pages per Sheet', es: 'Páginas por Hoja', pt: 'Páginas por Folha', de: 'Seiten pro Blatt', fr: 'Pages par Feuille', id: 'Halaman per Lembar', vi: 'Nhiều Trang trên Một Tờ', ru: 'Несколько страниц на листе', ja: '1枚に複数ページ', it: 'Pagine per Foglio', ko: '한 장에 여러 페이지', nl: "Pagina's per Vel", pl: 'Strony na Arkusz', tr: 'Sayfa Başına Birden Çok Sayfa', 'zh-CN': '多页合一（每张纸多页）', ar: 'عدة صفحات في ورقة واحدة' },
@@ -239,7 +240,7 @@ export const TOOLS = {
     btns:   { en: '🗂️ Arrange Pages', es: '🗂️ Organizar en hojas', pt: '🗂️ Organizar em folhas', de: '🗂️ Seiten anordnen', fr: '🗂️ Disposer les pages', id: '🗂️ Atur Halaman', vi: '🗂️ Sắp xếp trang', ru: '🗂️ Разложить страницы', ja: '🗂️ ページを配置', it: '🗂️ Disponi le pagine', ko: '🗂️ 페이지 배치', nl: "🗂️ Pagina's schikken", pl: '🗂️ Rozmieść strony', tr: '🗂️ Sayfaları Yerleştir', 'zh-CN': '🗂️ 排版页面', ar: '🗂️ رتّب الصفحات' },
     // several PDFs make one stack, in list order — invoices come one per file
     multi:       true,
-    accept:      '.pdf,application/pdf',
+    accept:      '.pdf,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif',
     implemented: true,
   },
   mangaSplit: {

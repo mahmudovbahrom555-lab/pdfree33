@@ -45,6 +45,15 @@ async function openTool(urlPath, files) {
   return { page, errors };
 }
 // the result, read back with the page's own pdf.js
+// pictures drawn on the result's first sheet (a photo is one)
+async function images(page) {
+  return page.evaluate(async () => {
+    const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
+    const ops = await (await doc.getPage(1)).getOperatorList();
+    const O = window.pdfjsLib.OPS;
+    return ops.fnArray.filter(fn => fn === O.paintImageXObject || fn === O.paintInlineImageXObject || fn === O.paintJpegXObject).length;
+  });
+}
 // dashed strokes on the result's first sheet (cut lines), counted by the page's own pdf.js
 async function dashes(page) {
   return page.evaluate(async () => {
@@ -154,6 +163,49 @@ try {
     await page.click('#mergeBtn');
     await result(page);
     if (await dashes(page) !== 0) throw new Error('a cut line was drawn');
+  });
+
+  // "Fit as many" (owner, 2026-12-03): any sizes, photos too, packed like glass is cut
+  const MIXED = ['invoice-1.pdf', 'invoice-2.pdf', 'receipt-on-a4.pdf', 'ticket.pdf', 'receipt-photo.jpg'];
+  async function packed(page) {
+    await page.click('label[data-name="nupMode"][data-value="pack"]');
+    await page.waitForFunction(() => !document.querySelector('#mergeBtn').disabled, null, { timeout: 30000 });
+    const promised = Number((await page.locator('#nupPreview').innerText()).match(/(\d+)\s*$/)?.[1]);
+    await page.click('#mergeBtn');
+    return { promised, sheets: await result(page) };
+  }
+
+  await test('fit as many: invoices, a receipt on an A4 page, a ticket and a photo — one sheet, as the preview says; two-per-sheet takes three', async () => {
+    const { page, errors } = await openTool('/zh/fapiao-hebing-dayin/', MIXED);
+    const { promised, sheets } = await packed(page);
+    if (sheets.length !== promised) throw new Error(`preview ${promised}, result ${sheets.length}`);
+    if (sheets.length !== 1) throw new Error(`${sheets.length} sheets`);
+    const text = sheets.map(s => s.text).join(' ');
+    for (const want of ['TAXI RECEIPT', 'TRAIN TICKET', '发票']) if (!text.includes(want)) throw new Error(`missing ${want}`);
+    if (await images(page) < 1) throw new Error('the photo is not on the sheet');
+    if (await dashes(page) < 3) throw new Error('cut lines missing');
+    if (errors.length) throw new Error(errors.join('; '));
+  });
+
+  await test('fit as many: a receipt on an A4 page is cut to its printed part — it shares the invoice\'s sheet', async () => {
+    // an invoice leaves room under it for the receipt cut down; a whole A4 page would need a sheet of its own
+    const alone = await packed((await openTool('/pages-per-sheet/', ['invoice-1.pdf'])).page);
+    const { page } = await openTool('/pages-per-sheet/', ['invoice-1.pdf', 'receipt-on-a4.pdf']);
+    const withReceipt = await packed(page);
+    if (withReceipt.sheets.length !== alone.sheets.length) throw new Error(`${alone.sheets.length} sheets alone, ${withReceipt.sheets.length} with the receipt`);
+    if (!withReceipt.sheets.some(s => /TAXI RECEIPT/.test(s.text))) throw new Error('receipt missing');
+  });
+
+  await test('fit as many: keep order and cut lines off', async () => {
+    const { page } = await openTool('/pages-per-sheet/', ['ticket.pdf', 'receipt-on-a4.pdf', 'ticket.pdf'.replace('ticket', 'ticket')]);
+    await page.click('label[data-name="nupMode"][data-value="pack"]');
+    await page.locator('label.j2p-toggle:has(#nupKeepOrder)').click();
+    await page.locator('label.j2p-toggle:has(#nupCut)').click();
+    if (!(await page.isChecked('#nupKeepOrder')) || await page.isChecked('#nupCut')) throw new Error('toggles');
+    await page.waitForFunction(() => !document.querySelector('#mergeBtn').disabled, null, { timeout: 30000 });
+    await page.click('#mergeBtn');
+    const sheets = await result(page);
+    if (!/TRAIN TICKET/.test(sheets[0].text) || await dashes(page) !== 0) throw new Error(sheets[0].text);
   });
 
   await test('the tool card on a localized homepage (ru) opens the tool inline and runs it', async () => {

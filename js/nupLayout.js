@@ -171,6 +171,151 @@
     return { width: sheet.sheetW, height: sheet.sheetH, rows, cols, sheets, cuts };
   }
 
-  const NupLayout = { PAPER, GRID, layout };
+  // ── Fit as many as possible (owner, 2026-12-03) ─────────────────────────
+  // Receipts and invoices of any size, each at its real size, as many to a
+  // sheet as fit, the rest on the next — the way glass or chipboard is cut:
+  // guillotine packing, every cut straight across the piece of paper it
+  // divides, so a paper cutter or scissors along a ruler separates them.
+  // Free rectangles per sheet; each piece goes where it leaves the least
+  // (best short side fit), turned 90° when that fits better; a piece larger
+  // than the sheet is shrunk to fit it. The free rectangle is then split
+  // along its shorter leftover side, and the split is a cut line.
+  //   items: [{ w, h }] in pt (the size to print, before turning)
+  //   opts: sheetW, sheetH, margin, gutter, keepOrder (place in the given
+  //     order; otherwise largest first), rotate (allow 90°, default true)
+  //   → { sheets: [{ placed: [{ index, x, y, w, h, turned, scale }], cuts }], scale }
+  //   (scale on a piece: the one all pieces share, times its own shrink when
+  //   it is larger than the sheet)
+  //   x, y from the sheet's top-left; cuts [{ x1, y1, x2, y2 }] the same way.
+  // One scale for every piece, the largest that needs the fewest sheets —
+  // between real size and MIN_PACK_SCALE. Real size alone was wrong for the
+  // commonest case: a Chinese e-invoice is 240 × 140 mm, wider than A4's
+  // 210 mm, so at real size each goes turned, one to a sheet — where every
+  // tool (ours too) prints two to an A4 at 83 %. 70 % keeps an invoice's text
+  // and QR code readable (hypothesis, to be checked on paper).
+  const MIN_PACK_SCALE = 0.7;
+  const PACK_SCALES = [1, 0.95, 0.9, 0.85, 0.8, 0.75, MIN_PACK_SCALE];
+  // A piece is turned only when that saves a sheet: a turned receipt is read
+  // with the paper turned (first runs turned a photo and a ticket that fitted
+  // upright as well). Fewest sheets first, then upright, then the larger scale.
+  function pack(items, opts) {
+    let best = null;
+    for (const k of PACK_SCALES) {
+      const scaled = items.map(it => ({ w: it.w * k, h: it.h * k }));
+      const upright = packAt(scaled, { ...opts, rotate: false });
+      const run = opts.rotate === false ? upright : packAt(scaled, opts);
+      const pick = run.sheets.length < upright.sheets.length ? run : upright;
+      if (!best || pick.sheets.length < best.sheets.length) best = { ...pick, k };
+    }
+    for (const sheet of best.sheets) for (const p of sheet.placed) p.scale *= best.k;
+    return { sheets: best.sheets, scale: best.k };
+  }
+
+  function packAt(items, opts) {
+    const { sheetW, sheetH, margin, gutter } = opts;
+    const rotate = opts.rotate !== false;
+    // the gutter is laid after every piece; the area grows by one gutter so
+    // the last piece in a row or column needs none
+    const areaW = sheetW - 2 * margin + gutter, areaH = sheetH - 2 * margin + gutter;
+    if (areaW <= gutter || areaH <= gutter) throw new Error('NUP_NO_ROOM');
+    const order = items.map((it, index) => ({ ...it, index }));
+    if (!opts.keepOrder) order.sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.w * b.h - a.w * a.h || a.index - b.index);
+    const sheets = [];
+    const open = () => {
+      const sheet = { free: [{ x: 0, y: 0, w: areaW, h: areaH }], placed: [], cuts: [] };
+      sheets.push(sheet);
+      return sheet;
+    };
+    for (const it of order) {
+      // larger than an empty sheet either way it can lie: shrink to fit
+      const fit = (w, h) => Math.min(1, (areaW - gutter) / w, (areaH - gutter) / h);
+      const s0 = fit(it.w, it.h), s1 = rotate ? fit(it.h, it.w) : 0;
+      const scale = Math.max(s0, s1);
+      const options = [[it.w * scale, it.h * scale, false]];
+      if (rotate) options.push([it.h * scale, it.w * scale, true]);
+      let best = null;
+      // with keepOrder only the last sheet takes pieces: the order runs on
+      for (const sheet of opts.keepOrder ? sheets.slice(-1) : sheets) {
+        sheet.free.forEach((f, fi) => {
+          for (const [w, h, turned] of options) {
+            const W = w + gutter, H = h + gutter;
+            if (W > f.w + 1e-6 || H > f.h + 1e-6) continue;
+            const short = Math.min(f.w - W, f.h - H), long = Math.max(f.w - W, f.h - H);
+            if (!best || short < best.short - 1e-6 || (Math.abs(short - best.short) <= 1e-6 && long < best.long - 1e-6)) {
+              best = { sheet, fi, w, h, W, H, turned, short, long };
+            }
+          }
+        });
+        if (best && opts.keepOrder) break;
+      }
+      if (!best) {
+        const sheet = open();
+        const f = sheet.free[0];
+        for (const [w, h, turned] of options) {
+          const W = w + gutter, H = h + gutter;
+          if (W > f.w + 1e-6 || H > f.h + 1e-6) continue;
+          const short = Math.min(f.w - W, f.h - H), long = Math.max(f.w - W, f.h - H);
+          if (!best || short < best.short - 1e-6) best = { sheet, fi: 0, w, h, W, H, turned, short, long };
+        }
+      }
+      const { sheet, fi, w, h, W, H, turned } = best;
+      const f = sheet.free[fi];
+      sheet.placed.push({ index: it.index, x: f.x + margin, y: f.y + margin, w, h, turned, scale });
+      // split the rest of f: along the shorter leftover side first
+      const restW = f.w - W, restH = f.h - H;
+      const right = { x: f.x + W, y: f.y, w: restW, h: 0 }, below = { x: f.x, y: f.y + H, w: 0, h: restH };
+      const half = gutter / 2;
+      if (restW < restH) {          // cut across under the piece's row, then beside the piece
+        right.h = H; below.w = f.w;
+        if (restH > 1e-6) sheet.cuts.push({ x1: f.x + margin - half, y1: f.y + H + margin - half, x2: f.x + f.w + margin - half, y2: f.y + H + margin - half });
+        if (restW > 1e-6) sheet.cuts.push({ x1: f.x + W + margin - half, y1: f.y + margin - half, x2: f.x + W + margin - half, y2: f.y + H + margin - half });
+      } else {                      // cut down beside the piece's column, then under the piece
+        right.h = f.h; below.w = W;
+        if (restW > 1e-6) sheet.cuts.push({ x1: f.x + W + margin - half, y1: f.y + margin - half, x2: f.x + W + margin - half, y2: f.y + f.h + margin - half });
+        if (restH > 1e-6) sheet.cuts.push({ x1: f.x + margin - half, y1: f.y + H + margin - half, x2: f.x + W + margin - half, y2: f.y + H + margin - half });
+      }
+      sheet.free.splice(fi, 1);
+      for (const r of [right, below]) if (r.w > gutter + 1 && r.h > gutter + 1) sheet.free.push(r);
+    }
+    // a cut runs to the paper's edge where it starts on the margin (a straight
+    // cut across), and none is drawn past the last piece's own gutter
+    for (const sheet of sheets) {
+      const lo = margin - gutter / 2;
+      for (const c of sheet.cuts) {
+        if (c.y1 === c.y2) { if (c.x1 <= lo + 1e-6) c.x1 = 0; if (c.x2 >= areaW + margin - gutter / 2 - 1e-6) c.x2 = sheetW; }
+        else { if (c.y1 <= lo + 1e-6) c.y1 = 0; if (c.y2 >= areaH + margin - gutter / 2 - 1e-6) c.y2 = sheetH; }
+      }
+      // a cut that only separates empty paper from the edge isn't needed
+      sheet.cuts = sheet.cuts.filter(c => sheet.placed.some(p => (c.y1 === c.y2
+        ? p.x < c.x2 && p.x + p.w > c.x1 && (Math.abs(p.y + p.h + gutter / 2 - c.y1) < 0.5 || Math.abs(p.y - gutter / 2 - c.y1) < 0.5)
+        : p.y < c.y2 && p.y + p.h > c.y1 && (Math.abs(p.x + p.w + gutter / 2 - c.x1) < 0.5 || Math.abs(p.x - gutter / 2 - c.x1) < 0.5))));
+      delete sheet.free;
+    }
+    return { sheets };
+  }
+
+  // layout() for the "fit as many" mode: pages at their real size (times an
+  // optional per-page scale — a photo's real size), packed on portrait (or
+  // the chosen) sheets; the same { width, height, sheets, cuts } as layout(),
+  // cuts per sheet (sheetCuts).
+  function packLayout(pages, options) {
+    const opts = { orientation: 'portrait', margin: 14, gutter: 10, keepOrder: false, ...options };
+    if (!PAPER[opts.paper]) throw new Error('NUP_BAD_PAPER');
+    if (!pages.length) throw new Error('NUP_NO_PAGES');
+    const [shortSide, longSide] = [...PAPER[opts.paper]].sort((x, y) => x - y);
+    const [sheetW, sheetH] = opts.orientation === 'landscape' ? [longSide, shortSide] : [shortSide, longSide];
+    const items = pages.map(p => { const [w, h] = shownSize(p); const k = p.scale || 1; return { w: w * k, h: h * k }; });
+    const packed = pack(items, { sheetW, sheetH, margin: opts.margin, gutter: opts.gutter, keepOrder: opts.keepOrder });
+    const sheets = packed.sheets.map(sheet => sheet.placed.map(pl => {
+      const page = pages[pl.index];
+      const turned = pl.turned ? { ...page, rotate: (page.rotate + 90) % 360 } : page;
+      const box = { x: pl.x, y: sheetH - pl.y - pl.h, w: pl.w, h: pl.h };
+      return { page: pl.index, box, turned: pl.turned, draw: drawSpec(box, turned, (page.scale || 1) * pl.scale) };
+    }));
+    const sheetCuts = packed.sheets.map(sheet => sheet.cuts.map(c => ({ x1: c.x1, y1: sheetH - c.y1, x2: c.x2, y2: sheetH - c.y2 })));
+    return { width: sheetW, height: sheetH, sheets, cuts: [], sheetCuts };
+  }
+
+  const NupLayout = { PAPER, GRID, layout, pack, packLayout };
   if (typeof self !== 'undefined') self.NupLayout = NupLayout;
 })();

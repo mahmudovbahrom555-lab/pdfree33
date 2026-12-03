@@ -36,6 +36,15 @@ function progress(value, label) {
 // Same fallbacks as resizeWorker.js's _safeCropBox: a malformed box array
 // (several rounds of merge/edit by different tools) falls back to the
 // MediaBox, then to A4, instead of failing the whole file.
+// A crop measured on the page, kept only inside the page's own box (and only
+// when it is a real rectangle): a bad measure falls back to the whole page.
+function _within(crop, box) {
+  if (!crop || !(crop.width > 1 && crop.height > 1)) return null;
+  const x = Math.max(crop.x, box.x), y = Math.max(crop.y, box.y);
+  const r = Math.min(crop.x + crop.width, box.x + box.width), t = Math.min(crop.y + crop.height, box.y + box.height);
+  return r - x > 1 && t - y > 1 ? { x, y, width: r - x, height: t - y } : null;
+}
+
 function _safeCropBox(page) {
   try { return page.getCropBox(); } catch { /* fall through */ }
   try { return page.getMediaBox(); } catch { /* fall through */ }
@@ -55,11 +64,16 @@ async function handleNup(files, options) {
   }
   if (!sources.length) throw new Error('PDF has no pages');
 
-  const infos = sources.map(({ page }) => {
+  // "Fit as many": each page cut down to what's printed on it (options.crops,
+  // measured by the page that drew it — a taxi receipt is a small block on an
+  // A4 page) and at its real size (options.scales — a photo's size on paper)
+  const infos = sources.map(({ page }, i) => {
     const box = _safeCropBox(page);
-    return { width: box.width, height: box.height, rotate: page.getRotation().angle || 0, box };
+    const crop = options.pack ? _within(options.crops?.[i], box) : null;
+    const b = crop || box;
+    return { width: b.width, height: b.height, rotate: page.getRotation().angle || 0, box: b, scale: options.pack ? options.scales?.[i] || 1 : 1 };
   });
-  const layout = self.NupLayout.layout(infos, options);
+  const layout = options.pack ? self.NupLayout.packLayout(infos, options) : self.NupLayout.layout(infos, options);
 
   const out = await PDFDocument.create();
   // One embedding per source page, reused wherever it's drawn. A page with
@@ -94,9 +108,10 @@ async function handleNup(files, options) {
         });
       }
     }
-    // cut lines (invoices cut apart for an expense report): light, dashed, edge to edge
+    // cut lines (invoices cut apart for an expense report): light, dashed —
+    // edge to edge on a grid; a packed sheet's own guillotine cuts
     if (options.cutLines && sheet.length > 1) {
-      for (const c of layout.cuts) {
+      for (const c of options.pack ? layout.sheetCuts[s] : layout.cuts) {
         outPage.drawLine({ start: { x: c.x1, y: c.y1 }, end: { x: c.x2, y: c.y2 }, thickness: 0.5, color: rgb(0.55, 0.55, 0.55), dashArray: [4, 3] });
       }
     }

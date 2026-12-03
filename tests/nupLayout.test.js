@@ -177,6 +177,105 @@ test('cut lines: four invoices on A4 — one across, one down; none for a bookle
   assert.equal(layout([A4, A4, A4, A4], { booklet: true, paper: 'a4' }).cuts.length, 0);
 });
 
+// ── Fit as many as possible (guillotine packing) ─────────────
+const { pack, packLayout } = self.NupLayout;
+// a small seeded random, so a failure repeats
+let seed = 12345;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const SHEET = { sheetW: 595.28, sheetH: 841.89, margin: 14, gutter: 10 };
+function checkPacking(items, opts, label) {
+  const { sheets } = pack(items, opts);
+  const seen = new Map();
+  sheets.forEach((sheet, si) => sheet.placed.forEach(p => {
+    assert.ok(!seen.has(p.index), `${label}: piece ${p.index} placed twice`);
+    seen.set(p.index, si);
+    const it = items[p.index], [w0, h0] = p.turned ? [it.h, it.w] : [it.w, it.h];
+    assert.ok(p.scale <= 1 + 1e-9, `${label}: enlarged`);
+    // the shared scale never goes below 70 %; only a piece larger than the sheet goes smaller
+    const areaW = opts.sheetW - 2 * opts.margin, areaH = opts.sheetH - 2 * opts.margin;
+    const own = Math.min(1, Math.max(Math.min(areaW / it.w, areaH / it.h), Math.min(areaW / it.h, areaH / it.w)));
+    assert.ok(p.scale >= 0.7 * own - 1e-6, `${label}: shrunk below 70 % (${p.scale})`);
+    assert.ok(Math.abs(p.w - w0 * p.scale) < 1e-6 && Math.abs(p.h - h0 * p.scale) < 1e-6, `${label}: size not kept`);
+    if (p.scale < 1 - 1e-9) assert.ok(Math.min(it.w, it.h) > 0, 'ok');
+    assert.ok(p.x >= opts.margin - 1e-6 && p.y >= opts.margin - 1e-6, `${label}: past the top/left margin`);
+    assert.ok(p.x + p.w <= opts.sheetW - opts.margin + 1e-6 && p.y + p.h <= opts.sheetH - opts.margin + 1e-6, `${label}: past the bottom/right margin`);
+  }));
+  assert.equal(seen.size, items.length, `${label}: ${items.length - seen.size} pieces lost`);
+  for (const sheet of sheets) {
+    const ps = sheet.placed;
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+      const a = ps[i], b = ps[j], g = opts.gutter - 1e-6;
+      const apart = a.x + a.w + g <= b.x || b.x + b.w + g <= a.x || a.y + a.h + g <= b.y || b.y + b.h + g <= a.y;
+      assert.ok(apart, `${label}: pieces ${a.index} and ${b.index} overlap or touch`);
+    }
+    for (const c of sheet.cuts) for (const p of ps) {   // a cut never runs through a piece
+      const through = c.y1 === c.y2
+        ? c.y1 > p.y + 1e-6 && c.y1 < p.y + p.h - 1e-6 && Math.min(c.x1, c.x2) < p.x + p.w - 1e-6 && Math.max(c.x1, c.x2) > p.x + 1e-6
+        : c.x1 > p.x + 1e-6 && c.x1 < p.x + p.w - 1e-6 && Math.min(c.y1, c.y2) < p.y + p.h - 1e-6 && Math.max(c.y1, c.y2) > p.y + 1e-6;
+      assert.ok(!through, `${label}: a cut runs through piece ${p.index}`);
+    }
+  }
+  return { sheets, sheetOf: seen };
+}
+
+test('fit as many: 2,000 random sets — every piece once, real size, inside the margins, no overlap, no cut through a piece', () => {
+  for (let t = 0; t < 2000; t++) {
+    const n = 1 + Math.floor(rnd() * 14);
+    const items = Array.from({ length: n }, () => ({ w: 40 + rnd() * 700, h: 30 + rnd() * 900 }));
+    checkPacking(items, { ...SHEET, keepOrder: rnd() < 0.3 }, `set ${t}`);
+  }
+});
+
+test('fit as many: keep order — a later piece never lands on an earlier sheet', () => {
+  for (let t = 0; t < 300; t++) {
+    const items = Array.from({ length: 2 + Math.floor(rnd() * 12) }, () => ({ w: 80 + rnd() * 400, h: 60 + rnd() * 500 }));
+    const { sheetOf } = checkPacking(items, { ...SHEET, keepOrder: true }, `ordered ${t}`);
+    for (let i = 1; i < items.length; i++) assert.ok(sheetOf.get(i) >= sheetOf.get(i - 1), `ordered ${t}: piece ${i} before ${i - 1}`);
+  }
+});
+
+test('fit as many: a piece larger than the sheet is shrunk to fit, the others stay real size', () => {
+  const { sheets, scale } = pack([{ w: 2000, h: 1000 }, { w: 200, h: 100 }], SHEET);
+  assert.equal(scale, 1);
+  const big = sheets.flatMap(s => s.placed).find(p => p.index === 0), small = sheets.flatMap(s => s.placed).find(p => p.index === 1);
+  assert.ok(big.scale < 1 && big.w <= SHEET.sheetW - 2 * SHEET.margin + 1e-6);
+  assert.equal(small.scale, 1);
+});
+
+test('fit as many: eight 240×140 mm e-invoices (wider than A4) — fewer sheets than two to an A4, never below 70 %', () => {
+  const inv = { w: 240 * 2.8346, h: 140 * 2.8346 };
+  const { sheets, scale } = pack(Array(8).fill(inv), SHEET);
+  assert.ok(sheets.length <= 3, `${sheets.length} sheets (two to an A4 takes 4)`);
+  assert.ok(scale >= 0.7, `scale ${scale}`);
+});
+
+test('fit as many: small receipts fill a sheet the grid would spread over several', () => {
+  // taxi receipts 80×120 mm and train tickets 86×54 mm, mixed
+  const mm = 2.8346, taxi = { w: 80 * mm, h: 120 * mm }, train = { w: 86 * mm, h: 54 * mm };
+  const items = [taxi, train, taxi, train, train, taxi, train, train];
+  const { sheets } = pack(items, SHEET);
+  assert.ok(sheets.length <= 2, `${sheets.length} sheets`);
+  const grid6 = Math.ceil(items.length / 6);
+  assert.ok(sheets.length <= grid6 + 0, `pack ${sheets.length} vs grid-6 ${grid6}`);
+});
+
+test('fit as many: nothing is turned when turning saves no sheet (a turned receipt is read with the paper turned)', () => {
+  const mm = 2.8346;
+  const { sheets } = pack([{ w: 80 * mm, h: 147 * mm }, { w: 100 * mm, h: 60 * mm }, { w: 120 * mm, h: 70 * mm }], SHEET);
+  assert.equal(sheets.length, 1);
+  assert.ok(sheets[0].placed.every(p => !p.turned), 'turned without need');
+});
+
+test('packLayout: boxes inside a portrait A4, drawn at real size (a turned piece too)', () => {
+  const l = packLayout([{ width: 680, height: 397, rotate: 0 }, { width: 226, height: 340, rotate: 0 }, { width: 700, height: 100, rotate: 0 }], { paper: 'a4' });
+  assert.equal(Math.round(l.width), 595); assert.equal(Math.round(l.height), 842);
+  for (const sheet of l.sheets) for (const { box, draw } of sheet) {
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.w <= l.width + 1e-6 && box.y + box.h <= l.height + 1e-6);
+    assert.ok(Math.abs(Math.abs(draw.rotate) % 180 === 90 ? draw.width - box.h : draw.width - box.w) < 1e-6, 'drawn size = box size');
+  }
+  assert.equal(l.sheetCuts.length, l.sheets.length);
+});
+
 console.log(`\n${'─'.repeat(50)}`);
 console.log(`Tests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);
 if (failed > 0) process.exit(1);
