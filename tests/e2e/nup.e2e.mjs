@@ -79,8 +79,10 @@ try {
   await test('4 per sheet: two sheets, the preview shows pages 1–4', async () => {
     const { page } = await openTool('/pages-per-sheet/', ['five-pages.pdf']);
     await page.click('label[data-name="nupPerSheet"][data-value="4"]');
-    const labels = await page.$$eval('#nupPreview text', ts => ts.map(t => t.textContent));
+    const labels = await page.$$eval('#nupPreview [data-page]', gs => gs.map(g => g.dataset.page));
     if (labels.join() !== '1,2,3,4') throw new Error(`preview ${labels}`);
+    // the pages themselves, not their numbers (a user saw two empty boxes, 2026-12-03)
+    await page.waitForFunction(() => document.querySelectorAll('#nupPreview image').length === 4, null, { timeout: 15000 });
     await page.click('#mergeBtn');
     const sheets = await result(page);
     if (sheets.length !== 2) throw new Error(`${sheets.length} sheets`);
@@ -123,10 +125,14 @@ try {
     if (!/sheets: 2\b/.test(card)) throw new Error(card);
   });
 
-  await test('the Chinese page (发票合并打印) runs the same tool', async () => {
+  await test('the Chinese page (发票合并打印): invoices on A4 by default, the invoices themselves in the preview', async () => {
     const { page } = await openTool('/zh/fapiao-hebing-dayin/', ['invoice-1.pdf', 'invoice-2.pdf']);
+    // a Chinese user saw two empty boxes "1" "2" and wrote 无法显示 (2026-12-03)
+    if (!(await page.isChecked('input[name="nupMode"][value="invoices"]'))) throw new Error('not the invoices mode');
+    await page.waitForFunction(() => document.querySelectorAll('#nupPreview image').length === 2, null, { timeout: 15000 });
     await page.click('#mergeBtn');
     const sheets = await result(page);
+    if (sheets.length !== 1 || sheets[0].w !== 595 || sheets[0].h !== 842) throw new Error(JSON.stringify(sheets.map(s => [s.w, s.h])));
     if (!/发票/.test(sheets[0].text)) throw new Error(sheets[0].text);
   });
 
