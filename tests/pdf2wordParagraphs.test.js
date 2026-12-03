@@ -495,6 +495,30 @@ await test('numbered legal clauses (2-column X-aligned) never become a Table', a
   expect(cs.totalTables).toBe(0);
 });
 
+// Double spacing (round-trip corpus 2026-12-03: 11 of 100 documents, 12 pt text
+// 27.6 pt apart = 2.3 em) broke at every line against the fixed 2 em gap.
+const full = w => `${w} `.repeat(40).slice(0, 80);
+const dbl = (words, y0, step = 27.6) => words.map((w, i) => mkLine(mkItem(full(w), 72, 12), y0 - i * step));
+await test('a paragraph set at double spacing stays one paragraph', async () => {
+  const { paragraphs } = await build(dbl(['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'], 700), 12);
+  expect(paragraphs.filter(p => !isTable(p) && paragraphText(p).trim()).length).toBe(1);
+});
+await test('at double spacing a wider gap still starts a paragraph', async () => {
+  const lines = [...dbl(['alpha', 'bravo', 'charlie'], 700), ...dbl(['delta', 'echo', 'foxtrot'], 700 - 2 * 27.6 - 45)];
+  const { paragraphs } = await build(lines, 12);
+  expect(paragraphs.filter(p => !isTable(p) && paragraphText(p).trim()).length).toBe(2);
+});
+
+await test('at double spacing short form lines ("Name: …", "Email: …") stay paragraphs of their own', async () => {
+  // real geometry (round-trip corpus 4718680): 12 pt, lines 30 pt apart, a body running to 523
+  const body = dbl(['alpha', 'bravo', 'charlie'], 760, 30);
+  const form = [['Name: Dr. Reaz Mahmud', 144], ['Institution: Dhaka Medical College', 144], ['Email: reazdmc22@yahoo.com', 144]]
+    .map(([t, x], i) => mkLine(mkItem(t, x, 12), 640 - i * 30));
+  const { paragraphs } = await build([...body, ...form], 12);
+  const texts = paragraphs.filter(p => !isTable(p)).map(paragraphText).filter(t => t.trim());
+  expect(texts.filter(t => /Name:|Institution:|Email:/.test(t)).length).toBe(3);
+});
+
 console.log('\n_p2wBuildParagraphs — useTables:false (ERI retry path) never produces a Table:');
 
 await test('a genuine 2-column table becomes a Table when useTables is true', async () => {

@@ -1480,6 +1480,22 @@ identical; all CI e2e. **Open:** parts whose columns are found differently on ea
 14249029).
 **Status:** `released`.
 
+## C47 — PDF→Word: text set at double spacing comes back one line per paragraph
+
+Round-trip corpus (2026-12-03): paragraphs wrongly split in 33 of 100 dev documents; 11 of them set at double spacing
+(12 pt text 27.6 pt apart, 2.3 em) read one line per paragraph (14–52 % of output boundaries true) — the gap rule
+broke at any gap over 2 em. **Fix:** after a line that runs to the end margin (`lineRunsToEdge`, within 1 em: wrapped,
+not ended by its author) the gap must also exceed 1.3× the page's own line pitch (its lower quartile, as for OCR);
+after a short line the 2 em rule stands (a form's indented "Name: …" lines at double spacing stayed apart only so —
+found as a regression of the first version, 4718680). At single spacing nothing changes. **Measure** (vs production
+21089265): false paragraph splits dev 2,547 → 1,805, holdout 3,274 → 1,534 (2,482 removed); true boundaries newly
+lost 21 + 28 = 49 — a paragraph ending on a full line with no indent and no extra space is the same, geometrically,
+as a wrapped line. Output paragraph precision dev 79.9 → 83.1 %, holdout 82.1 → 86.5 %; boundaries kept dev
+91.9 → 91.6 %, holdout 93.3 → 92.8 %. PDF→Word / PDF→Markdown structure ground truth identical; all CI e2e.
+Owner approved shipping on the balance (2026-12-03). **Open:** 1.5-spaced (6 dev docs) and single-spaced (16)
+over-splits — other causes.
+**Status:** `released`.
+
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
 (6 of 9 fail), repeated title columns (8 of 16), two-row headings (4 of 9), fit-to-width (5 of 12); and a column
