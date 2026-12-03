@@ -1113,7 +1113,10 @@ async function _runNup(filesSnapshot, options = {}) {
       // a booklet's PDF pages are the two sides of each sheet of paper
       const sheets = options.booklet ? data.sheetCount / 2 : data.sheetCount;
       const desc = t('desc_nup', { pages: data.pageCount, sheets, size: fmtSize(blob.size) });
-      document.dispatchEvent(new CustomEvent('pdfree:success', { detail: { tool: 'nup', blob, desc, filename } }));
+      // what was used, for the analytics (privacy page): the layout, never the files —
+      // "invoices-2-cut", "pages-4", "booklet"; the page count as a range
+      const mode = options.booklet ? 'booklet' : `${options.mode}-${options.perSheet}${options.cutLines ? '-cut' : ''}`;
+      document.dispatchEvent(new CustomEvent('pdfree:success', { detail: { tool: 'nup', blob, desc, filename, mode, pages: data.pageCount } }));
     } else if (data.type === 'error') {
       done();
       _handleError('nup', data.message);
