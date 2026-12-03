@@ -38,7 +38,7 @@ import { BULLET_RE, NUMBERED_RE, LETTERED_RE, BOLD_FONT_NAME_RE, MONEY_TOKEN_RE,
          _visualRTLToLogical, rtlItemsAreVisual, toArabicBaseLetters, toUnifiedIdeographs, joinTouchingItems, _splitCrossColumnLines, _isCjk,
          lineRuns, joinSpacedItems, spacedText,
          lineStartMargins, startsIndentedParagraph, linePitch, ocrLinePitch, startsSpacedParagraph, startsAfterHardBreak, localLineEdges, numberedSectionHeads,
-         lineEndsParagraph, continuesWrappedHeading, isContentsEntry } from './textLayoutUtils.js';
+         lineEndsParagraph, lineRunsToEdge, continuesWrappedHeading, isContentsEntry } from './textLayoutUtils.js';
 import { _p2mdExtractText, _p2mdRender, _detectPageImages, browserCanvasFactory } from './pdf2mdCore.js';
 import { _p2wBuildPageData, uprightMatrix, uprightBox } from './pdf2readCore.js';
 import { createOcrLayer } from './pdf2wordOcr.js';
@@ -6589,7 +6589,17 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
             // ±30% with the typeface (11pt Amiri boxes 1.6 em, Vazirmatn 1.2 em):
             // against 2 em, every wrapped line broke or no paragraph did. The
             // page's own line pitch decides there (see ocrLinePitch).
-            const breakGap = ocrPitch !== undefined && lastLn.items.some(i => i.ocr) ? ocrPitch * 1.3 : mergeThreshold;
+            // Text set at double spacing (a manuscript, a thesis: 2.3 em between
+            // lines) broke at every line against 2 em — 11 of 100 documents read
+            // one line per paragraph (round-trip corpus, 2026-12-03). After a line
+            // that runs to the end margin (wrapped, not ended by its author) the
+            // gap must also exceed 1.3× the page's own line pitch (its lower
+            // quartile, as for OCR: half the gaps of short paragraphs are paragraph
+            // gaps). After a short line — a form's "Name: …", a reference's last
+            // line — the 2 em rule stands. At single spacing nothing changes.
+            const breakGap = ocrPitch !== undefined && lastLn.items.some(i => i.ocr)
+              ? ocrPitch * 1.3
+              : lineRunsToEdge(lastLn, margins) ? Math.max(mergeThreshold, (ocrPitch ?? 0) * 1.3) : mergeThreshold;
 
             // a heading too long for its column wraps: its lines stay one heading
             const wrapsHeading = isHead && lastIsHead && continuesWrappedHeading(lastLn, ln, margins);

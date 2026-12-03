@@ -17,6 +17,14 @@
    "summary": "Today the 5 / 10 / 25 MB choices apply fixed settings and don't check the result. We measured it: the target was met for 13–50 % of large files. We are building a size check that keeps small print, stamps and Chinese text readable, and says so honestly when a size can't be reached."
   },
   {
+   "id": "C47",
+   "tool": "pdf-to-word",
+   "status": "released",
+   "date": "2026-12-03",
+   "title": "Double-spaced documents came back one line per paragraph",
+   "summary": "In a PDF set at double line spacing, such as a manuscript or a thesis, PDF to Word made every line a paragraph of its own, so the text could not reflow when edited. Lines of one paragraph now stay one paragraph."
+  },
+  {
    "id": "C46",
    "tool": "pdf-to-word",
    "status": "released",
