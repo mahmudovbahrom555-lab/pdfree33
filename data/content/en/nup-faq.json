@@ -62,5 +62,13 @@
       "@type": "Answer",
       "text": "Everything you see is kept: text, images, filled-in form values, stamps, seals and comments are drawn onto the sheet exactly where they were. The result is flat, though: links are no longer clickable and form fields can no longer be edited, so fill in a form before putting it on a sheet."
     }
+  },
+  {
+    "@type": "Question",
+    "name": "Can I add cut lines between invoices?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. In the A4 invoices mode a light dashed line is drawn between the invoices by default, so they can be cut apart after printing; turn off Cut lines if you don't want it."
+    }
   }
 ]
