@@ -14,7 +14,8 @@
 //  Several PDFs make one stack, in list order (multiFile).
 //
 //  The preview draws the first sheet with the same layout() the worker
-//  uses — page numbers in their real cells, the real sheet orientation.
+//  uses — the pages themselves in their real cells (pdf.js thumbnails; the
+//  page number until a thumbnail is ready), the real sheet orientation.
 // ============================================================
 
 import { id }               from './utils.js';
@@ -22,6 +23,7 @@ import { showToast }        from './ui.js';
 import { wasRejectedAsNotPdf } from './files.js';
 import { chipGroup, checkbox, group, loadingRow, infoBanner } from './uiComponents.js';
 import { loadPdfLib }       from './lazyLibs.js';
+import { loadPdfJs }        from './pdf2jpgUI.js';
 import { preprocessPdfBuffer } from './decryptPdf.js';
 import { t }                from './i18n.js';
 import { getLang }          from './config.js';
@@ -40,6 +42,10 @@ const BINDING_PT = 30 * MM;   // the usual 30 mm left strip for punching/gluing
 let _mode = 'pages', _perSheet = 2, _paper = 'a4', _orientation = 'auto', _order = 'row';
 let _rtl = false, _border = false, _binding = false;
 let _pages = [];        // [{ width, height, rotate }] of every selected file's pages
+let _refs = [];         // [{ file, index }] — where each of _pages comes from
+let _bufs = [];         // each file's bytes, for the preview's thumbnails
+let _thumbs = new Map(); // page → data URL of its thumbnail
+let _drawing = new Set(); // pages whose thumbnail is being drawn
 let _gen = 0;
 
 export function getNupParams() {
@@ -61,28 +67,33 @@ export async function initNupOptions(files) {
   if (_pages.length === 0) {
     // Right-to-left scripts read their pages right to left too
     _rtl = ['ar', 'fa', 'he', 'ur'].includes(getLang());
+    // The Chinese page is the e-invoice page (发票合并打印): people come to it
+    // to put invoices two to an A4 at their real size — that mode first
+    if (getLang() === 'zh-CN') _mode = 'invoices';
     _applyLinkParams();
   }
 
   try {
     await loadPdfLib();
     const { PDFDocument } = window.PDFLib;
-    const pages = [];
-    for (const file of files) {
+    const pages = [], refs = [], bufs = [];
+    for (const [f, file] of files.entries()) {
       // the decrypted bytes when there are some (an owner-password PDF):
       // pdf-lib reads ciphertext otherwise and the panel never appeared
       const buf = file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await file.arrayBuffer());
+      bufs.push(buf.slice(0));   // pdf-lib keeps its own; pdf.js may detach what it is given
       const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
       if (gen !== _gen) return;
-      for (const page of doc.getPages()) {
+      doc.getPages().forEach((page, index) => {
         let box;
         try { box = page.getCropBox(); } catch { box = { width: 595.28, height: 841.89 }; }
         pages.push({ width: box.width, height: box.height, rotate: page.getRotation().angle || 0 });
-      }
+        refs.push({ file: f, index });
+      });
     }
     if (gen !== _gen) return;
     if (!pages.length) { showToast(t('no_pages_pdf')); container.style.display = 'none'; return; }
-    _pages = pages;
+    _pages = pages; _refs = refs; _bufs = bufs; _thumbs = new Map(); _drawing = new Set();
     _render(container);
   } catch {
     if (gen !== _gen) return;
@@ -107,7 +118,7 @@ export function hideNupOptions() {
   _gen++;
   const container = id('nupOptions');
   if (container) { container.style.display = 'none'; container.innerHTML = ''; }
-  _pages = [];
+  _pages = []; _refs = []; _bufs = []; _thumbs = new Map(); _drawing = new Set();
   _mode = 'pages'; _perSheet = 2; _paper = 'a4'; _orientation = 'auto'; _order = 'row';
   _border = false; _binding = false;
 }
@@ -170,16 +181,19 @@ function _render(container) {
   _renderPreview();
 }
 
-// The first sheet as the worker will lay it out: page numbers in their
-// cells — for a booklet both sides of the first sheet of paper (the cover
-// spread and its back), since that is what the fold depends on.
+// The first sheet as the worker will lay it out, the pages themselves in
+// their cells — for a booklet both sides of the first sheet of paper (the
+// cover spread and its back), since that is what the fold depends on. Page
+// numbers stood in the cells until 2026-12-03: a Chinese user put in a PDF
+// of e-invoices, saw two empty boxes "1" and "2", and reported 每一页都有一张
+// 发票，无法显示 ("every page has an invoice — it can't be shown").
 function _renderPreview() {
   const el = id('nupPreview');
   if (!el || !_pages.length) return;
   let l;
   try { l = self.NupLayout.layout(_pages, getNupParams()); } catch { el.innerHTML = ''; return; }
   const booklet = _mode === 'booklet';
-  const W = booklet ? 160 : 200, s = W / Math.max(l.width, l.height);
+  const W = booklet ? 160 : _mode === 'invoices' ? 300 : 220, s = W / Math.max(l.width, l.height);
   const w = l.width * s, h = l.height * s;
   const sides = l.sheets.slice(0, booklet ? 2 : 1).map(sheet => _sheetSvg(sheet, w, h, s)).join('');
   const summary = booklet
@@ -188,13 +202,50 @@ function _renderPreview() {
   el.innerHTML = `
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">${sides}</div>
     <div style="font-size:13px;color:var(--text2);">${summary}</div>`;
+  const shown = [...new Set(l.sheets.slice(0, booklet ? 2 : 1).flat().map(({ page }) => page))];
+  _drawThumbs(shown.filter(p => !_thumbs.has(p) && !_drawing.has(p)), Math.max(w, h));
+}
+
+// Thumbnails of the pages the preview shows, drawn by pdf.js (the CMaps a
+// Chinese invoice's fonts need come with its loader), then the preview again.
+// A page that can't be drawn keeps its number.
+async function _drawThumbs(pages, px) {
+  if (!pages.length) return;
+  const gen = _gen, drawing = _drawing;
+  pages.forEach(p => drawing.add(p));
+  try {
+    await loadPdfJs();
+    const docs = new Map();
+    for (const p of pages) {
+      const { file, index } = _refs[p];
+      if (!docs.has(file)) {
+        docs.set(file, await window.pdfjsLib.getDocument({ data: new Uint8Array(_bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }).promise);
+      }
+      const page = await docs.get(file).getPage(index + 1);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(3, (px * 2) / Math.max(base.width, base.height)) });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+      // annotations too: an e-invoice's red seal is often a signature's appearance
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport, annotationMode: window.pdfjsLib.AnnotationMode?.ENABLE }).promise;
+      if (gen !== _gen) return;
+      _thumbs.set(p, canvas.toDataURL('image/jpeg', 0.85));
+    }
+    for (const doc of docs.values()) doc.destroy();
+  } catch { /* no thumbnail: the page number stays */ }
+  pages.forEach(p => drawing.delete(p));
+  if (gen === _gen) _renderPreview();
 }
 
 function _sheetSvg(sheet, w, h, s) {
   const boxes = sheet.map(({ page, box }) => {
     const x = box.x * s, y = h - (box.y + box.h) * s, bw = box.w * s, bh = box.h * s;
-    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="var(--surface)" stroke="var(--border)"/>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${(y + bh / 2 + 5).toFixed(1)}" text-anchor="middle" font-size="14" fill="var(--text2)">${page + 1}</text>`;
+    const thumb = _thumbs.get(page);
+    return `<g data-page="${page + 1}">` + (thumb
+      ? `<image href="${thumb}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>
+      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="none" stroke="var(--border)"/>`
+      : `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="var(--surface)" stroke="var(--border)"/>
+      <text x="${(x + bw / 2).toFixed(1)}" y="${(y + bh / 2 + 5).toFixed(1)}" text-anchor="middle" font-size="14" fill="var(--text2)">${page + 1}</text>`) + '</g>';
   }).join('');
   const strip = _mode === 'invoices' && _binding
     ? `<line x1="${(BINDING_PT * s).toFixed(1)}" y1="4" x2="${(BINDING_PT * s).toFixed(1)}" y2="${(h - 4).toFixed(1)}" stroke="var(--border)" stroke-dasharray="3 3"/>`
