@@ -159,12 +159,14 @@ export function trackToolSuccess(tool, { inputSize = 0, outputSize = 0, requeste
     props.requested_count = requestedCount;
     props.success_count   = successCount;
   }
-  // Only set by pdf2word and pdf2ppt ('text'/'image') — absent for every other
-  // tool, same shape-stability convention as requested_count/success_count.
+  // Set by pdf2word and pdf2ppt ('text'/'image') and nup (its layout:
+  // 'invoices-2-cut', 'pages-4', 'booklet') — absent for every other tool,
+  // same shape-stability convention as requested_count/success_count.
   if (mode !== undefined) {
     props.mode = mode;
   }
-  // Only set by pdf2word — where its time goes: many pages, or text recognition.
+  // Set by pdf2word (where its time goes: many pages, or text recognition)
+  // and nup (how many pages are put together) — as ranges.
   if (pages !== undefined) Object.assign(props, workProps({ pages, ocrPages }));
 
   _track('Tool Success', props);
@@ -187,9 +189,10 @@ export function trackFileRejected(tool, names) {
 // PDF to Word (2026-11-14): a quarter of 1–10 MB conversions took over 2 minutes,
 // and nothing said why. The page count as a range and whether any page needed
 // text recognition — never the text (privacy page: "for PDF to Word").
-export function workProps({ pages, ocrPages = 0 }) {
+export function workProps({ pages, ocrPages }) {
   const band = pages <= 5 ? '1–5' : pages <= 20 ? '6–20' : pages <= 100 ? '21–100' : '> 100';
-  return { pages: band, ocr: ocrPages > 0 ? 'yes' : 'no' };
+  // whether text recognition ran — only for a tool that reads text (PDF to Word)
+  return ocrPages === undefined ? { pages: band } : { pages: band, ocr: ocrPages > 0 ? 'yes' : 'no' };
 }
 
 // Compress "fit into a size" (2026-11-13): which sizes people ask for, how

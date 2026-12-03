@@ -17,7 +17,8 @@ test('page counts fall into the four ranges the privacy page names', () => {
 
 test('recognition is yes/no, not a page count', () => {
   assert.equal(workProps({ pages: 40, ocrPages: 0 }).ocr, 'no');
-  assert.equal(workProps({ pages: 40 }).ocr, 'no');
+  // no OCR count given (Pages per Sheet reads no text): no ocr field at all
+  assert.equal('ocr' in workProps({ pages: 40 }), false);
   assert.equal(workProps({ pages: 40, ocrPages: 37 }).ocr, 'yes');
 });
 
