@@ -447,6 +447,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Cienka ramka wokół każdej strony",
   nup_binding: "Margines do bindowania",
   nup_binding_sub: "Zostawia 30 mm z lewej do dziurkowania lub wklejania",
+  nup_cut: "Linie cięcia",
+  nup_cut_sub: "Przerywana linia między fakturami do ich rozcięcia",
   nup_preview_alt: "Podgląd pierwszego arkusza",
   nup_summary: "Strony: {pages} → arkusze: {sheets}",
   nup_mode_booklet: "Broszura",

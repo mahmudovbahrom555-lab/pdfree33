@@ -162,6 +162,21 @@ test('unknown grid, paper or no pages is an error, not a broken PDF', () => {
   assert.throws(() => layout([], { perSheet: 2, paper: 'a4' }), /NUP_NO_PAGES/);
 });
 
+test('cut lines: two invoices on A4 — one line edge to edge through the middle of the gap between them', () => {
+  const l = layout([INVOICE, INVOICE], { perSheet: 2, paper: 'a4', margin: 14, gutter: 10, maxScale: 1 });
+  assert.equal(l.cuts.length, 1);
+  const [cut] = l.cuts, [top, bottom] = l.sheets[0].map(p => p.box);
+  assert.equal(cut.y1, cut.y2);
+  assert.ok(cut.y1 < top.y && cut.y1 > bottom.y + bottom.h, `cut at ${cut.y1} between ${bottom.y + bottom.h} and ${top.y}`);
+  assert.equal(cut.x1, 0); assert.equal(Math.round(cut.x2), Math.round(l.width));
+});
+
+test('cut lines: four invoices on A4 — one across, one down; none for a booklet', () => {
+  const l = layout([INVOICE, INVOICE, INVOICE, INVOICE], { perSheet: 4, paper: 'a4', margin: 14, gutter: 10, maxScale: 1 });
+  assert.equal(l.cuts.length, l.rows - 1 + l.cols - 1);
+  assert.equal(layout([A4, A4, A4, A4], { booklet: true, paper: 'a4' }).cuts.length, 0);
+});
+
 console.log(`\n${'─'.repeat(50)}`);
 console.log(`Tests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);
 if (failed > 0) process.exit(1);

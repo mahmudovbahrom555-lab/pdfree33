@@ -450,6 +450,8 @@ window.PDFREE_LOCALE = {
   nup_border: "各ページに細い枠線",
   nup_binding: "綴じしろ",
   nup_binding_sub: "穴あけや貼り付け用に左側30mmを空けます",
+  nup_cut: "カットライン",
+  nup_cut_sub: "請求書の間に切り取り用の点線を入れます",
   nup_preview_alt: "1枚目のプレビュー",
   nup_summary: "ページ：{pages} → 用紙：{sheets}",
   nup_mode_booklet: "冊子",

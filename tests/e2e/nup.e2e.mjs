@@ -45,6 +45,14 @@ async function openTool(urlPath, files) {
   return { page, errors };
 }
 // the result, read back with the page's own pdf.js
+// dashed strokes on the result's first sheet (cut lines), counted by the page's own pdf.js
+async function dashes(page) {
+  return page.evaluate(async () => {
+    const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
+    const ops = await (await doc.getPage(1)).getOperatorList();
+    return ops.fnArray.filter((fn, i) => fn === window.pdfjsLib.OPS.setDash && ops.argsArray[i][0]?.length).length;
+  });
+}
 async function result(page) {
   await page.waitForFunction(() => window.__pdf, null, { timeout: 60000 });
   return page.evaluate(async () => {
@@ -134,6 +142,18 @@ try {
     const sheets = await result(page);
     if (sheets.length !== 1 || sheets[0].w !== 595 || sheets[0].h !== 842) throw new Error(JSON.stringify(sheets.map(s => [s.w, s.h])));
     if (!/发票/.test(sheets[0].text)) throw new Error(sheets[0].text);
+    // the cut line (裁切线), on by default: a dashed line drawn on the sheet, in the preview too
+    if (await page.locator('#nupPreview .nup-cut').count() !== 1) throw new Error('no cut line in the preview');
+    if (await dashes(page) < 1) throw new Error('no cut line on the sheet');
+  });
+
+  await test('the Chinese page: cut lines off → none on the sheet', async () => {
+    const { page } = await openTool('/zh/fapiao-hebing-dayin/', ['invoice-1.pdf', 'invoice-2.pdf']);
+    await page.locator('label.j2p-toggle:has(#nupCut)').click();
+    if (await page.isChecked('#nupCut')) throw new Error('still on');
+    await page.click('#mergeBtn');
+    await result(page);
+    if (await dashes(page) !== 0) throw new Error('a cut line was drawn');
   });
 
   await test('the tool card on a localized homepage (ru) opens the tool inline and runs it', async () => {

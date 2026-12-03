@@ -448,6 +448,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Тонкая рамка вокруг каждой страницы",
   nup_binding: "Поле для подшивки",
   nup_binding_sub: "Оставляет 30 мм слева для дырокола или вклейки",
+  nup_cut: "Линии отреза",
+  nup_cut_sub: "Пунктир между счетами, чтобы разрезать их",
   nup_preview_alt: "Предпросмотр первого листа",
   nup_summary: "Страниц: {pages} → листов: {sheets}",
   nup_mode_booklet: "Брошюра",

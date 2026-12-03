@@ -447,6 +447,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Her sayfanın çevresinde ince çerçeve",
   nup_binding: "Ciltleme payı",
   nup_binding_sub: "Delmek veya yapıştırmak için solda 30 mm bırakır",
+  nup_cut: "Kesim çizgileri",
+  nup_cut_sub: "Faturaları ayırmak için aralarına kesikli çizgi",
   nup_preview_alt: "İlk sayfanın önizlemesi",
   nup_summary: "Sayfa: {pages} → yaprak: {sheets}",
   nup_mode_booklet: "Kitapçık",

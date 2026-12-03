@@ -130,7 +130,7 @@
     if (opts.marginLeft == null) opts.marginLeft = opts.margin;
 
     const sheet = chooseSheet(pages, opts);
-    const { rows, cols, cellW, cellH, sheetH } = sheet;
+    const { rows, cols, cellW, cellH, sheetW, sheetH } = sheet;
     // the page indexes on each sheet (side), slot by slot
     const order = [];
     if (opts.booklet) order.push(...bookletSides(pages.length));
@@ -154,7 +154,21 @@
       });
       return placed;
     });
-    return { width: sheet.sheetW, height: sheet.sheetH, rows, cols, sheets };
+    // Cut lines (裁切线): through the middle of each gap between rows and
+    // between columns, edge to edge — invoices printed several to a sheet are
+    // cut apart for an expense report. None for a booklet: it folds.
+    const cuts = [];
+    if (!opts.booklet) {
+      for (let r = 1; r < rows; r++) {
+        const y = sheetH - opts.margin - r * cellH - (r - 1) * opts.gutter - opts.gutter / 2;
+        cuts.push({ x1: 0, y1: y, x2: sheetW, y2: y });
+      }
+      for (let c = 1; c < cols; c++) {
+        const x = opts.marginLeft + c * cellW + (c - 1) * opts.gutter + opts.gutter / 2;
+        cuts.push({ x1: x, y1: 0, x2: x, y2: sheetH });
+      }
+    }
+    return { width: sheet.sheetW, height: sheet.sheetH, rows, cols, sheets, cuts };
   }
 
   const NupLayout = { PAPER, GRID, layout };

@@ -13,7 +13,7 @@
 //  drawPage) — the text stays text, nothing is rasterized.
 //
 //  Message contract:
-//    in  → { files: ArrayBuffer[], options: nupLayout options + border }
+//    in  → { files: ArrayBuffer[], options: nupLayout options + border, cutLines }
 //    out → { type: 'progress', value, label }
 //        | { type: 'done', result, sheetCount, pageCount }
 //        | { type: 'error', message }
@@ -92,6 +92,12 @@ async function handleNup(files, options) {
           x: box.x, y: box.y, width: box.w, height: box.h,
           borderColor: rgb(0.6, 0.6, 0.6), borderWidth: 0.5,
         });
+      }
+    }
+    // cut lines (invoices cut apart for an expense report): light, dashed, edge to edge
+    if (options.cutLines && sheet.length > 1) {
+      for (const c of layout.cuts) {
+        outPage.drawLine({ start: { x: c.x1, y: c.y1 }, end: { x: c.x2, y: c.y2 }, thickness: 0.5, color: rgb(0.55, 0.55, 0.55), dashArray: [4, 3] });
       }
     }
     progress(70 + Math.round((s + 1) / layout.sheets.length * 25), `Sheet ${s + 1} of ${layout.sheets.length}…`);

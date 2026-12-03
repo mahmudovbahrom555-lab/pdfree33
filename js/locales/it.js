@@ -447,6 +447,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Bordo sottile attorno a ogni pagina",
   nup_binding: "Margine di rilegatura",
   nup_binding_sub: "Lascia 30 mm a sinistra per forare o incollare",
+  nup_cut: "Linee di taglio",
+  nup_cut_sub: "Una linea tratteggiata tra le fatture per ritagliarle",
   nup_preview_alt: "Anteprima del primo foglio",
   nup_summary: "Pagine: {pages} → fogli: {sheets}",
   nup_mode_booklet: "Libretto",
