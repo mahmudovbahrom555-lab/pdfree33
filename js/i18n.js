@@ -426,6 +426,8 @@ export const EN = {
   nup_border: "Thin border around each page",
   nup_binding: "Binding margin",
   nup_binding_sub: "Leaves 30 mm on the left for punching or gluing",
+  nup_cut: "Cut lines",
+  nup_cut_sub: "A dashed line between invoices, to cut them apart",
   nup_preview_alt: "Preview of the first sheet",
   nup_summary: "Pages: {pages} → sheets: {sheets}",
   nup_mode_booklet: "Booklet",

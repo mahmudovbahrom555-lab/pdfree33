@@ -448,6 +448,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Viền mảnh quanh mỗi trang",
   nup_binding: "Lề đóng gáy",
   nup_binding_sub: "Chừa 30 mm bên trái để đục lỗ hoặc dán",
+  nup_cut: "Đường cắt",
+  nup_cut_sub: "Đường nét đứt giữa các hóa đơn để cắt rời",
   nup_preview_alt: "Xem trước tờ đầu tiên",
   nup_summary: "Trang: {pages} → tờ: {sheets}",
   nup_mode_booklet: "Sổ tay gập",

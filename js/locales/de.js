@@ -448,6 +448,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Dünner Rahmen um jede Seite",
   nup_binding: "Heftrand",
   nup_binding_sub: "Lässt links 30 mm zum Lochen oder Einkleben frei",
+  nup_cut: "Schnittlinien",
+  nup_cut_sub: "Eine gestrichelte Linie zwischen den Rechnungen zum Auseinanderschneiden",
   nup_preview_alt: "Vorschau des ersten Blatts",
   nup_summary: "Seiten: {pages} → Blätter: {sheets}",
   nup_mode_booklet: "Broschüre",

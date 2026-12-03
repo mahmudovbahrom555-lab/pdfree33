@@ -452,6 +452,8 @@ window.PDFREE_LOCALE = {
   nup_border: "每页加细边框",
   nup_binding: "装订边距",
   nup_binding_sub: "左侧预留 30 毫米，便于打孔或粘贴",
+  nup_cut: "裁切线",
+  nup_cut_sub: "在发票之间加虚线，方便裁开",
   nup_preview_alt: "第一张纸预览",
   nup_summary: "页数：{pages} → 纸张：{sheets}",
   nup_mode_booklet: "小册子",

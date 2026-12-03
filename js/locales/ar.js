@@ -454,6 +454,8 @@ window.PDFREE_LOCALE = {
   nup_border: "إطار رفيع حول كل صفحة",
   nup_binding: "هامش التجليد",
   nup_binding_sub: "يترك 30 مم على اليسار للتثقيب أو اللصق",
+  nup_cut: "خطوط القص",
+  nup_cut_sub: "خط متقطع بين الفواتير لقصّها",
   nup_preview_alt: "معاينة الورقة الأولى",
   nup_summary: "الصفحات: {pages} ← الأوراق: {sheets}",
   nup_mode_booklet: "كتيّب",

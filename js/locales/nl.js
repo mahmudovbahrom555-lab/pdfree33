@@ -447,6 +447,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Dunne rand om elke pagina",
   nup_binding: "Inbindmarge",
   nup_binding_sub: "Laat links 30 mm vrij om te perforeren of te plakken",
+  nup_cut: "Snijlijnen",
+  nup_cut_sub: "Een stippellijn tussen de facturen om ze los te knippen",
   nup_preview_alt: "Voorbeeld van het eerste vel",
   nup_summary: "Pagina's: {pages} → vellen: {sheets}",
   nup_mode_booklet: "Boekje",

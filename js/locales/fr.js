@@ -447,6 +447,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Fine bordure autour de chaque page",
   nup_binding: "Marge de reliure",
   nup_binding_sub: "Laisse 30 mm à gauche pour perforer ou coller",
+  nup_cut: "Traits de coupe",
+  nup_cut_sub: "Une ligne pointillée entre les factures pour les découper",
   nup_preview_alt: "Aperçu de la première feuille",
   nup_summary: "Pages : {pages} → feuilles : {sheets}",
   nup_mode_booklet: "Livret",

@@ -40,7 +40,7 @@ const PRESETS = {
 const BINDING_PT = 30 * MM;   // the usual 30 mm left strip for punching/gluing
 
 let _mode = 'pages', _perSheet = 2, _paper = 'a4', _orientation = 'auto', _order = 'row';
-let _rtl = false, _border = false, _binding = false;
+let _rtl = false, _border = false, _binding = false, _cut = true;
 let _pages = [];        // [{ width, height, rotate }] of every selected file's pages
 let _refs = [];         // [{ file, index }] — where each of _pages comes from
 let _bufs = [];         // each file's bytes, for the preview's thumbnails
@@ -53,6 +53,8 @@ export function getNupParams() {
   return {
     perSheet: _perSheet, paper: _paper, orientation: _orientation, order: _order, rtl: _rtl,
     margin: p.margin, gutter: p.gutter, maxScale: p.maxScale, border: _border,
+    // cut lines only where invoices are cut apart (on by default there)
+    cutLines: _mode === 'invoices' && _cut,
     marginLeft: _mode === 'invoices' && _binding ? p.margin + BINDING_PT : p.margin,
     booklet: _mode === 'booklet', mode: _mode,
   };
@@ -120,7 +122,7 @@ export function hideNupOptions() {
   if (container) { container.style.display = 'none'; container.innerHTML = ''; }
   _pages = []; _refs = []; _bufs = []; _thumbs = new Map(); _drawing = new Set();
   _mode = 'pages'; _perSheet = 2; _paper = 'a4'; _orientation = 'auto'; _order = 'row';
-  _border = false; _binding = false;
+  _border = false; _binding = false; _cut = true;
 }
 
 function _render(container) {
@@ -150,6 +152,7 @@ function _render(container) {
     ], _order, t('nup_order')))}
     ${checkbox({ id: 'nupRtl', checked: _rtl, title: t('nup_rtl'), subtitle: t(booklet ? 'nup_booklet_rtl_sub' : 'nup_rtl_sub') })}
     ${checkbox({ id: 'nupBorder', checked: _border, title: t('nup_border') })}
+    ${_mode === 'invoices' ? checkbox({ id: 'nupCut', checked: _cut, title: t('nup_cut'), subtitle: t('nup_cut_sub') }) : ''}
     ${_mode === 'invoices' ? checkbox({ id: 'nupBinding', checked: _binding, title: t('nup_binding'), subtitle: t('nup_binding_sub') }) : ''}
     <div id="nupPreview" style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:14px;"></div>
     ${infoBanner(t('rsz_banner'))}`;
@@ -175,6 +178,7 @@ function _render(container) {
   }));
   for (const [elId, set] of [
     ['nupRtl', v => { _rtl = v; }], ['nupBorder', v => { _border = v; }], ['nupBinding', v => { _binding = v; }],
+    ['nupCut', v => { _cut = v; }],
   ]) {
     id(elId)?.addEventListener('change', e => { set(e.target.checked); _renderPreview(); });
   }
@@ -195,7 +199,8 @@ function _renderPreview() {
   const booklet = _mode === 'booklet';
   const W = booklet ? 160 : _mode === 'invoices' ? 300 : 220, s = W / Math.max(l.width, l.height);
   const w = l.width * s, h = l.height * s;
-  const sides = l.sheets.slice(0, booklet ? 2 : 1).map(sheet => _sheetSvg(sheet, w, h, s)).join('');
+  const cuts = getNupParams().cutLines ? l.cuts : [];
+  const sides = l.sheets.slice(0, booklet ? 2 : 1).map(sheet => _sheetSvg(sheet, w, h, s, cuts)).join('');
   const summary = booklet
     ? t('nup_booklet_summary', { pages: _pages.length, sheets: l.sheets.length / 2 })
     : t('nup_summary', { pages: _pages.length, sheets: l.sheets.length });
@@ -237,7 +242,7 @@ async function _drawThumbs(pages, px) {
   if (gen === _gen) _renderPreview();
 }
 
-function _sheetSvg(sheet, w, h, s) {
+function _sheetSvg(sheet, w, h, s, cuts = []) {
   const boxes = sheet.map(({ page, box }) => {
     const x = box.x * s, y = h - (box.y + box.h) * s, bw = box.w * s, bh = box.h * s;
     const thumb = _thumbs.get(page);
@@ -254,6 +259,6 @@ function _sheetSvg(sheet, w, h, s) {
   return `
     <svg width="${w.toFixed(0)}" height="${h.toFixed(0)}" viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" role="img" aria-label="${t('nup_preview_alt')}">
       <rect x="0.5" y="0.5" width="${(w - 1).toFixed(1)}" height="${(h - 1).toFixed(1)}" fill="var(--bg)" stroke="var(--text3)"/>
-      ${strip}${boxes}
+      ${strip}${boxes}${cuts.map(c => `<line class="nup-cut" x1="${(c.x1 * s).toFixed(1)}" y1="${(h - c.y1 * s).toFixed(1)}" x2="${(c.x2 * s).toFixed(1)}" y2="${(h - c.y2 * s).toFixed(1)}" stroke="var(--text3)" stroke-dasharray="4 3"/>`).join('')}
     </svg>`;
 }

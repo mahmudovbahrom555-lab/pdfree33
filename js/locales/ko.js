@@ -449,6 +449,8 @@ window.PDFREE_LOCALE = {
   nup_border: "각 페이지에 얇은 테두리",
   nup_binding: "제본 여백",
   nup_binding_sub: "펀칭이나 붙이기를 위해 왼쪽에 30mm를 남깁니다",
+  nup_cut: "재단선",
+  nup_cut_sub: "송장 사이에 자를 수 있도록 점선을 넣습니다",
   nup_preview_alt: "첫 장 미리보기",
   nup_summary: "페이지: {pages} → 용지: {sheets}",
   nup_mode_booklet: "소책자",

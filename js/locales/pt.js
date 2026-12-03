@@ -447,6 +447,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Borda fina em volta de cada página",
   nup_binding: "Margem de encadernação",
   nup_binding_sub: "Deixa 30 mm à esquerda para furar ou colar",
+  nup_cut: "Linhas de corte",
+  nup_cut_sub: "Uma linha tracejada entre as faturas para recortá-las",
   nup_preview_alt: "Prévia da primeira folha",
   nup_summary: "Páginas: {pages} → folhas: {sheets}",
   nup_mode_booklet: "Livreto",

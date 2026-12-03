@@ -753,6 +753,16 @@ const _SENTENCE_END_RE = /[.!?。！？؟…]["'”’»)\]）］】」』》〉
 // "Short" counts only for a line that starts like body text — at the start margin
 // or at a paragraph indent: a centred display formula is short too, and the
 // sentence goes on after it ("where …").
+// A line that runs to the end margin (within 1 em): a line wrapped inside a
+// paragraph, not one its author ended. Lines starting anywhere count — a form's
+// indented "Address: …" line wraps too.
+export function lineRunsToEdge(ln, margins) {
+  const m = margins[ln.rtl ? 'rtl' : 'ltr'];
+  const edge = m?.end ?? m?.bodyFar ?? m?.far;
+  if (edge === undefined || !ln.items.length) return false;
+  const short = ln.rtl ? _lineEnd(ln) - edge : edge - _lineEnd(ln);
+  return short <= _lineEm(ln);
+}
 export function lineEndsParagraph(ln, margins) {
   if (_SENTENCE_END_RE.test(ln.items.map(i => i.str).join('').trimEnd())) return true;
   const m = margins[ln.rtl ? 'rtl' : 'ltr'];

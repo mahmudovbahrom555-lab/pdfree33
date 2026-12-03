@@ -448,6 +448,8 @@ window.PDFREE_LOCALE = {
   nup_border: "Bingkai tipis di sekitar setiap halaman",
   nup_binding: "Margin penjilidan",
   nup_binding_sub: "Menyisakan 30 mm di kiri untuk dilubangi atau ditempel",
+  nup_cut: "Garis potong",
+  nup_cut_sub: "Garis putus-putus di antara faktur untuk memotongnya",
   nup_preview_alt: "Pratinjau lembar pertama",
   nup_summary: "Halaman: {pages} → lembar: {sheets}",
   nup_mode_booklet: "Buklet",
