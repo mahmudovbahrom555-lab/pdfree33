@@ -70,5 +70,21 @@
       "@type": "Answer",
       "text": "Yes. In the A4 invoices mode a light dashed line is drawn between the invoices by default, so they can be cut apart after printing; turn off Cut lines if you don't want it."
     }
+  },
+  {
+    "@type": "Question",
+    "name": "Can receipts, tickets and invoices of different sizes go on one sheet?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes — choose As many as fit. Each goes at its real size (a large one is made smaller only as far as needed, never below 70 %), as many to a sheet as fit, the rest on the next sheet, with straight cut lines between them. Empty margins around a receipt printed on a full page are trimmed first."
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "Can I add photos of paper receipts?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Add JPG, PNG or HEIC photos together with your PDFs. A photo is placed as a receipt 80 mm wide by default; choose 58 mm or 105 mm if yours is narrower or wider."
+    }
   }
 ]

@@ -1090,9 +1090,21 @@ function _ensureNupWorker() {
 
 async function _runNup(filesSnapshot, options = {}) {
   if (!_checkTotalSize(filesSnapshot, maxFileMb('nup'))) { _abortUI(); return; }
-  const buffers = await Promise.all(filesSnapshot.map(async f =>
-    f._decryptedBuffer ? f._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(f))
-  ));
+  // A photo becomes one PDF page first, by the same conversion as Merge's
+  // (Images → PDF's, the photo's EXIF turn); "fit as many" sizes it (nupUI)
+  const buffers = [];
+  for (const f of filesSnapshot) {
+    if (!isMergeImage(f)) {
+      buffers.push(f._decryptedBuffer ? f._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(f)));
+      continue;
+    }
+    const page = await _jpg2pdfShared([await _imageBuffer(f)], { pageSize: 'auto', orientation: 'auto', compress: true, quality: 0.82, exifAngles: [await readExifAngle(f)] });
+    if (!(page.type === 'done' && page.result instanceof ArrayBuffer && page.pageCount)) {
+      _handleError('nup', t('nup_photo_unreadable', { name: f.name }), 'image_unreadable');
+      return;
+    }
+    buffers.push(page.result);
+  }
   setProgress(5, t('prog_nup'));
 
   const worker = _ensureNupWorker();
@@ -1114,8 +1126,11 @@ async function _runNup(filesSnapshot, options = {}) {
       const sheets = options.booklet ? data.sheetCount / 2 : data.sheetCount;
       const desc = t('desc_nup', { pages: data.pageCount, sheets, size: fmtSize(blob.size) });
       // what was used, for the analytics (privacy page): the layout, never the files —
-      // "invoices-2-cut", "pages-4", "booklet"; the page count as a range
-      const mode = options.booklet ? 'booklet' : `${options.mode}-${options.perSheet}${options.cutLines ? '-cut' : ''}`;
+      // "invoices-2-cut", "pages-4", "pack-cut", "booklet"; the page count as a range
+      // "fit as many" has no per-sheet count: "pack", "pack-cut", "pack-order-cut"
+      const mode = options.booklet ? 'booklet'
+        : options.pack ? `pack${options.keepOrder ? '-order' : ''}${options.cutLines ? '-cut' : ''}`
+        : `${options.mode}-${options.perSheet}${options.cutLines ? '-cut' : ''}`;
       document.dispatchEvent(new CustomEvent('pdfree:success', { detail: { tool: 'nup', blob, desc, filename, mode, pages: data.pageCount } }));
     } else if (data.type === 'error') {
       done();
