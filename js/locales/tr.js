@@ -456,6 +456,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "Eklendikleri sırayla (daha fazla sayfa tutabilir); kapalı: en az sayfa",
   nup_photo_unreadable: "\"{name}\" fotoğrafı okunamadı. Kaldırın ya da JPG veya PNG olarak kaydedip yeniden ekleyin.",
   nup_signed_note: "Bazı dosyalar dijital olarak imzalı. Yazdırmak için fark etmez; orijinal dosyalarınız olduğu gibi kalır.",
+  nup_ledger_ask: "Faturaların toplamına veya Excel'de bir listesine mi ihtiyacınız var? Bize bildirmek için dokunun.",
+  nup_ledger_thanks: "Teşekkürler, not edildi. Geliştirmeden önce kaç kişinin buna ihtiyaç duyduğunu sayıyoruz.",
   jpg2pdf_pdf_to_pdf2jpg: "Bu bir PDF. {tool} aracını açıp sayfalarını JPG resim olarak kaydetmek için dokunun.",
   jpg2pdf_pdf_to_merge: "PDF ve fotoğraflar birlikte: {tool} ile tek bir PDF'de birleştirmek için dokunun.",
   nup_preview_alt: "İlk sayfanın önizlemesi",

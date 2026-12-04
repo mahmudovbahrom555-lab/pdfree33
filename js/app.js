@@ -347,6 +347,7 @@ function resetState() {
   hideAllToolOptions();
   id('compressReport')?.remove();   // убираем breakdown из success card
   id('targetVerdict')?.remove();    // убираем target size verdict (Fix 3)
+  id('nupLedgerAsk')?.remove();     // Pages per Sheet's ledger question (nupUI.js)
 
   id('fileList').innerHTML = '';
   hide('fileCount');
