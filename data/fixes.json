@@ -19,8 +19,9 @@
   {
    "id": "C48",
    "tool": "pdf-to-powerpoint",
-   "status": "released",
+   "status": "fixed",
    "date": "2026-12-04",
+   "verified": "2026-12-05, on pdfree.io: Persian documents in Iranian fonts come out with Persian digits, opened in PowerPoint (a table of 307 digits, a guide of 11,015); Latin digits stay Latin",
    "title": "Persian digits came out as Latin digits",
    "summary": "Many Iranian fonts store digits as 0–9 but draw them Persian, so a page showing ۱۳۹۸ came out as 1398 in the presentation. Digits now come out the way the page draws them. Their values never change, and digits the page draws Latin stay Latin."
   },
