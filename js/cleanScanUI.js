@@ -26,11 +26,12 @@
 //  export at preview resolution, since it's literally the same code path.
 // ============================================================
 
-import { id, esc }                   from './utils.js';
+import { id, esc, isMergeImage }     from './utils.js';
 import { showToast, setButtonDisabled, setButtonReady } from './ui.js';
 import { loadingRow, infoBanner, checkbox } from './uiComponents.js';
 import { loadPdfJs }                 from './pdf2jpgUI.js';
 import { TOOLS, getLocalizedTool }   from './config.js';
+import { cleanScanPhotoPdf }         from './processor.js';
 import { t, tp }                     from './i18n.js';
 
 const PREVIEW_WIDTH = 900;
@@ -108,7 +109,11 @@ export async function initCleanScanOptions(file) {
   try {
     await loadPdfJs();
     if (gen !== _initGen) return;
-    const buf = await file.arrayBuffer();
+    // a photo of a page is shown and cleaned as a one-page PDF (processor.js)
+    const photo = isMergeImage(file) ? await cleanScanPhotoPdf(file) : null;
+    if (gen !== _initGen) return;
+    if (isMergeImage(file) && !photo) throw new Error(t('nup_photo_unreadable', { name: file.name }));
+    const buf = photo ? photo.slice(0) : await file.arrayBuffer();
     if (gen !== _initGen) return;
     const newDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
       data: new Uint8Array(buf), disableWorker: true,

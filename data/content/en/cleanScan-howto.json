@@ -7,8 +7,8 @@
     {
       "@type": "HowToStep",
       "position": 1,
-      "name": "Open your PDF",
-      "text": "Click 'Choose files' or drag your PDF into the drop zone."
+      "name": "Open your PDF or photo",
+      "text": "Click 'Choose files' or drag your PDF — or a photo of a page (JPG, PNG) — into the drop zone."
     },
     {
       "@type": "HowToStep",

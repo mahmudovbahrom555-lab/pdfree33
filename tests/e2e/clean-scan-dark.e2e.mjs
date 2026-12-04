@@ -24,6 +24,9 @@
 //  the documents aren't ours to commit): with the switch off each comes out
 //  exactly as on PDFREE_PROD_URL (default https://pdfree.io); whether the
 //  switch is offered is printed.
+//  Also (2026-12-04): a photo of a page — taken, not scanned — is cleaned
+//  like a scan, as a one-page PDF of the photo's size, turned upright by its
+//  EXIF (~30 people in 90 days dropped a photo here and were turned away).
 //  Needs the tesseract CLI (CI installs tesseract-ocr).
 //  Requires dist/ served at PDFREE_BASE_URL (default http://localhost:8934).
 //  Run: node tests/e2e/clean-scan-dark.e2e.mjs
@@ -94,7 +97,8 @@ async function clean(file, { keep = true, invert = false, base = BASE_URL } = {}
     }
     const n = d.length / 4;
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', d))).slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
-    return { size: bytes.length, white: white / n, between: 1 - (white + dark) / n, hash, png: c.toDataURL('image/png') };
+    const vp1 = p.getViewport({ scale: 1 });
+    return { w: Math.round(vp1.width), h: Math.round(vp1.height), size: bytes.length, white: white / n, between: 1 - (white + dark) / n, hash, png: c.toDataURL('image/png') };
   });
   await page.context().close();
   const png = path.join(TMP, `${path.basename(file, '.pdf')}-${keep ? 'keep' : 'nokeep'}-${invert ? 'on' : 'off'}.png`);
@@ -145,6 +149,20 @@ try {
     for (const l of [lines[0], lines[2], lines.at(-1)]) {
       if (recall(l, text) < 0.9) throw new Error(`not read: "${l}"`);
     }
+  });
+
+  await test('a photo of a page (JPG, uneven grey light): cleaned to white paper, one page the photo\'s size', async () => {
+    const r = await clean(path.join(FIX, '..', 'photo-page.jpg'));
+    if (r.w !== 1200 || r.h !== 1600) throw new Error(`page ${r.w}×${r.h}`);
+    if (r.white < 0.8) throw new Error(`white paper ${(r.white * 100).toFixed(0)} % (the photo has none)`);
+    const ink = 1 - r.white - r.between;   // the photo has 6.6 % dark ink
+    if (ink < 0.04) throw new Error(`ink ${(ink * 100).toFixed(1)} %: the text faded`);
+    console.log(`      white ${(r.white * 100).toFixed(0)} %, ink ${(ink * 100).toFixed(1)} %`);
+  });
+
+  await test('a photo the camera turned (EXIF 6): its page comes upright', async () => {
+    const r = await clean(path.join(FIX, '..', '..', 'merge_exif_rot6.jpg'));
+    if (r.w !== 100 || r.h !== 200) throw new Error(`page ${r.w}×${r.h}`);
   });
 
   await test('white lines over a photograph: the switch is not offered', async () => {

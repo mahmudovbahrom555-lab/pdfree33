@@ -551,8 +551,7 @@ async function _runMerge(filesSnapshot, { removeWatermarks = false, outputFilena
       buffers.push(f._decryptedBuffer ? f._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(f)));
       continue;
     }
-    const page = await _jpg2pdfShared([await _imageBuffer(f)], { pageSize: 'auto', orientation: 'auto', compress: true, quality: 0.82, exifAngles: [await readExifAngle(f)] });
-    buffers.push(page.type === 'done' && page.result instanceof ArrayBuffer && page.pageCount ? page.result : new ArrayBuffer(0));
+    buffers.push(await photoToPdf(f) ?? new ArrayBuffer(0));
   }
   setProgress(10, t('prog_merging'));
 
@@ -1098,12 +1097,12 @@ async function _runNup(filesSnapshot, options = {}) {
       buffers.push(f._decryptedBuffer ? f._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(f)));
       continue;
     }
-    const page = await _jpg2pdfShared([await _imageBuffer(f)], { pageSize: 'auto', orientation: 'auto', compress: true, quality: 0.82, exifAngles: [await readExifAngle(f)] });
-    if (!(page.type === 'done' && page.result instanceof ArrayBuffer && page.pageCount)) {
+    const page = await photoToPdf(f);
+    if (!page) {
       _handleError('nup', t('nup_photo_unreadable', { name: f.name }), 'image_unreadable');
       return;
     }
-    buffers.push(page.result);
+    buffers.push(page);
   }
   setProgress(5, t('prog_nup'));
 
@@ -1523,7 +1522,11 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
   try {
     setProgress(2, t('prog_clean_scan_load'));
     await loadPdfJs();
-    const buffer = file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(file));
+    // a photo of a page is cleaned as a one-page PDF (2026-12-04: ~30 people
+    // in 90 days dropped a photo here and were turned away)
+    const photo  = isMergeImage(file) ? await cleanScanPhotoPdf(file) : null;
+    if (isMergeImage(file) && !photo) throw new Error(t('nup_photo_unreadable', { name: file.name }));
+    const buffer = photo ? photo.slice(0) : file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(file));
     const pdfDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false, data: new Uint8Array(buffer) }).promise;
     const pageCount = pdfDoc.numPages;
     if (pageCount === 0) throw new Error('PDF has no pages');
@@ -2629,6 +2632,21 @@ async function _imageOnWhite(buf) {
   } finally {
     bitmap.close();
   }
+}
+
+// A photo as a one-page PDF, by Images → PDF's own conversion (its page size
+// and orientation, the photo's EXIF turn), on the shared worker; null when it
+// can't be read. Merge and Pages per Sheet take photos this way; Clean Scan
+// keeps the photo's full size and quality ({ compress: false }).
+export async function photoToPdf(f, { compress = true } = {}) {
+  const page = await _jpg2pdfShared([await _imageBuffer(f)], { pageSize: 'auto', orientation: 'auto', compress, quality: 0.82, exifAngles: [await readExifAngle(f)] });
+  return page.type === 'done' && page.result instanceof ArrayBuffer && page.pageCount ? page.result : null;
+}
+
+// Clean Scan's photo as a PDF, made once: its preview and its run share it.
+export function cleanScanPhotoPdf(f) {
+  f._photoPdf ??= photoToPdf(f, { compress: false });
+  return f._photoPdf;
 }
 
 // One jpg2pdf job on the shared worker, awaited.
