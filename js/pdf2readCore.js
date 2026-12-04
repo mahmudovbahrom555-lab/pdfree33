@@ -24,9 +24,10 @@
 //    actualText(pageNum)      — the page's marked-content /ActualText, one
 //                               entry per BDC/BMC (js/pdfActualText.js in the
 //                               browser); none by default.
-//    digitFix(pageNum)        — the page's digits whose ToUnicode names them
-//                               wrongly, per font (js/pdfDigitFix.js in the
-//                               browser); none by default.
+//    digitFix(pageNum)        — { fixes, drawn }: the page's digits whose
+//                               ToUnicode names them wrongly, per font, and the
+//                               fonts that draw Latin-named digits Persian
+//                               (js/pdfDigitFix.js in the browser); none by default.
 //  No canvasFactory seam is needed here (unlike pdf2mdCore.js) — this module
 //  never renders a canvas itself. An `image`-type block from
 //  _rpBuildRegionBlocks/_rpBuildPageBlocks carries only a bounding-box
@@ -41,7 +42,7 @@
 import { detectTables, looksLikeProseNotData, looksLikeEnumeratedList } from './pdf2wordTables.js';
 import { pageIsRtl, linesInRegion } from './pdf2wordColumns.js';
 import { detectTableGrids, lineInGrid, gridRowsOfLines, gridHoldsTable } from './pdf2wordBorders.js';
-import { applyDigitFix } from './pdfDigitFix.js';
+import { applyDigitFix, markDrawnDigits } from './pdfDigitFix.js';
 import { BULLET_RE, NUMBERED_RE, LETTERED_RE, BOLD_FONT_NAME_RE, MONEY_TOKEN_RE,
          _visualRTLToLogical, rtlItemsAreVisual, reorderVisualRtlLine, toArabicBaseLetters, toUnifiedIdeographs, _splitCrossColumnLines, textLayerLooksBroken, joinSpacedItems, dropCjkGapSpaces, applyActualText, restoreDroppedSpaces, restoreGlyphOrder, joinSplitNumbers, dropOverprintedText, markLetterSpacing } from './textLayoutUtils.js';
 
@@ -840,9 +841,11 @@ export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCance
     const glyphsMended = content.items !== itemsAsRead && content.items.some((it, k) => it !== itemsAsRead[k]);
     // Digits a font's ToUnicode names wrongly ("3122" for a drawn "2011"),
     // before ActualText, which still has the last word where a PDF gives it.
+    let digits = null;
+    const baseFontOf = name => { try { return page.commonObjs.get(name)?.name; } catch { return null; } };
     if (digitFix) {
-      const baseFontOf = name => { try { return page.commonObjs.get(name)?.name; } catch { return null; } };
-      content.items = applyDigitFix(content.items, baseFontOf, await digitFix(p).catch(() => null));
+      digits = await digitFix(p).catch(() => null);
+      content.items = applyDigitFix(content.items, baseFontOf, digits?.fixes ?? null);
     }
     // Right-to-left scripts, presentation forms, unmapped glyphs (\0) and
     // vowel marks: where Chrome and LibreOffice put the real letters in
@@ -852,6 +855,9 @@ export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCance
       const needs = content.items.some(i => /[\0\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(i.str ?? ''));
       content.items = applyActualText(content.items, needs ? await actualText(p).catch(() => null) : null);
     }
+    // Digits as their fonts draw them ("۱۳۹۸", not "1398"), marked after
+    // ActualText: it gives the digits as typed, the page shows them Persian
+    content.items = markDrawnDigits(content.items, baseFontOf, digits?.drawn ?? null);
     content.items = restoreDroppedSpaces(content.items, glyphRuns);
     // fake bold drawn as copies of its text: read once (after the steps that
     // match items to the page's glyphs, which draw every copy)
@@ -931,6 +937,7 @@ export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCance
           bold:     _isFontBold(item.fontName) || BOLD_FONT_NAME_RE.test(fam),
           italic:   /italic|oblique/.test(fam),
           fontFamily: _pptxSafeFontFace(_rawFontName(item.fontName), fam),
+          ...(item.drawnDigits ? { drawnDigits: item.drawnDigits } : {}),
         };
       });
 

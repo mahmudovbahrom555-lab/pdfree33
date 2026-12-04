@@ -17,6 +17,14 @@
    "summary": "Today the 5 / 10 / 25 MB choices apply fixed settings and don't check the result. We measured it: the target was met for 13–50 % of large files. We are building a size check that keeps small print, stamps and Chinese text readable, and says so honestly when a size can't be reached."
   },
   {
+   "id": "C48",
+   "tool": "pdf-to-powerpoint",
+   "status": "released",
+   "date": "2026-12-04",
+   "title": "Persian digits came out as Latin digits",
+   "summary": "Many Iranian fonts store digits as 0–9 but draw them Persian, so a page showing ۱۳۹۸ came out as 1398 in the presentation. Digits now come out the way the page draws them. Their values never change, and digits the page draws Latin stay Latin."
+  },
+  {
    "id": "C47",
    "tool": "pdf-to-word",
    "status": "released",

@@ -8,7 +8,7 @@
 import { strict as assert } from 'assert';
 import fs from 'fs';
 import * as PDFLib from 'pdf-lib';
-import { parseToUnicode, pageDigits, applyDigitFix } from '../js/pdfDigitFix.js';
+import { parseToUnicode, pageDigits, applyDigitFix, fontDrawnDigits, pageDrawnDigits, markDrawnDigits, writeDrawnDigits } from '../js/pdfDigitFix.js';
 import { digitTemplates } from '../js/digitTemplates.js';
 import { digitScore } from '../js/digitGlyphs.js';
 
@@ -85,6 +85,44 @@ await test('forms whose resources name every form are each looked at once, not k
   const out = await pageDigits(PDFLib, doc, 0, new Map(), async () => digitTemplates());
   assert.equal(out, null);
   assert.ok(Date.now() - t < 2000, `took ${Date.now() - t} ms`);
+});
+
+console.log('\nDigits drawn in another script (pdf2ppt, 2026-12-04):');
+// tests/fixtures/pdf2ppt/persian-digits.pdf: "1398" in the text, "۱۳۹۸" on the
+// page (a font drawing its 0-9 Persian, as B Nazanin does), and a control
+// line in a font whose 0-9 are Latin.
+const persianDoc = () => PDFLib.PDFDocument.load(fs.readFileSync(new URL('./fixtures/pdf2ppt/persian-digits.pdf', import.meta.url)));
+await test('a font drawing its 0-9 Persian is found; one drawing them Latin is not', async () => {
+  const doc = await persianDoc();
+  const t = digitTemplates();
+  const by = {};
+  for (const [, ref] of doc.getPage(0).node.Resources().lookup(PDFLib.PDFName.of('Font'), PDFLib.PDFDict).entries()) {
+    const dict = doc.context.lookup(ref, PDFLib.PDFDict);
+    by[dict.get(PDFLib.PDFName.of('BaseFont')).decodeText()] = fontDrawnDigits(PDFLib, doc.context, dict, t);
+  }
+  assert.equal(by['AAAAAA+FaDigitsTest'], 0x6F0);
+  assert.equal(by['AAAAAA+LatinDigitsTest'], 0x30);
+});
+await test('per page, by font family (pdf.js may tag the same font "CEAADT+" where the page says "EXVHFP+")', async () => {
+  const out = await pageDrawnDigits(PDFLib, await persianDoc(), 0, new Map(), async () => digitTemplates());
+  assert.deepEqual([...out], [['FaDigitsTest', 0x6F0]]);
+});
+await test('items are marked, not rewritten; the writer writes the digits as drawn', () => {
+  const items = [{ str: 'سال 1398', fontName: 'f1' }, { str: 'ابجد 1398', fontName: 'f2' }];
+  markDrawnDigits(items, n => (n === 'f1' ? 'XYZABC+FaDigitsTest' : 'LatinDigitsTest'), new Map([['FaDigitsTest', 0x6F0]]));
+  assert.equal(items[0].str, 'سال 1398');
+  assert.equal(items[0].drawnDigits, 0x6F0);
+  assert.equal(items[1].drawnDigits, undefined);
+  assert.equal(writeDrawnDigits(items[0].str, items[0].drawnDigits), 'سال ۱۳۹۸');
+  assert.equal(writeDrawnDigits('4560', 0x660), '٤٥٦٠');
+  assert.equal(writeDrawnDigits('4560', undefined), '4560');
+});
+await test('a font not sure between Persian and Arabic-Indic (no 4, 5 or 6): its page decides', () => {
+  const persian = [{ str: 'گزارش 13', fontName: 'f' }], arabic = [{ str: 'تقرير 13', fontName: 'f' }];
+  markDrawnDigits(persian, () => 'F', new Map([['F', -1]]));
+  markDrawnDigits(arabic, () => 'F', new Map([['F', -1]]));
+  assert.equal(persian[0].drawnDigits, 0x6F0);
+  assert.equal(arabic[0].drawnDigits, 0x660);
 });
 
 console.log(`\n${'─'.repeat(50)}\nTests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);

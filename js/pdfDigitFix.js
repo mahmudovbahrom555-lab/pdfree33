@@ -22,7 +22,7 @@
 // ============================================================
 
 import { contentOps, pdfLibDocOf } from './pdfActualText.js';
-import { parseFont, unicodeCmap, digitGlyphs, glyphPolygons, rasterize, bbox, digitScore } from './digitGlyphs.js';
+import { parseFont, unicodeCmap, codeCmap, digitGlyphs, glyphPolygons, rasterize, bbox, digitScore } from './digitGlyphs.js';
 
 const DIGIT_BASES = [0x30, 0x660, 0x6F0];
 const digitOf = ch => {
@@ -116,6 +116,85 @@ export function fontDigitFixes(PDFLib, ctx, fontDict, templates) {
   return fixes;
 }
 
+// Digits drawn in another script than the one ToUnicode names (2026-12-04).
+// Iranian fonts — B Nazanin, B Mitra, W Nazanin… — name their digits 0–9 and
+// draw them Persian: the page shows "۱۳۹۸", the text says "1398". Set in
+// any other font, as PDF to PowerPoint sets Persian text, the digits came out
+// Latin — on 9 of 10 corpus documents in these fonts, and a Persian user's
+// "not working - text was in persian" (pdf2ppt, 2026-12-04). Each digit
+// glyph's outline is judged against Latin and Arabic-script reference digits
+// (js/digitTemplates.js); a font whose digits are, two in three or more,
+// drawn in Arabic script → that script's first code point (0x6F0 or
+// 0x660, or UNSURE between the two); 0x30 for Latin ones; null when it has
+// no digit glyph to judge.
+// Persian or Arabic-Indic: their 4, 5 and 6 differ and decide; a font that
+// draws none of those is UNSURE (−1), and its page's text decides
+// (applyDrawnDigits).
+const PERSIAN_ONLY = /[\u067E\u0686\u0698\u06A9\u06AF\u06CC]/;
+const UNSURE = -1;
+export function fontDrawnDigits(PDFLib, ctx, fontDict, templates) {
+  const glyphs = fontGlyphs(PDFLib, ctx, fontDict);
+  if (!glyphs) return null;
+  const { font, names, gidOf } = glyphs;
+  const judged = [];
+  for (const [code, str] of names) {
+    if (str.length !== 1 || str < '0' || str > '9' || str === '1') continue;   // a Latin 1 and a Persian ۱ look alike
+    const p = glyphPolygons(font, gidOf(code));
+    if (p) judged.push({ code, value: +str, polys: p, b: bbox(p) });
+  }
+  if (!judged.length) return null;
+  const tallest = Math.max(...judged.map(j => j.b.y1 - j.b.y0)) || 1;
+  const by = script => templates.filter(t => t.script === script);
+  const latin = by(0x30), persian = by(0x6F0), arabic = by(0x660);
+  let drawnArabic = 0, says = 0, saysPersian = 0;
+  for (const j of judged) {
+    const img = rasterize(j.polys), relH = (j.b.y1 - j.b.y0) / tallest;
+    const p = digitScore(img, relH, j.value, persian), a = digitScore(img, relH, j.value, arabic);
+    if (Math.max(p, a) <= digitScore(img, relH, j.value, latin)) continue;
+    drawnArabic++;
+    if (j.value >= 4 && j.value <= 6) { says++; if (p > a) saysPersian++; }
+  }
+  if (drawnArabic * 3 < judged.length * 2) return 0x30;
+  return says ? (saysPersian * 2 >= says ? 0x6F0 : 0x660) : UNSURE;
+}
+
+// A font's program and how its codes reach its glyphs: a Type0 font on
+// Identity-H with a TrueType CIDFont (CIDToGIDMap), or a simple TrueType
+// font (its own symbol or Mac cmap). names: code → text, from ToUnicode, or
+// the code itself for a simple font that has none. null for anything else.
+function fontGlyphs(PDFLib, ctx, fontDict) {
+  const { PDFName, PDFArray, PDFDict, PDFRawStream, decodePDFRawStream } = PDFLib;
+  const name = k => fontDict.get(PDFName.of(k));
+  const tu = fontDict.lookup(PDFName.of('ToUnicode'));
+  const names = tu instanceof PDFRawStream ? parseToUnicode(new TextDecoder('latin1').decode(decodePDFRawStream(tu).decode())) : null;
+  if (name('Subtype') === PDFName.of('Type0')) {
+    if (name('Encoding') !== PDFName.of('Identity-H') || !names) return null;
+    const first = fontDict.lookupMaybe(PDFName.of('DescendantFonts'), PDFArray)?.get(0);
+    const desc = first && ctx.lookupMaybe(first, PDFDict);
+    if (!desc || desc.get(PDFName.of('Subtype')) !== PDFName.of('CIDFontType2')) return null;
+    const file = desc.lookupMaybe(PDFName.of('FontDescriptor'), PDFDict)?.lookup(PDFName.of('FontFile2'));
+    if (!(file instanceof PDFRawStream)) return null;
+    const font = parseFont(decodePDFRawStream(file).decode());
+    if (!font) return null;
+    const c2g = desc.lookup(PDFName.of('CIDToGIDMap'));
+    let gidOf = cid => cid;                                   // Identity, the default
+    if (c2g instanceof PDFRawStream) {
+      const m = decodePDFRawStream(c2g).decode();
+      gidOf = cid => (2 * cid + 1 < m.length ? (m[2 * cid] << 8) | m[2 * cid + 1] : 0);
+    }
+    return { font, names, gidOf };
+  }
+  if (name('Subtype') !== PDFName.of('TrueType')) return null;
+  const file = fontDict.lookupMaybe(PDFName.of('FontDescriptor'), PDFDict)?.lookup(PDFName.of('FontFile2'));
+  if (!(file instanceof PDFRawStream)) return null;
+  const font = parseFont(decodePDFRawStream(file).decode());
+  if (!font) return null;
+  const own = codeCmap(font);
+  const uni = own.size ? null : unicodeCmap(font);
+  const all = names ?? new Map(Array.from({ length: 10 }, (_, d) => [0x30 + d, String(d)]));
+  return { font, names: all, gidOf: code => (own.size ? own.get(code) : uni.get(all.get(code)?.codePointAt(0))) ?? 0 };
+}
+
 // A reader for one pdf.js document: pageNum → Promise<Map<baseFont, {said,
 // right}[]> | null> — per font, its digits in drawing order. null when no
 // font of the page has anything to correct (the common case: one pass over
@@ -123,17 +202,20 @@ export function fontDigitFixes(PDFLib, ctx, fontDict, templates) {
 // The reference digits, fetched only when a font needs judging.
 export const loadDigitTemplates = async () => (await import('./digitTemplates.js')).digitTemplates();
 
-export function createDigitFixReader(pdfDoc, loadTemplates) {
+// → { fixes: pageDigits' map | null, drawn: pageDrawnDigits' map | null }.
+// drawnDigits (PDF to PowerPoint): also the digits as their fonts draw them
+// (fontDrawnDigits) — "۱۳۹۸" where the text says "1398".
+export function createDigitFixReader(pdfDoc, loadTemplates, { drawnDigits = false } = {}) {
   const fixesByFont = new Map();                            // font dict ref tag → fixes | null
+  const drawnByFont = new Map();                            // font dict ref tag → drawn script | null
   let templates = null;
+  const getTemplates = async () => (templates ??= await loadTemplates());
   return async pageNum => {
     const doc = await pdfLibDocOf(pdfDoc);
     if (!doc) return null;
-    try {
-      return await pageDigits(window.PDFLib, doc, pageNum - 1, fixesByFont, async () => (templates ??= await loadTemplates()));
-    } catch {
-      return null;
-    }
+    const fixes = await pageDigits(window.PDFLib, doc, pageNum - 1, fixesByFont, getTemplates).catch(() => null);
+    const drawn = drawnDigits ? await pageDrawnDigits(window.PDFLib, doc, pageNum - 1, drawnByFont, getTemplates).catch(() => null) : null;
+    return fixes || drawn ? { fixes, drawn } : null;
   };
 }
 
@@ -274,3 +356,76 @@ export function applyDigitFix(items, baseFontOf, fixes) {
   }
   return items;
 }
+
+const familyOf = base => (base ?? '').replace(/^[A-Z]{6}\+/, '');
+
+// The fonts of one page that draw their digits in Arabic script, as font
+// family (the base font without its subset tag: pdf.js may give a page's text
+// a copy of the font loaded for another page, tagged "CEAADT+" where this
+// page's says "EXVHFP+") → the script's first code point (0x6F0 Persian,
+// 0x660 Arabic-Indic, or UNSURE);
+// null when none does. Fonts sharing a base name must not disagree (one
+// without digits has no say). Every font of the page and of its forms, each
+// judged once (cache: font ref tag → script | null); a font this can't read
+// is left as it is, not the page.
+export async function pageDrawnDigits(PDFLib, doc, pageIndex, cache, getTemplates) {
+  const { PDFName, PDFDict, PDFStream, PDFRef } = PDFLib;
+  const ctx = doc.context;
+  const out = new Map();
+  const visited = new Set();
+  const visit = async (res, depth) => {
+    if (!res || visited.has(res)) return;
+    visited.add(res);
+    for (const [, ref] of res.lookupMaybe(PDFName.of('Font'), PDFDict)?.entries() ?? []) {
+      if (!(ref instanceof PDFRef)) continue;
+      const dict = ctx.lookupMaybe(ref, PDFDict);
+      if (!dict) continue;
+      if (!cache.has(ref.tag)) {
+        const kind = dict.get(PDFName.of('Subtype'));
+        let script = null;
+        if (kind === PDFName.of('Type0') || kind === PDFName.of('TrueType')) {
+          try { script = fontDrawnDigits(PDFLib, ctx, dict, await getTemplates()); } catch { /* left as it is */ }
+        }
+        cache.set(ref.tag, script);
+      }
+      const base = familyOf(dict.get(PDFName.of('BaseFont'))?.decodeText?.() ?? String(dict.get(PDFName.of('BaseFont')) ?? '').replace(/^\//, ''));
+      const script = cache.get(ref.tag);
+      if (script === null) continue;
+      out.set(base, out.has(base) && out.get(base) !== script ? 0 : script);   // 0: they disagree
+    }
+    const xo = res.lookupMaybe(PDFName.of('XObject'), PDFDict);
+    if (xo && depth < 8) {
+      for (const [, ref] of xo.entries()) {
+        const form = ctx.lookup(ref);
+        if (form instanceof PDFStream && form.dict.get(PDFName.of('Subtype')) === PDFName.of('Form')) {
+          await visit(form.dict.lookupMaybe(PDFName.of('Resources'), PDFDict), depth + 1);
+        }
+      }
+    }
+  };
+  await visit(doc.getPage(pageIndex).node.Resources(), 0);
+  for (const [base, script] of out) if (script !== 0x6F0 && script !== 0x660 && script !== UNSURE) out.delete(base);
+  return out.size ? out : null;
+}
+
+// pdf.js text items marked with the script their font draws Latin-named
+// digits in (pageDrawnDigits): item.drawnDigits = 0x6F0 or 0x660. Marked,
+// not rewritten: Persian digits sit in the Arabic block, and the reading
+// order work after this — right-to-left lines, runs, numbers split across
+// items — took them for letters (a table's numbers came out reordered,
+// 2026-12-04); the writer of the output rewrites them (writeDrawnDigits).
+// UNSURE between Persian and Arabic-Indic: Persian when the page has a
+// letter only Persian has (پ چ ژ گ ک ی).
+export function markDrawnDigits(items, baseFontOf, drawn) {
+  if (!drawn) return items;
+  const persian = items.some(it => PERSIAN_ONLY.test(it.str ?? '')) ? 0x6F0 : 0x660;
+  for (const it of items) {
+    if (typeof it.str !== 'string' || !it.fontName || !/[0-9]/.test(it.str)) continue;
+    const script = drawn.get(familyOf(baseFontOf(it.fontName)));
+    if (script) it.drawnDigits = script === UNSURE ? persian : script;
+  }
+  return items;
+}
+
+// text with its Latin digits in the script (0x6F0, 0x660) its font draws them
+export const writeDrawnDigits = (text, script) => (script ? text.replace(/[0-9]/g, d => String.fromCharCode(script + +d)) : text);

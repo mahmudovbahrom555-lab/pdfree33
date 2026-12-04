@@ -246,6 +246,37 @@ try {
 } finally {
   await browser2.close();
 }
+// ── Persian digits as the page draws them (a Persian user's report, 2026-12-04) ──
+// "not working - text was in persian": Iranian fonts (B Nazanin, B Mitra…)
+// name their digits 0-9 and draw them Persian; set in PowerPoint's font they
+// came out Latin — "1398" where the page shows "۱۳۹۸". persian-digits.pdf
+// (make-persian-digits.py): two lines in such a font, a control line in a
+// font whose 0-9 are Latin.
+const browser3 = await chromium.launch();
+try {
+  await test('digits a font draws Persian come out Persian; Latin ones stay Latin', async () => {
+    const page = await (await browser3.newContext({ serviceWorkers: 'block' })).newPage();
+    await page.addInitScript(() => {
+      const orig = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = b => { if (b instanceof Blob && b.size > 1000 && /zip|presentation/.test(b.type)) window.__pptx = b; return orig(b); };
+    });
+    await page.goto(BASE_URL + '/pdf-to-powerpoint/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', path.join(__dirname, '..', 'fixtures', 'pdf2ppt', 'persian-digits.pdf'));
+    await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled, null, { timeout: 30000 });
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.__pptx, null, { timeout: 120000 });
+    const bytes = Buffer.from(await page.evaluate(async () => [...new Uint8Array(await window.__pptx.arrayBuffer())]));
+    const xml = await (await JSZip.loadAsync(bytes)).file('ppt/slides/slide1.xml').async('string');
+    const text = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]).join(' ');
+    assert.match(text, /۱۳۹۸/, text);
+    assert.match(text, /۴۵۶۰/, text);
+    assert.match(text, /۲۷/, text);
+    assert.match(text, /1398/, `the control line's Latin digits: ${text}`);
+    assert.equal((text.match(/[0-9]/g) || []).length, 8, `only the control line's 8 digits stay Latin: ${text}`);
+  });
+} finally {
+  await browser3.close();
+}
 console.log(`\n${'─'.repeat(40)}`);
 console.log(`Tests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);
 if (failed > 0) process.exit(1);

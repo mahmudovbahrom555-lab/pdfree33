@@ -21,6 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { joinSpacedItems } from './textLayoutUtils.js';
+import { writeDrawnDigits } from './pdfDigitFix.js';
 
 const _RTL_RE = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const _right = it => it.x + (it.width || 0);
@@ -347,7 +348,10 @@ function _median(values) {
  */
 export function styledParts(run) {
   const parts = [];
-  for (const { item, text } of run.pieces || [{ item: run, text: run.text }]) {
+  for (const piece of run.pieces || [{ item: run, text: run.text }]) {
+    const { item } = piece;
+    // Persian digits where the page draws them so (markDrawnDigits)
+    const text = writeDrawnDigits(piece.text, item.drawnDigits);
     const bold = !!item.bold, last = parts[parts.length - 1];
     if (last && last.bold === bold) last.text += text;
     else parts.push({ text, bold });

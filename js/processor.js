@@ -5405,7 +5405,8 @@ async function _runPdf2Ppt(filesSnapshot, { dpi = 150, mode = 'text' } = {}) {
         onProgress:  (pct, label) => setProgress(pct, label),
         isCancelled: () => !isProcessing,
         ocrPage:     ocr.ocrPage,
-        digitFix:    createDigitFixReader(pdfDoc, loadDigitTemplates),
+        // Persian digits as the page draws them, not Latin (fontDrawnDigits)
+        digitFix:    createDigitFixReader(pdfDoc, loadDigitTemplates, { drawnDigits: true }),
       }));
     } finally {
       await ocr.close();
