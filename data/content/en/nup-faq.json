@@ -73,6 +73,14 @@
   },
   {
     "@type": "Question",
+    "name": "Can I number the invoices to match my expense report?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. In the A4 invoices mode, turn on Number the invoices: 1, 2, 3… is printed beside each invoice, in the order you added them — above it where there is room, never over it, so the QR code stays clear. The preview shows the numbers where they will print."
+    }
+  },
+  {
+    "@type": "Question",
     "name": "Can receipts, tickets and invoices of different sizes go on one sheet?",
     "acceptedAnswer": {
       "@type": "Answer",

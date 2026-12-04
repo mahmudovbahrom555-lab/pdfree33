@@ -460,6 +460,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "Theo thứ tự đã thêm (có thể tốn thêm tờ); tắt: ít tờ nhất",
   nup_photo_unreadable: "Không đọc được ảnh \"{name}\". Hãy xóa ảnh, hoặc lưu thành JPG hoặc PNG rồi thêm lại.",
   nup_signed_note: "Một số tệp có chữ ký số. Điều này không ảnh hưởng khi in; tệp gốc của bạn vẫn giữ nguyên.",
+  nup_numbers: "Đánh số hóa đơn",
+  nup_numbers_sub: "1, 2, 3… bên cạnh mỗi hóa đơn, để đối chiếu với báo cáo chi phí",
   nup_ledger_ask: "Bạn cần tổng tiền các hóa đơn hoặc danh sách trong Excel? Chạm để cho chúng tôi biết.",
   nup_ledger_thanks: "Cảm ơn, đã ghi nhận. Chúng tôi đang đếm số người cần trước khi xây dựng.",
   jpg2pdf_pdf_to_pdf2jpg: "Đây là tệp PDF. Chạm để mở {tool} và lưu các trang thành ảnh JPG.",

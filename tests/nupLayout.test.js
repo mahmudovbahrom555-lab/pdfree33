@@ -276,6 +276,31 @@ test('packLayout: boxes inside a portrait A4, drawn at real size (a turned piece
   assert.equal(l.sheetCuts.length, l.sheets.length);
 });
 
+// 编号 (2026-12-05): each invoice's number beside it, never over it — an
+// e-invoice's top-left corner holds its QR code
+const INV = { perSheet: 2, paper: 'a4', orientation: 'portrait', margin: 14, gutter: 10, maxScale: 1, numbers: true };
+const over = (lab, box) => lab.x >= box.x && lab.x <= box.x + box.w && lab.y >= box.y && lab.y <= box.y + box.h;
+test('numbers: an e-invoice two to an A4 sheet — above it, outside it; no labels unless asked', () => {
+  const l = layout([INVOICE, INVOICE], INV);
+  for (const { box, label } of placed(l)) {
+    assert.ok(label && !label.tag && !label.align, JSON.stringify(label));
+    assert.ok(label.y > box.y + box.h && !over(label, box), 'above the invoice');
+  }
+  assert.ok(placed(layout([INVOICE], { ...INV, numbers: false })).every(p => !p.label));
+});
+test('numbers: an A4 page two to a sheet (room only at its side) — to its left, ending before it', () => {
+  const l = layout([A4, A4], INV);
+  for (const { box, label } of placed(l)) {
+    assert.equal(label.align, 'right');
+    assert.ok(label.x <= box.x && !over(label, box));
+  }
+});
+test('numbers: a page filling its cell (no room around it) — a small tag inside its corner', () => {
+  const l = layout([{ width: 567.28, height: 402.95, rotate: 0 }], INV);
+  const [{ box, label }] = placed(l);
+  assert.ok(label.tag && over(label, box), JSON.stringify(label));
+});
+
 console.log(`\n${'─'.repeat(50)}`);
 console.log(`Tests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);
 if (failed > 0) process.exit(1);

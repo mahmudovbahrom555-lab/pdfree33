@@ -1129,7 +1129,7 @@ async function _runNup(filesSnapshot, options = {}) {
       // "fit as many" has no per-sheet count: "pack", "pack-cut", "pack-order-cut"
       const mode = options.booklet ? 'booklet'
         : options.pack ? `pack${options.keepOrder ? '-order' : ''}${options.cutLines ? '-cut' : ''}`
-        : `${options.mode}-${options.perSheet}${options.cutLines ? '-cut' : ''}`;
+        : `${options.mode}-${options.perSheet}${options.cutLines ? '-cut' : ''}${options.numbers ? '-num' : ''}`;
       document.dispatchEvent(new CustomEvent('pdfree:success', { detail: { tool: 'nup', blob, desc, filename, mode, pages: data.pageCount } }));
     } else if (data.type === 'error') {
       done();

@@ -462,6 +462,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "追加した順に並べます（用紙が増えることがあります）。オフ：用紙を最少に",
   nup_photo_unreadable: "写真「{name}」を読み込めませんでした。削除するか、JPG または PNG で保存して追加し直してください。",
   nup_signed_note: "一部のファイルにはデジタル署名があります。印刷には影響せず、元のファイルはそのままです。",
+  nup_numbers: "請求書に番号を付ける",
+  nup_numbers_sub: "各請求書の横に 1、2、3… を付け、経費精算書と照合しやすくします",
   nup_ledger_ask: "請求書の合計金額や Excel の一覧が必要ですか？タップしてお知らせください。",
   nup_ledger_thanks: "ありがとうございます。必要な方の数を確認してから開発を検討します。",
   jpg2pdf_pdf_to_pdf2jpg: "これはPDFです。タップすると「{tool}」が開き、ページをJPG画像として保存できます。",
