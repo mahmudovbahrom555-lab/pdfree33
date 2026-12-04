@@ -457,6 +457,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "In der Reihenfolge des Hinzufügens (evtl. mehr Blätter); aus: möglichst wenige Blätter",
   nup_photo_unreadable: "Das Foto „{name}“ konnte nicht gelesen werden. Entfernen Sie es oder speichern Sie es als JPG oder PNG und fügen Sie es erneut hinzu.",
   nup_signed_note: "Einige Dateien sind digital signiert. Für den Druck spielt das keine Rolle; Ihre Originale bleiben unverändert.",
+  jpg2pdf_pdf_to_pdf2jpg: "Das ist ein PDF. Tippen, um {tool} zu öffnen und die Seiten als JPG-Bilder zu speichern.",
+  jpg2pdf_pdf_to_merge: "PDF und Fotos zusammen: tippen, um sie in {tool} zu einem PDF zu verbinden.",
   nup_preview_alt: "Vorschau des ersten Blatts",
   nup_summary: "Seiten: {pages} → Blätter: {sheets}",
   nup_mode_booklet: "Broschüre",

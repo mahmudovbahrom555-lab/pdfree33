@@ -194,6 +194,60 @@ await test('Word to PDF turns a .doc away: File Rejected {tool, ext} with no nam
   } finally { await s.context.close(); }
 });
 
+// A file whose name says nothing — "scan" from WeChat, "download.php" — is read
+// before it is refused: 27 people in 90 days had a PDF or a photo turned away
+// for its name alone, most of them on Merge (2026-12-04).
+await test('Merge: a PDF and a photo without an extension are added as PDF and JPG; a Word file is still refused', async () => {
+  const s = await open('/merge-pdf/');
+  try {
+    const fs = await import('fs');
+    await s.page.setInputFiles('#fileInput', [
+      { name: 'scan', mimeType: '', buffer: fs.readFileSync(A) },
+      { name: 'download.php', mimeType: 'application/octet-stream', buffer: fs.readFileSync(path.join(FIX, 'merge_exif_rot6.jpg')) },
+      { name: 'letter', mimeType: '', buffer: fs.readFileSync(path.join(FIX, 'docx2pdf_legacy.doc')) },
+    ]);
+    await s.settle();
+    const names = await s.page.$$eval('.file-item-info', els => els.map(e => e.textContent));
+    if (names.length !== 2 || !names[0].includes('scan.pdf') || !names[1].includes('download.jpg')) throw new Error(JSON.stringify(names));
+    const n = s.events.filter(e => e.event === 'Tool Notice' && e.props.notice === 'file_type_from_content');
+    if (n.length !== 1 || n[0].props.tool !== 'merge') throw new Error(`${n.length} notices`);
+    const r = s.events.filter(e => e.event === 'File Rejected');
+    if (r.length !== 1 || r[0].props.ext !== 'none') throw new Error(JSON.stringify(r.map(e => e.props)));
+    if (!(await s.page.isVisible('#toast'))) throw new Error('no toast for the Word file');
+    await s.page.click('#mergeBtn');
+    await s.page.waitForFunction(() => document.getElementById('successCard')?.offsetParent, null, { timeout: 60000 });
+  } finally { await s.context.close(); }
+});
+
+// A PDF dropped on JPG to PDF: 38 people in 90 days were told "select a JPG or
+// PNG" (2026-12-04). Alone, one tap opens PDF to JPG with it; beside photos,
+// one tap opens Merge with all of them.
+await test('JPG to PDF: a PDF alone offers PDF to JPG; one tap opens it with the file', async () => {
+  const s = await open('/jpg2pdf/');
+  try {
+    await s.page.setInputFiles('#fileInput', A); await s.settle();
+    const text = await s.page.textContent('#toast');
+    if (!/PDF to JPG/i.test(text) || !(await s.page.isVisible('#toast.toast--clickable'))) throw new Error(`toast: ${text}`);
+    await s.page.click('#toast');
+    await s.page.waitForFunction(() => /pdf2jpg/.test(location.pathname) && document.querySelectorAll('.file-item-info').length === 1, null, { timeout: 10000 });
+    const notices = s.events.filter(e => e.event === 'Tool Notice').map(e => e.props.notice).join(',');
+    if (notices !== 'pdf_offer_pdf2jpg,pdf_offer_pdf2jpg_taken') throw new Error(notices);
+  } finally { await s.context.close(); }
+});
+
+await test('JPG to PDF: a PDF beside a photo offers Merge; one tap opens it with both, and they merge', async () => {
+  const s = await open('/jpg2pdf/');
+  try {
+    await s.page.setInputFiles('#fileInput', path.join(FIX, 'merge_exif_rot6.jpg')); await s.settle();
+    await s.page.setInputFiles('#fileInput', A); await s.settle();
+    if (!/Merge/i.test(await s.page.textContent('#toast'))) throw new Error('no Merge offer');
+    await s.page.click('#toast');
+    await s.page.waitForFunction(() => /merge-pdf/.test(location.pathname) && document.querySelectorAll('.file-item-info').length === 2, null, { timeout: 10000 });
+    await s.page.click('#mergeBtn');
+    await s.page.waitForFunction(() => document.getElementById('successCard')?.offsetParent, null, { timeout: 60000 });
+  } finally { await s.context.close(); }
+});
+
 await test('Merge: pressing the button sends one Tool Start before the success — tool and size band, no name', async () => {
   const s = await open('/merge-pdf/');
   try {

@@ -103,6 +103,21 @@ export function isFileAccepted(file, acceptString, mimeMap) {
   return acceptString.split(',').some(a => a.trim() === '.' + ext);
 }
 
+// What a file is by its first bytes, whatever its name says — a PDF saved by
+// WeChat or a messenger often has no ".pdf" (or a ".php" from a download
+// script), and was refused by name: 27 people in 90 days, most on Merge
+// (Analytics "File Rejected", ext=none/other, 2026-12-04). → { ext, type } or null.
+// A PDF's header may sit after a few leading bytes (see files.js _preflightPDF).
+export function sniffFileType(head) {
+  const b = head instanceof Uint8Array ? head : new Uint8Array(head);
+  if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return { ext: 'jpg', type: 'image/jpeg' };
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) return { ext: 'png', type: 'image/png' };
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return { ext: 'webp', type: 'image/webp' };
+  const text = new TextDecoder('latin1').decode(b.subarray(0, 1024));
+  if (text.includes('%PDF-')) return { ext: 'pdf', type: 'application/pdf' };
+  return null;
+}
+
 // AbortSignal.throwIfAborted() and signal.reason are Chrome 100 / 98, Safari
 // 15.4: on an older browser Compress stopped with "throwIfAborted is not a
 // function" on 10–50 MB files (Analytics, 2026-11-17). The same, everywhere.

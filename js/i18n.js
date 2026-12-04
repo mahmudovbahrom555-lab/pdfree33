@@ -435,6 +435,8 @@ export const EN = {
   nup_keep_order_sub: "In the order they were added (may take more sheets); off: the fewest sheets",
   nup_photo_unreadable: "Couldn't read the photo \"{name}\". Remove it, or save it as JPG or PNG and add it again.",
   nup_signed_note: "Some files are digitally signed. That doesn't matter for printing; your originals stay as they are.",
+  jpg2pdf_pdf_to_pdf2jpg: "This is a PDF. Tap to open {tool} and save its pages as JPG images.",
+  jpg2pdf_pdf_to_merge: "PDF and photos together: tap to combine them into one PDF in {tool}.",
   nup_preview_alt: "Preview of the first sheet",
   nup_summary: "Pages: {pages} → sheets: {sheets}",
   nup_mode_booklet: "Booklet",

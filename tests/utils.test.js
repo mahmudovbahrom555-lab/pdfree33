@@ -184,6 +184,28 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   });
 }
 
+// ── sniffFileType: what a file is by its first bytes (2026-12-04) ──
+{
+  const { sniffFileType } = await import('../js/utils.js');
+  const b = (...xs) => new Uint8Array(xs);
+  const ascii = str => new TextEncoder().encode(str);
+  test('sniffFileType: JPEG, PNG, WebP and PDF by their first bytes', () => {
+    expect(sniffFileType(b(0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10)).ext).toBe('jpg');
+    expect(sniffFileType(b(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)).type).toBe('image/png');
+    expect(sniffFileType(ascii('RIFF\x10\x00\x00\x00WEBPVP8 ')).ext).toBe('webp');
+    expect(sniffFileType(ascii('%PDF-1.7\n')).type).toBe('application/pdf');
+  });
+  test('sniffFileType: a PDF header after leading bytes still counts (as _preflightPDF reads it)', () => {
+    expect(sniffFileType(ascii('\r\n\x00junk %PDF-1.4\n')).ext).toBe('pdf');
+  });
+  test('sniffFileType: a Word file, a RIFF that is not WebP, text and nothing are none of them', () => {
+    expect(sniffFileType(b(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1))).toBe(null);
+    expect(sniffFileType(ascii('RIFF\x10\x00\x00\x00WAVEfmt '))).toBe(null);
+    expect(sniffFileType(ascii('<html><body>%PD F</body></html>'))).toBe(null);
+    expect(sniffFileType(new Uint8Array(0))).toBe(null);
+  });
+}
+
 // ── Summary ────────────────────────────────────────────────
 console.log(`\n${'─'.repeat(40)}`);
 console.log(`Tests: ${passed + failed} | ✓ ${passed} passed | ${failed > 0 ? '✗ ' + failed + ' failed' : '0 failed'}`);

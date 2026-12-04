@@ -463,6 +463,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "بترتيب الإضافة (قد يستهلك أوراقًا أكثر)؛ عند الإيقاف: أقل عدد من الأوراق",
   nup_photo_unreadable: "تعذّرت قراءة الصورة \"{name}\". احذفها، أو احفظها بصيغة JPG أو PNG وأضفها مرة أخرى.",
   nup_signed_note: "بعض الملفات موقّعة رقميًا. لا يهم ذلك للطباعة؛ تبقى ملفاتك الأصلية كما هي.",
+  jpg2pdf_pdf_to_pdf2jpg: "هذا ملف PDF. اضغط لفتح {tool} وحفظ صفحاته كصور JPG.",
+  jpg2pdf_pdf_to_merge: "ملف PDF مع صور: اضغط لدمجها في ملف PDF واحد في {tool}.",
   nup_preview_alt: "معاينة الورقة الأولى",
   nup_summary: "الصفحات: {pages} ← الأوراق: {sheets}",
   nup_mode_booklet: "كتيّب",
