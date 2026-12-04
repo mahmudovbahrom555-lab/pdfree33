@@ -24,6 +24,7 @@ import { showToast }        from './ui.js';
 import { wasRejectedAsNotPdf } from './files.js';
 import { chipGroup, checkbox, group, loadingRow, infoBanner } from './uiComponents.js';
 import { loadPdfLib }       from './lazyLibs.js';
+import { cutPaper }         from './nupPhoto.js';
 import { loadPdfJs }        from './pdf2jpgUI.js';
 import { preprocessPdfBuffer } from './decryptPdf.js';
 import { t }                from './i18n.js';
@@ -50,6 +51,7 @@ let _rtl = false, _border = false, _binding = false, _cut = true, _keepOrder = f
 let _pages = [];        // [{ width, height, rotate }] of every selected file's pages
 let _refs = [];         // [{ file, index, image }] — where each of _pages comes from
 let _crops = new Map();  // page → the part printed on it, PDF units ("fit as many")
+let _photoCuts = new Map(); // page → a photo cut to its paper: { buf, width, height, url }
 let _measuring = null;   // the running crop measurement
 let _bufs = [];         // each file's bytes, for the preview's thumbnails
 let _thumbs = new Map(); // page → data URL of its thumbnail
@@ -70,7 +72,9 @@ export function getNupParams() {
       pack: true, keepOrder: _keepOrder, orientation: _orientation === 'landscape' ? 'landscape' : 'portrait',
       crops: _pages.map((_, i) => _crops.get(i)?.pdf || null),   // the box in PDF units, as the worker cuts it
       // a photo's page is its pixels as points; its shorter side becomes the receipt's width
-      scales: _pages.map((pg, i) => (_refs[i]?.image ? (_photoMm * MM) / Math.min(pg.width, pg.height) : 1)),
+      scales: _pages.map((pg, i) => { const c = _photoCuts.get(i) || pg; return _refs[i]?.image ? (_photoMm * MM) / Math.min(c.width, c.height) : 1; }),
+      // photos cut to their paper edges, by file index (processor.js puts them in the files' place)
+      photos: Object.fromEntries([..._photoCuts].map(([i, c]) => [_refs[i].file, c.buf])),
     } : {}),
   };
 }
@@ -124,7 +128,7 @@ export async function initNupOptions(files) {
     }
     if (gen !== _gen) return;
     if (!pages.length) { showToast(t('no_pages_pdf')); container.style.display = 'none'; return; }
-    _pages = pages; _refs = refs; _bufs = bufs; _thumbs = new Map(); _drawing = new Set(); _crops = new Map();
+    _pages = pages; _refs = refs; _bufs = bufs; _thumbs = new Map(); _drawing = new Set(); _crops = new Map(); _photoCuts = new Map();
     _signed = files.some(f => f._signed);
     _render(container);
     // the signature check runs while files are added (files.js): say so once it's known
@@ -156,7 +160,7 @@ export function hideNupOptions() {
   _gen++;
   const container = id('nupOptions');
   if (container) { container.style.display = 'none'; container.innerHTML = ''; }
-  _pages = []; _refs = []; _bufs = []; _thumbs = new Map(); _drawing = new Set(); _crops = new Map(); _measuring = null;
+  _pages = []; _refs = []; _bufs = []; _thumbs = new Map(); _drawing = new Set(); _crops = new Map(); _photoCuts = new Map(); _measuring = null;
   _mode = 'pages'; _perSheet = 2; _paper = 'a4'; _orientation = 'auto'; _order = 'row';
   _border = false; _binding = false; _cut = true; _keepOrder = false; _photoMm = 80;
 }
@@ -295,8 +299,8 @@ async function _drawThumbs(pages, px) {
 // their real size — the same numbers the worker is given (getNupParams).
 function _packPages(params) {
   return _pages.map((pg, i) => {
-    const c = _crops.get(i);
-    const [w, h] = c ? [c.pdf.width, c.pdf.height] : [pg.width, pg.height];
+    const c = _crops.get(i), photo = _photoCuts.get(i);
+    const [w, h] = c ? [c.pdf.width, c.pdf.height] : photo ? [photo.width, photo.height] : [pg.width, pg.height];
     return { width: w, height: h, rotate: pg.rotate, scale: params.scales[i] };
   });
 }
@@ -328,7 +332,8 @@ const CROP_PAD_MM = 2, INK = 235;
 async function _measureCrops() {
   if (_measuring) return _measuring;
   const todo = _pages.map((_, i) => i).filter(i => !_refs[i].image && !_crops.has(i));
-  if (!todo.length) return null;
+  const photos = _pages.map((_, i) => i).filter(i => _refs[i].image && !_photoCuts.has(i) && _bufs[_refs[i].file]);
+  if (!todo.length && !photos.length) return null;
   const gen = _gen, btn = id('mergeBtn');
   if (btn) btn.disabled = true;
   _measuring = (async () => {
@@ -348,6 +353,13 @@ async function _measureCrops() {
       }
       for (const doc of docs.values()) doc.destroy();
     } catch { /* no measuring: pages stay whole */ }
+    for (const i of photos) {
+      if (gen !== _gen) return;
+      try {
+        const cut = await _cutPhoto(_bufs[_refs[i].file]);
+        if (cut) _photoCuts.set(i, cut);
+      } catch { /* this photo stays whole */ }
+    }
     if (gen !== _gen) return;
     _measuring = null;
     if (btn) btn.disabled = false;
@@ -386,6 +398,30 @@ async function _cropOf(page) {
   return { pdf, shown: [X0 / W, Y0 / H, X1 / W, Y1 / H] };
 }
 
+// A photo of a paper receipt cut to the paper and straightened (nupPhoto.js);
+// the photo stays whole when no believable sheet is found. Long edge capped at
+// 2200 px, as the Document Scanner caps its photos.
+const PHOTO_MAX_EDGE = 2200;
+async function _cutPhoto(bitmap) {
+  const k = Math.min(1, PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * k)); canvas.height = Math.max(1, Math.round(bitmap.height * k));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const paper = cutPaper(canvas);
+  if (!paper) return null;
+  const blob = await new Promise(r => paper.toBlob(r, 'image/jpeg', 0.88));
+  if (!blob) return null;
+  return { buf: await blob.arrayBuffer(), width: paper.width, height: paper.height, url: _canvasUrl(paper, 600) };
+}
+
+function _canvasUrl(canvas, px) {
+  const k = Math.min(1, px / Math.max(canvas.width, canvas.height));
+  const small = document.createElement('canvas');
+  small.width = Math.max(1, Math.round(canvas.width * k)); small.height = Math.max(1, Math.round(canvas.height * k));
+  small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+  return small.toDataURL('image/jpeg', 0.85);
+}
+
 // A photo as the browser shows it (EXIF turn applied; HEIC decoded first).
 async function _imageBitmap(file) {
   try {
@@ -405,7 +441,7 @@ function _bitmapUrl(bitmap, px) {
 function _sheetSvg(sheet, w, h, s, cuts = []) {
   const boxes = sheet.map(({ page, box, turned }) => {
     const x = box.x * s, y = h - (box.y + box.h) * s, bw = box.w * s, bh = box.h * s;
-    const thumb = _thumbs.get(page);
+    const thumb = (_mode === 'pack' && _photoCuts.get(page)?.url) || _thumbs.get(page);
     return `<g data-page="${page + 1}">` + (thumb
       ? _thumbSvg(thumb, page, turned, x, y, bw, bh)
       + `

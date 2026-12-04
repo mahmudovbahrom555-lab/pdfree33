@@ -1092,13 +1092,17 @@ async function _runNup(filesSnapshot, options = {}) {
   if (!_checkTotalSize(filesSnapshot, maxFileMb('nup'))) { _abortUI(); return; }
   // A photo becomes one PDF page first, by the same conversion as Merge's
   // (Images → PDF's, the photo's EXIF turn); "fit as many" sizes it (nupUI)
+  // a photo cut to its paper edges in "fit as many" (nupUI: options.photos,
+  // by file index — already upright, the EXIF turn baked in) goes in its place
+  const { photos = {}, ...workerOptions } = options;
   const buffers = [];
-  for (const f of filesSnapshot) {
+  for (const [fi, f] of filesSnapshot.entries()) {
     if (!isMergeImage(f)) {
       buffers.push(f._decryptedBuffer ? f._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(f)));
       continue;
     }
-    const page = await _jpg2pdfShared([await _imageBuffer(f)], { pageSize: 'auto', orientation: 'auto', compress: true, quality: 0.82, exifAngles: [await readExifAngle(f)] });
+    const cut = photos[fi];
+    const page = await _jpg2pdfShared([cut ? cut.slice(0) : await _imageBuffer(f)], { pageSize: 'auto', orientation: 'auto', compress: true, quality: 0.82, exifAngles: [cut ? 0 : await readExifAngle(f)] });
     if (!(page.type === 'done' && page.result instanceof ArrayBuffer && page.pageCount)) {
       _handleError('nup', t('nup_photo_unreadable', { name: f.name }), 'image_unreadable');
       return;
@@ -1108,7 +1112,7 @@ async function _runNup(filesSnapshot, options = {}) {
   setProgress(5, t('prog_nup'));
 
   const worker = _ensureNupWorker();
-  worker.postMessage({ files: buffers, options }, buffers);
+  worker.postMessage({ files: buffers, options: workerOptions }, buffers);
   const done = () => { isProcessing = false; setFilesLocked(false); hideCancelBtn(); };
 
   worker.onmessage = (e) => {

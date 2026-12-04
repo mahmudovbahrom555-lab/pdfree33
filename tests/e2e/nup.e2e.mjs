@@ -196,6 +196,16 @@ try {
     if (!withReceipt.sheets.some(s => /TAXI RECEIPT/.test(s.text))) throw new Error('receipt missing');
   });
 
+  await test('fit as many: a photo of a receipt on a table is cut to the paper and straightened (its shape, not the photo\'s)', async () => {
+    const { page } = await openTool('/zh/fapiao-hebing-dayin/', ['receipt-on-table.jpg']);
+    const { promised, sheets } = await packed(page);
+    if (sheets.length !== promised || sheets.length !== 1) throw new Error(`${promised} promised, ${sheets.length} made`);
+    // the photo is 1500 × 2000 (3:4); the receipt in it 600 × 1100 (≈ 0.55)
+    const box = await page.evaluate(() => { const b = document.querySelector('#nupPreview g[data-page="1"]').getBBox(); return b.width / b.height; });
+    if (Math.abs(box - 600 / 1100) > 0.05) throw new Error(`piece ${box.toFixed(3)} wide per high — not cut to the paper`);
+    if (await images(page) < 1) throw new Error('no picture on the sheet');
+  });
+
   await test('fit as many: keep order and cut lines off', async () => {
     const { page } = await openTool('/pages-per-sheet/', ['ticket.pdf', 'receipt-on-a4.pdf', 'ticket.pdf'.replace('ticket', 'ticket')]);
     await page.click('label[data-name="nupMode"][data-value="pack"]');
