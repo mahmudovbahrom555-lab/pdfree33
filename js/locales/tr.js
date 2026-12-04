@@ -60,6 +60,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Bölme işlemi aynı anda yalnızca bir PDF ile çalışır. Önce mevcut dosyayı kaldırın.',
   single_file_only: 'Bu araç aynı anda yalnızca bir dosya ile çalışır. Önce mevcut dosyayı kaldırın.',
   invalid_pdf:     'Bir PDF dosyası seçin — Fotoğraflar veya Kamera değil, Dosyalar uygulamasını açın',
+  invalid_pdf_or_img: "Lütfen bir PDF veya fotoğraf seçin (JPG, PNG, WebP, HEIC)",
+  invoice_ofd_not_yet: "OFD ve XML faturalar burada henüz okunamıyor. Aynı faturayı PDF olarak indirin — e-fatura platformları genellikle OFD'nin yanında sunar.",
   invalid_img:     'Bir JPG veya PNG resmi seçin',
   dupe_skip_one:   '{n} kopya atlandı',
   dupe_skip_many:  '{n} kopya atlandı',
@@ -73,6 +75,7 @@ window.PDFREE_LOCALE = {
   // ui
   btn_processing:   '⏳ İşleniyor...',
   drop_mobile_hint: 'Dosyalar uygulamasını açın ve bir PDF seçin — Fotoğraflar veya Kamera değil',
+  drop_mobile_hint_photos: "PDF'ler Dosyalar uygulamasında, fotoğraflar galeride — burada ikisi de olur",
   drop_batch_hint:  'Hepsini aynı anda işlemek için birden fazla dosya seçin — sonuçları ZIP olarak alacaksınız.',
 
   // progress

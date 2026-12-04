@@ -60,6 +60,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Dividi funziona con un solo PDF. Rimuovi prima il file attuale.',
   single_file_only: 'Questo strumento funziona con un solo file alla volta. Rimuovi prima il file attuale.',
   invalid_pdf:     'Seleziona un file PDF — apri l\'app File, non Foto o Fotocamera',
+  invalid_pdf_or_img: "Seleziona un PDF o una foto (JPG, PNG, WebP, HEIC)",
+  invoice_ofd_not_yet: "Le fatture OFD e XML non si possono ancora leggere qui. Scarica la stessa fattura in PDF: le piattaforme di fatturazione elettronica di solito la offrono accanto all'OFD.",
   invalid_img:     'Seleziona un\'immagine JPG o PNG',
   dupe_skip_one:   '{n} duplicato ignorato',
   dupe_skip_many:  '{n} duplicati ignorati',
@@ -73,6 +75,7 @@ window.PDFREE_LOCALE = {
   // ui
   btn_processing:   '⏳ Elaborando...',
   drop_mobile_hint: 'Apri l\'app File e seleziona un PDF — non Foto o Fotocamera',
+  drop_mobile_hint_photos: "I PDF sono nell'app File, le foto nella galleria: qui vanno bene entrambi",
   drop_batch_hint:  'Seleziona più file per elaborarli tutti insieme — riceverai uno ZIP con i risultati.',
 
   // progress

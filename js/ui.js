@@ -169,6 +169,9 @@ export function hideCancelBtn() {
   if (btn) btn.style.display = 'none';
 }
 
+// a tool's accept list takes pictures as well as PDFs
+export const acceptsPhotos = accept => /(^|,)(\.jpe?g|image\/)/i.test(accept);
+
 /** Обновляет мобильную подсказку в dropzone при смене инструмента */
 export function setDropHint(accept) {
   const zone = id('dropZone');
@@ -180,7 +183,9 @@ export function setDropHint(accept) {
       hint.className = 'drop-mobile-hint';
       zone.appendChild(hint);
     }
-    hint.textContent = t('drop_mobile_hint');
+    // a tool that takes photos too (Merge, Pages per Sheet, Clean Scan) said
+    // "not Photos or Camera" — to people with a receipt's photo (2026-12-05)
+    hint.textContent = t(acceptsPhotos(accept) ? 'drop_mobile_hint_photos' : 'drop_mobile_hint');
   } else {
     if (hint) hint.remove();
   }

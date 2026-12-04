@@ -62,6 +62,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  '분할은 PDF 하나만 지원합니다. 현재 파일을 먼저 제거해 주세요.',
   single_file_only: '이 도구는 한 번에 하나의 파일만 지원합니다. 현재 파일을 먼저 제거해 주세요.',
   invalid_pdf:     'PDF 파일을 선택해 주세요 — 사진이나 카메라가 아닌 파일 앱을 열어 주세요',
+  invalid_pdf_or_img: "PDF 또는 사진(JPG, PNG, WebP, HEIC)을 선택하세요",
+  invoice_ofd_not_yet: "OFD와 XML 인보이스는 아직 읽을 수 없습니다. 같은 인보이스의 PDF 버전을 내려받으세요. 전자 인보이스 플랫폼은 보통 OFD 옆에 PDF를 제공합니다.",
   invalid_img:     'JPG 또는 PNG 이미지를 선택해 주세요',
   dupe_skip_one:   '중복 {n}개 건너뜀',
   dupe_skip_many:  '중복 {n}개 건너뜀',
@@ -75,6 +77,7 @@ window.PDFREE_LOCALE = {
   // ui
   btn_processing:   '⏳ 처리 중...',
   drop_mobile_hint: '파일 앱을 열고 PDF를 선택하세요 — 사진이나 카메라 아님',
+  drop_mobile_hint_photos: "PDF는 파일 앱에, 사진은 갤러리에 있습니다 — 둘 다 사용할 수 있습니다",
   drop_batch_hint:  '여러 파일을 선택하면 한 번에 처리할 수 있습니다 — 결과는 ZIP으로 받습니다.',
 
   // progress

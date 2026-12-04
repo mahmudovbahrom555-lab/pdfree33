@@ -6,7 +6,7 @@
 // ============================================================
 
 import { sniffFileType, esc, fmtSize, id, hide, isFileAccepted } from './utils.js';
-import { showToast } from './ui.js';
+import { showToast, acceptsPhotos } from './ui.js';
 import { ACCEPTED_MIME, TOOLS, getLocalizedTool } from './config.js';
 import { t, tp } from './i18n.js';
 import { decryptOwnerOnly } from './decryptPdf.js';
@@ -450,7 +450,10 @@ function _offerPdfTool(pdfs) {
 }
 
 function _invalidMessage(files) {
-  if (_currentAccept.startsWith('.pdf')) return t('invalid_pdf');
+  // a format the picker shows but the tool doesn't read yet (config pickerAlso)
+  const also = (TOOLS[_currentTool]?.pickerAlso || '').split(',').filter(Boolean);
+  if (also.length && files.some(f => also.some(ext => (f?.name || '').toLowerCase().endsWith(ext)))) return t('invoice_ofd_not_yet');
+  if (_currentAccept.startsWith('.pdf')) return t(acceptsPhotos(_currentAccept) ? 'invalid_pdf_or_img' : 'invalid_pdf');
   if (_currentAccept.startsWith('.docx')) {
     return files.some(f => /\.doc$/i.test(f?.name || '')) ? t('err_docx_legacy_doc') : t('invalid_docx');
   }
@@ -604,7 +607,7 @@ export function renderList(keepSuccess = false) {
       const idx = +again.dataset.reselect;
       const pick = document.createElement('input');
       pick.type = 'file';
-      pick.accept = _currentAccept;
+      pick.accept = _currentAccept + (TOOLS[_currentTool]?.pickerAlso ? `,${TOOLS[_currentTool].pickerAlso}` : '');
       pick.onchange = () => replaceFile(idx, pick.files?.[0]);
       pick.click();
       return;

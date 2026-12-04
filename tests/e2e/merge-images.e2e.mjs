@@ -144,6 +144,24 @@ await test('an A4 PDF and a 200-dpi A4 scan as JPG: both pages are A4', async ()
   if (sizes !== '595×842, 595×842') throw new Error(`pages ${sizes}`);
 });
 
+// The drop zone's phone hint and the refusal said "a PDF — not Photos or
+// Camera" on every tool whose list starts with PDF, Merge included, which
+// takes photos (2026-12-05): now they say photos work; PDF-only tools keep it.
+await test('Merge says photos work too (hint and refusal); Compress, PDF only, still says Files, not Photos', async () => {
+  const p4 = await (await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 664 } })).newPage();
+  await p4.goto(`${BASE_URL}/merge-pdf/`, { waitUntil: 'load' });
+  const hint = await p4.waitForSelector('#dropZone .drop-mobile-hint', { state: 'attached' }).then(h => h.textContent());
+  if (!/photo/i.test(hint) || /not Photos/i.test(hint)) throw new Error(`Merge hint: ${hint}`);
+  await p4.setInputFiles('#fileInput', FIX('docx2pdf_legacy.doc'));
+  await p4.waitForSelector('#toast.show', { timeout: 10000 });
+  const toast = await p4.textContent('#toast');
+  if (!/PDF or a photo/.test(toast)) throw new Error(`Merge refusal: ${toast}`);
+  await p4.goto(`${BASE_URL}/compress-pdf/`, { waitUntil: 'load' });
+  const pdfOnly = await p4.waitForSelector('#dropZone .drop-mobile-hint', { state: 'attached' }).then(h => h.textContent());
+  if (!/not Photos/i.test(pdfOnly)) throw new Error(`Compress hint: ${pdfOnly}`);
+  await p4.context().close();
+});
+
 await test('no page errors', async () => { if (errors.length) throw new Error(errors.join('; ')); });
 
 await browser.close();

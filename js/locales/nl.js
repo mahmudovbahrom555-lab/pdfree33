@@ -60,6 +60,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Splitsen werkt met één PDF tegelijk. Verwijder eerst het huidige bestand.',
   single_file_only: 'Deze tool werkt met één bestand tegelijk. Verwijder eerst het huidige bestand.',
   invalid_pdf:     'Selecteer een PDF-bestand — open de Bestanden-app, niet Foto\'s of Camera',
+  invalid_pdf_or_img: "Selecteer een pdf of een foto (JPG, PNG, WebP, HEIC)",
+  invoice_ofd_not_yet: "OFD- en XML-facturen kunnen hier nog niet worden gelezen. Download dezelfde factuur als pdf — e-factuurplatforms bieden die meestal naast de OFD aan.",
   invalid_img:     'Selecteer een JPG- of PNG-afbeelding',
   dupe_skip_one:   '{n} duplicaat overgeslagen',
   dupe_skip_many:  '{n} duplicaten overgeslagen',
@@ -73,6 +75,7 @@ window.PDFREE_LOCALE = {
   // ui
   btn_processing:   '⏳ Verwerken...',
   drop_mobile_hint: 'Open de Bestanden-app en selecteer een PDF — niet Foto\'s of Camera',
+  drop_mobile_hint_photos: "Pdf's staan in de app Bestanden, foto's in uw galerij — hier werken ze allebei",
   drop_batch_hint:  'Selecteer meerdere bestanden om ze allemaal tegelijk te verwerken — je krijgt een ZIP met de resultaten.',
 
   // progress

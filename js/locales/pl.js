@@ -60,6 +60,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Dzielenie działa tylko na jednym pliku PDF naraz. Usuń najpierw bieżący plik.',
   single_file_only: 'To narzędzie działa tylko na jednym pliku naraz. Usuń najpierw bieżący plik.',
   invalid_pdf:     'Wybierz plik PDF — otwórz aplikację Pliki, nie Zdjęcia ani Aparat',
+  invalid_pdf_or_img: "Wybierz plik PDF lub zdjęcie (JPG, PNG, WebP, HEIC)",
+  invoice_ofd_not_yet: "Faktur OFD i XML nie da się tu jeszcze odczytać. Pobierz tę samą fakturę jako PDF — platformy e-faktur zwykle udostępniają ją obok OFD.",
   invalid_img:     'Wybierz obraz JPG lub PNG',
   dupe_skip_one:   '{n} duplikat pominięty',
   dupe_skip_many:  '{n} duplikaty pominięte',
@@ -73,6 +75,7 @@ window.PDFREE_LOCALE = {
   // ui
   btn_processing:   '⏳ Przetwarzanie...',
   drop_mobile_hint: 'Otwórz aplikację Pliki i wybierz plik PDF — nie Zdjęcia ani Aparat',
+  drop_mobile_hint_photos: "Pliki PDF są w aplikacji Pliki, zdjęcia w galerii — tutaj działają oba",
   drop_batch_hint:  'Wybierz kilka plików, aby przetworzyć je wszystkie naraz — otrzymasz ZIP z wynikami.',
 
   // progress
