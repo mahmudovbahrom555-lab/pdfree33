@@ -1009,6 +1009,7 @@ function initEvents() {
   });
 
   document.addEventListener('pdfree:success', e => _successUnlessLocked(e.detail));
+  document.addEventListener('pdfree:open-tool', e => _openToolWithFiles(e.detail.tool, e.detail.files));
 
   // Cross-sell handoff: when user clicks a link with data-handoff and a result
   // PDF is still in memory, save it to IndexedDB before navigating so the

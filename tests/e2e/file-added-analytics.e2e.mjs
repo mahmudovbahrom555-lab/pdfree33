@@ -219,6 +219,35 @@ await test('Merge: a PDF and a photo without an extension are added as PDF and J
   } finally { await s.context.close(); }
 });
 
+// A PDF dropped on JPG to PDF: 38 people in 90 days were told "select a JPG or
+// PNG" (2026-12-04). Alone, one tap opens PDF to JPG with it; beside photos,
+// one tap opens Merge with all of them.
+await test('JPG to PDF: a PDF alone offers PDF to JPG; one tap opens it with the file', async () => {
+  const s = await open('/jpg2pdf/');
+  try {
+    await s.page.setInputFiles('#fileInput', A); await s.settle();
+    const text = await s.page.textContent('#toast');
+    if (!/PDF to JPG/i.test(text) || !(await s.page.isVisible('#toast.toast--clickable'))) throw new Error(`toast: ${text}`);
+    await s.page.click('#toast');
+    await s.page.waitForFunction(() => /pdf2jpg/.test(location.pathname) && document.querySelectorAll('.file-item-info').length === 1, null, { timeout: 10000 });
+    const notices = s.events.filter(e => e.event === 'Tool Notice').map(e => e.props.notice).join(',');
+    if (notices !== 'pdf_offer_pdf2jpg,pdf_offer_pdf2jpg_taken') throw new Error(notices);
+  } finally { await s.context.close(); }
+});
+
+await test('JPG to PDF: a PDF beside a photo offers Merge; one tap opens it with both, and they merge', async () => {
+  const s = await open('/jpg2pdf/');
+  try {
+    await s.page.setInputFiles('#fileInput', path.join(FIX, 'merge_exif_rot6.jpg')); await s.settle();
+    await s.page.setInputFiles('#fileInput', A); await s.settle();
+    if (!/Merge/i.test(await s.page.textContent('#toast'))) throw new Error('no Merge offer');
+    await s.page.click('#toast');
+    await s.page.waitForFunction(() => /merge-pdf/.test(location.pathname) && document.querySelectorAll('.file-item-info').length === 2, null, { timeout: 10000 });
+    await s.page.click('#mergeBtn');
+    await s.page.waitForFunction(() => document.getElementById('successCard')?.offsetParent, null, { timeout: 60000 });
+  } finally { await s.context.close(); }
+});
+
 await test('Merge: pressing the button sends one Tool Start before the success — tool and size band, no name', async () => {
   const s = await open('/merge-pdf/');
   try {

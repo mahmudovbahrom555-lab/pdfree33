@@ -459,6 +459,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "追加した順に並べます（用紙が増えることがあります）。オフ：用紙を最少に",
   nup_photo_unreadable: "写真「{name}」を読み込めませんでした。削除するか、JPG または PNG で保存して追加し直してください。",
   nup_signed_note: "一部のファイルにはデジタル署名があります。印刷には影響せず、元のファイルはそのままです。",
+  jpg2pdf_pdf_to_pdf2jpg: "これはPDFです。タップすると「{tool}」が開き、ページをJPG画像として保存できます。",
+  jpg2pdf_pdf_to_merge: "PDFと写真が一緒です。タップすると「{tool}」で1つのPDFにまとめます。",
   nup_preview_alt: "1枚目のプレビュー",
   nup_summary: "ページ：{pages} → 用紙：{sheets}",
   nup_mode_booklet: "冊子",

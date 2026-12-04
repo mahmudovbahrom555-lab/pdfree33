@@ -456,6 +456,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "En el orden en que se añadieron (puede usar más hojas); desactivado: el menor número de hojas",
   nup_photo_unreadable: "No se pudo leer la foto «{name}». Quítala, o guárdala como JPG o PNG y vuelve a añadirla.",
   nup_signed_note: "Algunos archivos tienen firma digital. Para imprimir no importa; tus originales no cambian.",
+  jpg2pdf_pdf_to_pdf2jpg: "Esto es un PDF. Toca para abrir {tool} y guardar sus páginas como imágenes JPG.",
+  jpg2pdf_pdf_to_merge: "PDF y fotos juntos: toca para unirlos en un solo PDF con {tool}.",
   nup_preview_alt: "Vista previa de la primera hoja",
   nup_summary: "Páginas: {pages} → hojas: {sheets}",
   nup_mode_booklet: "Folleto",

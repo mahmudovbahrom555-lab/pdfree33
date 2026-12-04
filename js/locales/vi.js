@@ -457,6 +457,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "Theo thứ tự đã thêm (có thể tốn thêm tờ); tắt: ít tờ nhất",
   nup_photo_unreadable: "Không đọc được ảnh \"{name}\". Hãy xóa ảnh, hoặc lưu thành JPG hoặc PNG rồi thêm lại.",
   nup_signed_note: "Một số tệp có chữ ký số. Điều này không ảnh hưởng khi in; tệp gốc của bạn vẫn giữ nguyên.",
+  jpg2pdf_pdf_to_pdf2jpg: "Đây là tệp PDF. Chạm để mở {tool} và lưu các trang thành ảnh JPG.",
+  jpg2pdf_pdf_to_merge: "PDF cùng với ảnh: chạm để gộp thành một tệp PDF trong {tool}.",
   nup_preview_alt: "Xem trước tờ đầu tiên",
   nup_summary: "Trang: {pages} → tờ: {sheets}",
   nup_mode_booklet: "Sổ tay gập",

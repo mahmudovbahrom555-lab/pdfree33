@@ -7,7 +7,7 @@
 
 import { sniffFileType, esc, fmtSize, id, hide, isFileAccepted } from './utils.js';
 import { showToast } from './ui.js';
-import { ACCEPTED_MIME, TOOLS } from './config.js';
+import { ACCEPTED_MIME, TOOLS, getLocalizedTool } from './config.js';
 import { t, tp } from './i18n.js';
 import { decryptOwnerOnly } from './decryptPdf.js';
 import { detectSignature } from './signedPdf.js';
@@ -409,24 +409,44 @@ async function _keepCopy(f) {
 // What it really isn't, is refused as before (toast, File Rejected).
 async function _addByContent(files) {
   const tool = _currentTool, accept = _currentAccept;
-  const named = [], refused = [];
+  const named = [], refused = [], pdfs = [];
   for (const f of files) {
     let kind = null;
     try { kind = sniffFileType(await f.slice(0, 1024).arrayBuffer()); } catch { /* unreadable: refused below */ }
     const base = f.name.replace(/\.[^.]*$/, '') || f.name;
     const renamed = kind && new File([f], `${base}.${kind.ext}`, { type: kind.type, lastModified: f.lastModified });
     if (renamed && isFileAccepted(renamed, accept, ACCEPTED_MIME)) named.push(renamed);
-    else refused.push(f);
+    else {
+      refused.push(f);
+      if (kind?.ext === 'pdf') pdfs.push(renamed);
+    }
   }
   if (tool !== _currentTool) return;   // another tool was opened meanwhile
-  if (refused.length) {
-    showToast(_invalidMessage(refused), 5000);
-    trackFileRejected(tool, refused.map(f => f.name));
-  }
   if (named.length) {
     trackToolNotice(tool, 'file_type_from_content');
     addFiles(named);
   }
+  if (!refused.length) return;
+  trackFileRejected(tool, refused.map(f => f.name));
+  if (tool === 'jpg2pdf' && pdfs.length === refused.length) _offerPdfTool(pdfs);
+  else showToast(_invalidMessage(refused), 5000);
+}
+
+// A PDF dropped on JPG to PDF: 38 people in 90 days (File Rejected, .pdf on
+// jpg2pdf, 2026-12-04). It is not refused with "select a JPG or PNG": with
+// photos beside it, Merge takes both into one PDF; alone, the user most
+// likely wanted the other way round, its pages as JPG. One tap opens that
+// tool with the files (app.js 'pdfree:open-tool').
+function _offerPdfTool(pdfs) {
+  const toMerge = selectedFiles.length > 0;
+  const target = toMerge ? 'merge' : 'pdf2jpg';
+  const files = toMerge ? [...selectedFiles, ...pdfs] : pdfs.slice(0, 1);   // PDF to JPG takes one file
+  trackToolNotice('jpg2pdf', `pdf_offer_${target}`);
+  const title = getLocalizedTool(TOOLS[target]).title;
+  showToast(t(toMerge ? 'jpg2pdf_pdf_to_merge' : 'jpg2pdf_pdf_to_pdf2jpg', { tool: title }), 10000, () => {
+    trackToolNotice('jpg2pdf', `pdf_offer_${target}_taken`);
+    document.dispatchEvent(new CustomEvent('pdfree:open-tool', { detail: { tool: target, files } }));
+  });
 }
 
 function _invalidMessage(files) {
