@@ -208,6 +208,16 @@ try {
     if (!/TRAIN TICKET/.test(sheets[0].text) || await dashes(page) !== 0) throw new Error(sheets[0].text);
   });
 
+  await test('a digitally signed PDF (every e-invoice is): no blocking dialog, a line says it does not matter for printing', async () => {
+    const { page, errors } = await openTool('/zh/fapiao-hebing-dayin/', ['../signed/signed-one.pdf', 'invoice-1.pdf']);
+    await page.waitForFunction(() => /✍/.test(document.querySelector('#nupOptions')?.innerText || ''), null, { timeout: 15000 });
+    await page.click('#mergeBtn');
+    const sheets = await result(page);   // straight to the result: nothing to confirm
+    if (!sheets.length) throw new Error('no result');
+    if (await page.locator('#sigConfirm').isVisible().catch(() => false)) throw new Error('the dialog showed');
+    if (errors.length) throw new Error(errors.join('; '));
+  });
+
   await test('the tool card on a localized homepage (ru) opens the tool inline and runs it', async () => {
     const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
     await page.addInitScript(() => {

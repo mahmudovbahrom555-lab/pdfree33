@@ -1862,7 +1862,11 @@ const _READS_RESTRICTED = new Set(['pdf2word', 'pdf2excel', 'pdf2ppt', 'pdf2jpg'
 // or the input isn't a PDF): a digital signature doesn't concern them (C28).
 // PDF/A is left out too: it finds an applied signature itself and refuses to
 // convert (pdfaAnalyze), so asking "make the copy?" first would contradict it.
-const _NO_SIGNED_PROMPT = new Set(['pdf2jpg', 'pdf2word', 'pdf2excel', 'pdf2ppt', 'pdf2md', 'compare', 'read', 'jpg2pdf', 'docx2pdf', 'scanDocument', 'pdf2pdfa']);
+// Pages per Sheet makes sheets to print: a digital signature is never checked
+// on paper, and every Chinese e-invoice is signed — the dialog stopped every
+// run on the fapiao page (owner, 2026-12-04). It says so in a line instead
+// (nupUI.js, nup_signed_note).
+const _NO_SIGNED_PROMPT = new Set(['pdf2jpg', 'pdf2word', 'pdf2excel', 'pdf2ppt', 'pdf2md', 'compare', 'read', 'jpg2pdf', 'docx2pdf', 'scanDocument', 'pdf2pdfa', 'nup']);
 
 // ── Initial routing ──────────────────────────────────────────
 

@@ -455,6 +455,7 @@ window.PDFREE_LOCALE = {
   nup_keep_order: "Sırayı koru",
   nup_keep_order_sub: "Eklendikleri sırayla (daha fazla sayfa tutabilir); kapalı: en az sayfa",
   nup_photo_unreadable: "\"{name}\" fotoğrafı okunamadı. Kaldırın ya da JPG veya PNG olarak kaydedip yeniden ekleyin.",
+  nup_signed_note: "Bazı dosyalar dijital olarak imzalı. Yazdırmak için fark etmez; orijinal dosyalarınız olduğu gibi kalır.",
   nup_preview_alt: "İlk sayfanın önizlemesi",
   nup_summary: "Sayfa: {pages} → yaprak: {sheets}",
   nup_mode_booklet: "Kitapçık",

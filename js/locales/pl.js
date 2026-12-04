@@ -455,6 +455,7 @@ window.PDFREE_LOCALE = {
   nup_keep_order: "Zachowaj kolejność",
   nup_keep_order_sub: "W kolejności dodania (może zająć więcej arkuszy); wył.: najmniej arkuszy",
   nup_photo_unreadable: "Nie udało się odczytać zdjęcia „{name}”. Usuń je albo zapisz jako JPG lub PNG i dodaj ponownie.",
+  nup_signed_note: "Niektóre pliki mają podpis cyfrowy. Przy drukowaniu nie ma to znaczenia; oryginały pozostają bez zmian.",
   nup_preview_alt: "Podgląd pierwszego arkusza",
   nup_summary: "Strony: {pages} → arkusze: {sheets}",
   nup_mode_booklet: "Broszura",
