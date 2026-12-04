@@ -81,6 +81,14 @@
   },
   {
     "@type": "Question",
+    "name": "Can I print OFD e-invoices (Chinese 发票)?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. An OFD e-invoice is drawn in your browser as it looks on paper — QR code and invoice seal included — and laid out with your PDF invoices and receipt photos; nothing is uploaded. Its pages are kept as pictures: they print sharp, but their text can't be selected. An XML invoice (数电票) is only the invoice's data, with nothing to print — use the same invoice's PDF or OFD file."
+    }
+  },
+  {
+    "@type": "Question",
     "name": "Can receipts, tickets and invoices of different sizes go on one sheet?",
     "acceptedAnswer": {
       "@type": "Answer",

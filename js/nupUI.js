@@ -29,6 +29,7 @@ import { preprocessPdfBuffer } from './decryptPdf.js';
 import { t }                from './i18n.js';
 import { getLang }          from './config.js';
 import { trackToolNotice }  from './analytics.js';
+import { isOfdFile, ofdPdfOf } from './ofdRender.js';
 import './nupLayout.js';
 
 const MM = 2.83465;
@@ -112,9 +113,16 @@ export async function initNupOptions(files) {
         refs.push({ file: f, index: 0, image: true });
         continue;
       }
+      // an OFD e-invoice: drawn into a PDF first (ofdRender.js), then as any PDF
+      if (isOfdFile(file)) {
+        const ofdPdf = await ofdPdfOf(file);
+        if (gen !== _gen) return;
+        if (!ofdPdf) { container.style.display = 'none'; showToast(t('nup_ofd_unreadable', { name: file.name }), 6000); return; }
+      }
       // the decrypted bytes when there are some (an owner-password PDF):
       // pdf-lib reads ciphertext otherwise and the panel never appeared
-      const buf = file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await file.arrayBuffer());
+      const buf = isOfdFile(file) ? (await ofdPdfOf(file)).slice(0)
+        : file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await file.arrayBuffer());
       bufs.push(buf.slice(0));   // pdf-lib keeps its own; pdf.js may detach what it is given
       const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
       if (gen !== _gen) return;

@@ -39,6 +39,9 @@ export const ACCEPTED_MIME = {
   '.pdf,application/pdf': ['application/pdf'],
   // Merge: PDFs and pictures (each made one page — processor.js's _runMerge)
   '.pdf,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif': ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'],
+  // Pages per Sheet: Merge's list and OFD e-invoices (ofdRender.js). An accept
+  // list with no entry here lets every file through (utils.isFileAccepted).
+  '.pdf,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif,.ofd': ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/ofd'],
   '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif': ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'],
   '.jpg,.jpeg,.png,.webp,.heic,.heif,.tif,.tiff,image/jpeg,image/png,image/webp,image/heic,image/heif,image/tiff': ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/tiff'],
   '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
@@ -236,17 +239,16 @@ export const TOOLS = {
              'booklet', 'make a booklet', 'make into a book', 'booklet printing', 'zine', 'fold and staple', '4up', '2up', '4-up', '2-up'],
     btn:    '🗂️ Arrange Pages',
     titles: { en: 'Pages per Sheet', es: 'Páginas por Hoja', pt: 'Páginas por Folha', de: 'Seiten pro Blatt', fr: 'Pages par Feuille', id: 'Halaman per Lembar', vi: 'Nhiều Trang trên Một Tờ', ru: 'Несколько страниц на листе', ja: '1枚に複数ページ', it: 'Pagine per Foglio', ko: '한 장에 여러 페이지', nl: "Pagina's per Vel", pl: 'Strony na Arkusz', tr: 'Sayfa Başına Birden Çok Sayfa', 'zh-CN': '发票合并打印（多页合一）', ar: 'عدة صفحات في ورقة واحدة' },
-    descs:  { en: 'Put 2, 4, 6, 9 or 16 PDF pages on one sheet — or invoices two to an A4 page', es: 'Coloca 2, 4, 6, 9 o 16 páginas PDF en una hoja, o dos facturas por A4', pt: 'Coloque 2, 4, 6, 9 ou 16 páginas PDF em uma folha, ou duas faturas por A4', de: '2, 4, 6, 9 oder 16 PDF-Seiten auf ein Blatt — oder zwei Rechnungen pro A4', fr: 'Mettez 2, 4, 6, 9 ou 16 pages PDF sur une feuille, ou deux factures par A4', id: 'Letakkan 2, 4, 6, 9 atau 16 halaman PDF di satu lembar, atau dua faktur per A4', vi: 'Đặt 2, 4, 6, 9 hoặc 16 trang PDF lên một tờ, hoặc hai hóa đơn trên một tờ A4', ru: '2, 4, 6, 9 или 16 страниц PDF на одном листе — или два счёта на A4', ja: 'PDFの2・4・6・9・16ページを1枚に、または請求書を A4 に2枚ずつ', it: 'Metti 2, 4, 6, 9 o 16 pagine PDF su un foglio, o due fatture per A4', ko: 'PDF 2·4·6·9·16페이지를 한 장에, 또는 영수증을 A4에 두 장씩', nl: "Zet 2, 4, 6, 9 of 16 PDF-pagina's op één vel, of twee facturen per A4", pl: 'Umieść 2, 4, 6, 9 lub 16 stron PDF na jednym arkuszu albo dwie faktury na A4', tr: "2, 4, 6, 9 veya 16 PDF sayfasını tek sayfaya, ya da iki faturayı bir A4'e yerleştirin", 'zh-CN': '一张 A4 打印两张发票，支持 PDF 和发票照片；也可把 2、4、6、9、16 页 PDF 排到一张纸上', ar: 'ضع 2 أو 4 أو 6 أو 9 أو 16 صفحة PDF في ورقة واحدة، أو فاتورتين في صفحة A4' },
+    descs:  { en: 'Put 2, 4, 6, 9 or 16 PDF pages on one sheet — or invoices two to an A4 page', es: 'Coloca 2, 4, 6, 9 o 16 páginas PDF en una hoja, o dos facturas por A4', pt: 'Coloque 2, 4, 6, 9 ou 16 páginas PDF em uma folha, ou duas faturas por A4', de: '2, 4, 6, 9 oder 16 PDF-Seiten auf ein Blatt — oder zwei Rechnungen pro A4', fr: 'Mettez 2, 4, 6, 9 ou 16 pages PDF sur une feuille, ou deux factures par A4', id: 'Letakkan 2, 4, 6, 9 atau 16 halaman PDF di satu lembar, atau dua faktur per A4', vi: 'Đặt 2, 4, 6, 9 hoặc 16 trang PDF lên một tờ, hoặc hai hóa đơn trên một tờ A4', ru: '2, 4, 6, 9 или 16 страниц PDF на одном листе — или два счёта на A4', ja: 'PDFの2・4・6・9・16ページを1枚に、または請求書を A4 に2枚ずつ', it: 'Metti 2, 4, 6, 9 o 16 pagine PDF su un foglio, o due fatture per A4', ko: 'PDF 2·4·6·9·16페이지를 한 장에, 또는 영수증을 A4에 두 장씩', nl: "Zet 2, 4, 6, 9 of 16 PDF-pagina's op één vel, of twee facturen per A4", pl: 'Umieść 2, 4, 6, 9 lub 16 stron PDF na jednym arkuszu albo dwie faktury na A4', tr: "2, 4, 6, 9 veya 16 PDF sayfasını tek sayfaya, ya da iki faturayı bir A4'e yerleştirin", 'zh-CN': '一张 A4 打印两张发票，支持 PDF、OFD 和发票照片；也可把 2、4、6、9、16 页 PDF 排到一张纸上', ar: 'ضع 2 أو 4 أو 6 أو 9 أو 16 صفحة PDF في ورقة واحدة، أو فاتورتين في صفحة A4' },
     btns:   { en: '🗂️ Arrange Pages', es: '🗂️ Organizar en hojas', pt: '🗂️ Organizar em folhas', de: '🗂️ Seiten anordnen', fr: '🗂️ Disposer les pages', id: '🗂️ Atur Halaman', vi: '🗂️ Sắp xếp trang', ru: '🗂️ Разложить страницы', ja: '🗂️ ページを配置', it: '🗂️ Disponi le pagine', ko: '🗂️ 페이지 배치', nl: "🗂️ Pagina's schikken", pl: '🗂️ Rozmieść strony', tr: '🗂️ Sayfaları Yerleştir', 'zh-CN': '🗂️ 排版页面', ar: '🗂️ رتّب الصفحات' },
     // several PDFs make one stack, in list order — invoices come one per file
     multi:       true,
-    accept:      '.pdf,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif',
-    // shown in the file picker though not read yet: e-invoices also come as
-    // OFD and as XML (数电票) — every Chinese invoice tool takes them. Hidden
-    // by the picker's filter, a person holding one saw nothing to pick and
-    // left uncounted; now it is picked, told to fetch the PDF copy, and
-    // counted (File Rejected, its extension). 2026-12-05.
-    pickerAlso:  '.ofd,.xml',
+    // OFD e-invoices too (ofdRender.js, 2026-12-05): every Chinese invoice tool takes them
+    accept:      '.pdf,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif,.ofd',
+    // shown in the file picker though not printed: an XML 数电票 is the
+    // invoice's data, with no face to print — picked, it is told to use the
+    // invoice's PDF or OFD, and counted (File Rejected, its extension)
+    pickerAlso:  '.xml',
     implemented: true,
   },
   mangaSplit: {

@@ -202,9 +202,9 @@ try {
   });
 
   // Catching up with the Chinese invoice tools (owner, 2026-12-05): every one
-  // is titled 发票合并打印 and takes OFD and XML e-invoices too; a picker
-  // filtered to PDF hid an OFD from the person holding one.
-  await test('the Chinese page is titled 发票合并打印; OFD and XML show in the picker, and one picked is told to get the PDF, and counted', async () => {
+  // is titled 发票合并打印 and takes OFD e-invoices; an XML 数电票 is data with
+  // no face to print, and says so.
+  await test('the Chinese page is titled 发票合并打印; an XML invoice is told to use the PDF or OFD, and counted', async () => {
     const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
     await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     const rejected = [];
@@ -213,14 +213,55 @@ try {
     await page.waitForFunction(() => /发票合并打印/.test(document.getElementById('toolArea')?.innerText || ''), null, { timeout: 15000 });
     const accept = await page.getAttribute('#fileInput', 'accept');
     if (!/\.ofd/.test(accept) || !/\.xml/.test(accept)) throw new Error(`accept: ${accept}`);
-    // an OFD is a ZIP archive
-    await page.setInputFiles('#fileInput', { name: 'fapiao.ofd', mimeType: '', buffer: Buffer.from('PK\x03\x04 OFD.xml') });
+    await page.setInputFiles('#fileInput', { name: 'shudianpiao.xml', mimeType: 'text/xml', buffer: Buffer.from('<?xml version="1.0"?><EInvoice/>') });
     await page.waitForSelector('#toast.show', { timeout: 10000 });
     const toast = await page.textContent('#toast');
-    if (!/OFD/.test(toast) || !/PDF/.test(toast)) throw new Error(`toast: ${toast}`);
+    if (!/XML/.test(toast) || !/PDF/.test(toast) || !/OFD/.test(toast)) throw new Error(`toast: ${toast}`);
     await page.waitForTimeout(800);
-    if (!rejected.some(r => r.tool === 'nup' && r.ext === '.ofd')) throw new Error(JSON.stringify(rejected));
-    if (await page.locator('#fileList .file-item').count()) throw new Error('the OFD was added');
+    if (!rejected.some(r => r.tool === 'nup' && r.ext === '.xml')) throw new Error(JSON.stringify(rejected));
+    if (await page.locator('#fileList .file-item').count()) throw new Error('the XML was added');
+  });
+
+  // An OFD e-invoice (ofdRender.js): drawn in the page, laid out like a PDF.
+  // fapiao.ofd (make-ofd-invoice.py): a frame template, a QR code image, the
+  // seal as an OFD inside the signature, an annotation's stamp.
+  await test('OFD: an e-invoice in OFD is taken, previewed and printed with a PDF invoice — its seal (red) and QR code on the sheet', async () => {
+    const { page, errors } = await openTool('/zh/fapiao-hebing-dayin/', ['invoice-1.pdf', 'fapiao.ofd']);
+    await page.waitForFunction(() => document.querySelectorAll('#nupPreview image').length === 2, null, { timeout: 30000 });
+    await page.click('#mergeBtn');
+    const sheets = await result(page);
+    if (sheets.length !== 1 || sheets[0].w !== 595 || sheets[0].h !== 842) throw new Error(JSON.stringify(sheets.map(s => [s.w, s.h])));
+    // the OFD's half of the sheet: red seal pixels, and dark pixels (QR, text)
+    const ink = await page.evaluate(async () => {
+      const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
+      const p = await doc.getPage(1); const vp = p.getViewport({ scale: 1 });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      const ctx = c.getContext('2d'); await p.render({ canvasContext: ctx, viewport: vp }).promise;
+      const d = ctx.getImageData(0, c.height / 2, c.width, c.height / 2).data;
+      let red = 0, dark = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 180 && d[i + 1] < 90 && d[i + 2] < 90) red++;
+        if (d[i] < 80 && d[i + 1] < 80 && d[i + 2] < 80) dark++;
+      }
+      return { red, dark };
+    });
+    if (ink.red < 50) throw new Error(`no seal on the OFD's half: ${JSON.stringify(ink)}`);
+    if (ink.dark < 500) throw new Error(`no QR code / text on the OFD's half: ${JSON.stringify(ink)}`);
+    if (errors.length) throw new Error(errors.join('; '));
+  });
+
+  // An OFD dropped on the homepage (hero routing, CLAUDE.md): recognised,
+  // Pages per Sheet offered, and it opens there with the invoice
+  await test('OFD on the Chinese homepage: Pages per Sheet is offered and opens with it', async () => {
+    const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+    await page.goto(BASE_URL + '/zh/', { waitUntil: 'load' });
+    await page.setInputFiles('#heroFileInput', path.join(FIX, 'fapiao.ofd'));
+    const rec = page.locator('.hero-rec-card').first();
+    await rec.waitFor({ timeout: 10000 });
+    if (await page.locator('.hero-rec-card').count() !== 1) throw new Error('more than one tool offered');
+    await rec.click();
+    await page.waitForSelector('#nupPreview svg', { timeout: 30000 });
+    if (await page.locator('#fileList .file-item').count() !== 1) throw new Error('the OFD is not in the list');
   });
 
   // 编号 (owner, 2026-12-05, a market standard): each invoice numbered beside

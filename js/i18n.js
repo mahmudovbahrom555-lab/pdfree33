@@ -38,7 +38,7 @@ export const EN = {
   single_file_only: 'This tool works with one file at a time. Remove the current file first.',
   invalid_pdf:     'Please select a PDF file — open your Files app, not Photos or Camera',
   invalid_pdf_or_img: "Please select a PDF or a photo (JPG, PNG, WebP, HEIC)",
-  invoice_ofd_not_yet: "OFD and XML invoices can't be read here yet. Download the same invoice as a PDF — e-invoice platforms usually offer it next to OFD.",
+  invoice_xml_no_face: "An XML invoice is the invoice's data — it has no printable face. Please use the same invoice's PDF or OFD file.",
   invalid_img:     'Please select a JPG or PNG image',
   dupe_skip_one:   '{n} duplicate skipped',
   dupe_skip_many:  '{n} duplicates skipped',
@@ -437,6 +437,7 @@ export const EN = {
   nup_keep_order: "Keep the order",
   nup_keep_order_sub: "In the order they were added (may take more sheets); off: the fewest sheets",
   nup_photo_unreadable: "Couldn't read the photo \"{name}\". Remove it, or save it as JPG or PNG and add it again.",
+  nup_ofd_unreadable: "Couldn't read the OFD file \"{name}\". Please use the same invoice's PDF file.",
   nup_signed_note: "Some files are digitally signed. That doesn't matter for printing; your originals stay as they are.",
   nup_numbers: "Number the invoices",
   nup_numbers_sub: "1, 2, 3… beside each one, to match your expense report",
@@ -592,6 +593,7 @@ export const EN = {
   hero_multi_pdf_label:   '{n} PDF files',
   hero_multi_image_label: '{n} image files',
   hero_multi_docx_label:  '{n} Word files',
+  hero_multi_invoice_label: "{n} invoices",
   home_title:         'PDFree — Free PDF Tools, No Limits',
 
   // ── feedback.js — personalized modal ──────────────────────────
