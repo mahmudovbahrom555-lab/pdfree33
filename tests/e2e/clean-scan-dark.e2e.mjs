@@ -25,7 +25,7 @@
 //  exactly as on PDFREE_PROD_URL (default https://pdfree.io); whether the
 //  switch is offered is printed.
 //  Also (2026-12-04): a photo of a page — taken, not scanned — is cleaned
-//  like a scan, as a one-page PDF of the photo's size, turned upright by its
+//  like a scan, on one A4 page (whole, centred), turned upright by its
 //  EXIF (~30 people in 90 days dropped a photo here and were turned away).
 //  Needs the tesseract CLI (CI installs tesseract-ocr).
 //  Requires dist/ served at PDFREE_BASE_URL (default http://localhost:8934).
@@ -151,9 +151,9 @@ try {
     }
   });
 
-  await test('a photo of a page (JPG, uneven grey light): cleaned to white paper, one page the photo\'s size', async () => {
+  await test('a photo of a page (JPG, uneven grey light): cleaned to white paper, on one A4 page', async () => {
     const r = await clean(path.join(FIX, '..', 'photo-page.jpg'));
-    if (r.w !== 1200 || r.h !== 1600) throw new Error(`page ${r.w}×${r.h}`);
+    if (r.w !== 595 || r.h !== 842) throw new Error(`page ${r.w}×${r.h}, not A4`);
     if (r.white < 0.8) throw new Error(`white paper ${(r.white * 100).toFixed(0)} % (the photo has none)`);
     const ink = 1 - r.white - r.between;   // the photo has 6.6 % dark ink
     if (ink < 0.04) throw new Error(`ink ${(ink * 100).toFixed(1)} %: the text faded`);
@@ -162,7 +162,7 @@ try {
 
   await test('a photo the camera turned (EXIF 6): its page comes upright', async () => {
     const r = await clean(path.join(FIX, '..', '..', 'merge_exif_rot6.jpg'));
-    if (r.w !== 100 || r.h !== 200) throw new Error(`page ${r.w}×${r.h}`);
+    if (r.w !== 595 || r.h !== 842) throw new Error(`page ${r.w}×${r.h}, not portrait A4`);
   });
 
   await test('white lines over a photograph: the switch is not offered', async () => {
