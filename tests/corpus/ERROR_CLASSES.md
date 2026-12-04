@@ -1496,6 +1496,26 @@ Owner approved shipping on the balance (2026-12-03). **Open:** 1.5-spaced (6 dev
 over-splits — other causes.
 **Status:** `released`.
 
+## C48 — PDF→PowerPoint: digits a Persian font draws Persian come out Latin
+
+A user's report (pdf2ppt, 2026-12-04, from ChatGPT, a 10–50 MB file, success, no error): *"not working - text was in
+persian"*. Iranian fonts (B Nazanin, B Mitra, B Roya, B Titr, W Nazanin…) name their digits 0–9 in ToUnicode and
+draw them Persian; PDF→PowerPoint sets Persian text in the theme's font, so "۱۳۹۸" on the page came out "1398".
+**Confirmed** on the 10 corpus documents in these fonts (among them a conference programme, a university entrance
+guide, a journal article): 9 had such digits (8 – 10,978 per document), all Latin in the output; by eye on 4. Of three competitors, two reverse the Persian letters (unreadable) and one keeps the look by embedding
+the PDF's fonts and, for subset fonts, writing presentation forms — not editable or searchable (owner: editable first).
+**Fix:** each digit glyph's outline judged against Latin and Arabic-script reference digits (the C4 templates, now
+tagged by script); a font whose digits are, two in three, drawn Arabic-script is marked per font family (pdf.js may
+hand a page another page's copy of the font); Persian vs Arabic-Indic by 4/5/6, else by the page's letters. Items are
+marked, and only the slide writer rewrites the digits — rewritten in the text reader, the right-to-left ordering took
+Persian digits for letters and reordered a table's numbers (seen in the first version, 2 documents). **Measure** (vs
+production): Arabic-script digits in the 10 presentations 90 → 16,008 (Latin 16,854 → 936 — the rest drawn
+Latin on the page), 9 documents of 10 changed; text otherwise identical on
+all 10 (every slide); the control font's Latin digits stay Latin. PDF→Word and PDF→Excel unchanged (only PDF→PowerPoint
+asks for it; Excel's numbers must stay numbers). **Open:** text wider than its cell where a substitute font is wider
+(30 % of lines on one table document, in LibreOffice — PowerPoint not checked); a page-number font not read.
+**Status:** `released`.
+
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
 (6 of 9 fail), repeated title columns (8 of 16), two-row headings (4 of 9), fit-to-width (5 of 12); and a column

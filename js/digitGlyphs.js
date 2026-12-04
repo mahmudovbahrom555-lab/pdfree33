@@ -23,6 +23,8 @@
 export const SIZE = 24;
 const RASTER = SIZE * 4;          // drawn at 96 px, averaged down 4×4
 const DIGIT_BASES = [0x6F0, 0x660, 0x30];   // Persian, Arabic-Indic, Latin
+// a reference digit's script, as its first code point (templates' 'script')
+export const SCRIPT_BASES = DIGIT_BASES;
 
 // ── sfnt tables ──────────────────────────────────────────────────────────
 // A TrueType font program (FontFile2), or one font of a collection (.ttc).
@@ -51,6 +53,22 @@ export function parseFont(bytes, index = 0) {
 // 3/10) as code point → glyph id. Mac Roman (1,0) and symbol (3,0) tables
 // map character codes, not Unicode — a "0x30" there is no digit zero.
 export function unicodeCmap(font) {
+  return cmapOf(font, (pid, eid) => pid === 0 || (pid === 3 && (eid === 1 || eid === 10)));
+}
+
+// A simple TrueType font's own code → glyph id, for a PDF font that has no
+// Unicode cmap to go by: its symbol (3,0) table, or else its Mac (1,0) one.
+// A symbol table may list a code at 0xF000 + code; both are kept.
+export function codeCmap(font) {
+  const symbol = cmapOf(font, (pid, eid) => pid === 3 && eid === 0);
+  if (symbol.size) {
+    for (const [cp, g] of [...symbol]) if (cp >= 0xF000 && cp <= 0xF0FF && !symbol.has(cp - 0xF000)) symbol.set(cp - 0xF000, g);
+    return symbol;
+  }
+  return cmapOf(font, (pid, eid) => pid === 1 && eid === 0);
+}
+
+function cmapOf(font, accept) {
   const { v, tables } = font;
   const out = new Map();
   if (!tables.cmap) return out;
@@ -58,10 +76,15 @@ export function unicodeCmap(font) {
   const n = v.getUint16(c + 2);
   for (let k = 0; k < n; k++) {
     const pid = v.getUint16(c + 4 + 8 * k), eid = v.getUint16(c + 6 + 8 * k);
-    if (!(pid === 0 || (pid === 3 && (eid === 1 || eid === 10)))) continue;
+    if (!accept(pid, eid)) continue;
     const s = c + v.getUint32(c + 8 + 8 * k);
     const format = v.getUint16(s);
-    if (format === 4) {
+    if (format === 0) {
+      for (let cp = 0; cp < 256; cp++) { const g = v.getUint8(s + 6 + cp); if (g && !out.has(cp)) out.set(cp, g); }
+    } else if (format === 6) {
+      const first = v.getUint16(s + 6), count = v.getUint16(s + 8);
+      for (let i = 0; i < count; i++) { const g = v.getUint16(s + 10 + 2 * i); if (g && !out.has(first + i)) out.set(first + i, g); }
+    } else if (format === 4) {
       const segX2 = v.getUint16(s + 6);
       const ends = s + 14, starts = ends + segX2 + 2, deltas = starts + segX2, ranges = deltas + segX2;
       for (let i = 0; i < segX2; i += 2) {
@@ -259,7 +282,7 @@ export function fontTemplates(font) {
     const tallest = Math.max(...glyphs.map(([, , b]) => b.y1 - b.y0));
     for (const [d, polys, b] of glyphs) {
       const img = rasterize(polys);
-      out.push({ value: d, relH: (b.y1 - b.y0) / tallest, img, norm2: img.reduce((s, x) => s + x * x, 0) });
+      out.push({ value: d, script: base, relH: (b.y1 - b.y0) / tallest, img, norm2: img.reduce((s, x) => s + x * x, 0) });
     }
   }
   return out;
