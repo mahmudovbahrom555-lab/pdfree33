@@ -456,6 +456,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "W kolejności dodania (może zająć więcej arkuszy); wył.: najmniej arkuszy",
   nup_photo_unreadable: "Nie udało się odczytać zdjęcia „{name}”. Usuń je albo zapisz jako JPG lub PNG i dodaj ponownie.",
   nup_signed_note: "Niektóre pliki mają podpis cyfrowy. Przy drukowaniu nie ma to znaczenia; oryginały pozostają bez zmian.",
+  nup_ledger_ask: "Potrzebujesz sumy faktur albo ich listy w Excelu? Dotknij, aby nam powiedzieć.",
+  nup_ledger_thanks: "Dziękujemy, zapisane. Liczymy, ile osób tego potrzebuje, zanim to zbudujemy.",
   jpg2pdf_pdf_to_pdf2jpg: "To jest PDF. Dotknij, aby otworzyć {tool} i zapisać strony jako obrazy JPG.",
   jpg2pdf_pdf_to_merge: "PDF i zdjęcia razem: dotknij, aby połączyć je w jeden PDF w {tool}.",
   nup_preview_alt: "Podgląd pierwszego arkusza",

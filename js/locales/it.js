@@ -456,6 +456,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "Nell'ordine in cui sono stati aggiunti (può usare più fogli); disattivato: il minor numero di fogli",
   nup_photo_unreadable: "Impossibile leggere la foto «{name}». Rimuovila, oppure salvala come JPG o PNG e aggiungila di nuovo.",
   nup_signed_note: "Alcuni file hanno una firma digitale. Per la stampa non conta; i tuoi originali restano come sono.",
+  nup_ledger_ask: "Ti serve il totale delle fatture o un elenco in Excel? Tocca per dircelo.",
+  nup_ledger_thanks: "Grazie, annotato. Contiamo quante persone ne hanno bisogno prima di realizzarlo.",
   jpg2pdf_pdf_to_pdf2jpg: "Questo è un PDF. Tocca per aprire {tool} e salvare le pagine come immagini JPG.",
   jpg2pdf_pdf_to_merge: "PDF e foto insieme: tocca per unirli in un unico PDF con {tool}.",
   nup_preview_alt: "Anteprima del primo foglio",

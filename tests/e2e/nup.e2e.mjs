@@ -165,6 +165,42 @@ try {
     if (await dashes(page) !== 0) throw new Error('a cut line was drawn');
   });
 
+  // Is an invoice ledger wanted? (owner, 2026-12-05) — one question under an
+  // invoices or packed result, a tap counted once; none under plain pages
+  await test('under an invoices result, "need the total or an Excel list?" — a tap counts once and thanks; none under pages', async () => {
+    // analytics are sent only off automation (navigator.webdriver): this page
+    // says it isn't, and every call is intercepted, never sent
+    const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => false });
+      const orig = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = b => { if (b instanceof Blob && /pdf/.test(b.type)) window.__pdf = b; return orig(b); };
+    });
+    const notices = [];
+    await page.route('**/api/analytics', r => { const d = JSON.parse(r.request().postData()); if (d.event === 'Tool Notice') notices.push(d.props); r.fulfill({ status: 200, body: 'OK' }); });
+    await page.goto(BASE_URL + '/zh/fapiao-hebing-dayin/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', ['invoice-1.pdf', 'invoice-2.pdf'].map(f => path.join(FIX, f)));
+    await page.waitForSelector('#nupPreview svg', { timeout: 30000 });
+    await page.click('#mergeBtn');
+    await result(page);
+    const ask = page.locator('#nupLedgerAsk');
+    if (!(await ask.isVisible())) throw new Error('no question under the result');
+    if (!/Excel/.test(await ask.innerText())) throw new Error(await ask.innerText());
+    await ask.click();
+    await page.waitForTimeout(800);
+    if ((await page.locator('#nupLedgerAsk').evaluate(el => el.tagName)) !== 'P') throw new Error('no thanks');
+    const ledger = notices.filter(n => n.notice === 'ledger_interest');
+    if (ledger.length !== 1 || ledger[0].tool !== 'nup') throw new Error(JSON.stringify(notices));
+    await page.locator('#nupLedgerAsk').click({ force: true });
+    await page.waitForTimeout(500);
+    if (notices.filter(n => n.notice === 'ledger_interest').length !== 1) throw new Error('counted twice');
+
+    const { page: plain } = await openTool('/pages-per-sheet/', ['five-pages.pdf']);
+    await plain.click('#mergeBtn');
+    await result(plain);
+    if (await plain.locator('#nupLedgerAsk').count()) throw new Error('asked under plain pages');
+  });
+
   // "Fit as many" (owner, 2026-12-03): any sizes, photos too, packed like glass is cut
   const MIXED = ['invoice-1.pdf', 'invoice-2.pdf', 'receipt-on-a4.pdf', 'ticket.pdf', 'receipt-photo.jpg'];
   async function packed(page) {

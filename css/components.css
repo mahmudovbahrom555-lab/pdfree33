@@ -6809,3 +6809,13 @@ body:not(.has-files) #heroChipsLabel { display: none !important; }
   min-width: 72px;
   overflow-wrap: anywhere;
 }
+
+/* Pages per Sheet: "Need the invoices' total…?" under a result (nupUI.js) —
+   a quiet text button, a full-height tap target */
+.nup-ledger-ask {
+  display: block; margin: 10px auto 0; min-height: 44px; padding: 8px 12px;
+  background: none; border: 1px dashed var(--border); border-radius: 8px;
+  color: var(--text2); font: inherit; font-size: 14px; cursor: pointer; max-width: 100%;
+}
+.nup-ledger-ask:hover { color: var(--text); border-color: var(--text2); }
+.nup-ledger-ask--done { border-style: solid; cursor: default; }

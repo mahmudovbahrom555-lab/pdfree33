@@ -28,6 +28,7 @@ import { loadPdfJs }        from './pdf2jpgUI.js';
 import { preprocessPdfBuffer } from './decryptPdf.js';
 import { t }                from './i18n.js';
 import { getLang }          from './config.js';
+import { trackToolNotice }  from './analytics.js';
 import './nupLayout.js';
 
 const MM = 2.83465;
@@ -423,3 +424,32 @@ function _sheetSvg(sheet, w, h, s, cuts = []) {
       ${strip}${boxes}${cuts.map(c => `<line class="nup-cut" x1="${(c.x1 * s).toFixed(1)}" y1="${(h - c.y1 * s).toFixed(1)}" x2="${(c.x2 * s).toFixed(1)}" y2="${(h - c.y2 * s).toFixed(1)}" stroke="var(--text3)" stroke-dasharray="4 3"/>`).join('')}
     </svg>`;
 }
+
+// Is an invoice ledger wanted? (owner, 2026-12-05). People print e-invoices
+// here — "2 invoices per sheet with cut lines" (Analytics, Pages per Sheet,
+// 2026-12-03..05) — and a reimbursement claim also needs their total and a
+// list of them. Whether that is wanted, the data can't say: after a result
+// laid out as invoices or packed, one line asks, and a tap counts (Tool
+// Notice "ledger_interest", once per result; the privacy page says so).
+// Nothing is built behind it: a tap only thanks.
+document.addEventListener('pdfree:success', e => {
+  id('nupLedgerAsk')?.remove();
+  const { tool, mode } = e.detail || {};
+  if (tool !== 'nup' || !/^(invoices|pack)/.test(mode || '')) return;
+  const desc = id('successDesc');
+  if (!desc) return;
+  const ask = document.createElement('button');
+  ask.type = 'button';
+  ask.id = 'nupLedgerAsk';
+  ask.className = 'nup-ledger-ask';
+  ask.textContent = t('nup_ledger_ask');
+  ask.addEventListener('click', () => {
+    trackToolNotice('nup', 'ledger_interest');
+    const thanks = document.createElement('p');
+    thanks.id = 'nupLedgerAsk';
+    thanks.className = 'nup-ledger-ask nup-ledger-ask--done';
+    thanks.textContent = t('nup_ledger_thanks');
+    ask.replaceWith(thanks);
+  }, { once: true });
+  desc.after(ask);
+});
