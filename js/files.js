@@ -5,7 +5,7 @@
 //  files.js — File management: add, remove, render, reorder
 // ============================================================
 
-import { esc, fmtSize, id, hide, isFileAccepted } from './utils.js';
+import { sniffFileType, esc, fmtSize, id, hide, isFileAccepted } from './utils.js';
 import { showToast } from './ui.js';
 import { ACCEPTED_MIME, TOOLS } from './config.js';
 import { t, tp } from './i18n.js';
@@ -207,8 +207,6 @@ export function addFiles(files) {
     return;
   }
 
-  let invalid = 0;
-  const rejected = [];
   let dupes   = 0;
   const added = [];
 
@@ -216,11 +214,11 @@ export function addFiles(files) {
   const _fp = f => `${f.name}|${f.size}|${f.lastModified}`;
   const existingFPs = new Set(selectedFiles.map(_fp));
 
+  const unnamed = [];   // refused by name: looked at by content first (_addByContent)
   files.forEach(f => {
     // п.5: валидация MIME / расширения
     if (!isFileAccepted(f, _currentAccept, ACCEPTED_MIME)) {
-      invalid++;
-      rejected.push(f.name);
+      unnamed.push(f);
       return;
     }
     if (existingFPs.has(_fp(f))) {
@@ -233,8 +231,7 @@ export function addFiles(files) {
     added.push(f);
   });
 
-  if (invalid > 0) showToast(_invalidMessage(files), 5000);
-  trackFileRejected(_currentTool, rejected);
+  if (unnamed.length) _addByContent(unnamed);
   if (dupes > 0) showToast(tp(dupes, 'dupe_skip_one', 'dupe_skip_many'));
 
   if (selectedFiles.length > 0) {
@@ -406,6 +403,32 @@ async function _keepCopy(f) {
 
 // What a file this tool doesn't take was. Word→PDF said "Please select a JPG or
 // PNG image" to an old .doc (2026-11-14): only PDF and images had a message.
+// A file refused by its name is read (its first KB) before it is refused: a
+// PDF, JPEG, PNG or WebP this tool takes is added under a name that says what
+// it is ("scan" → "scan.pdf"), so every check after this one reads it right.
+// What it really isn't, is refused as before (toast, File Rejected).
+async function _addByContent(files) {
+  const tool = _currentTool, accept = _currentAccept;
+  const named = [], refused = [];
+  for (const f of files) {
+    let kind = null;
+    try { kind = sniffFileType(await f.slice(0, 1024).arrayBuffer()); } catch { /* unreadable: refused below */ }
+    const base = f.name.replace(/\.[^.]*$/, '') || f.name;
+    const renamed = kind && new File([f], `${base}.${kind.ext}`, { type: kind.type, lastModified: f.lastModified });
+    if (renamed && isFileAccepted(renamed, accept, ACCEPTED_MIME)) named.push(renamed);
+    else refused.push(f);
+  }
+  if (tool !== _currentTool) return;   // another tool was opened meanwhile
+  if (refused.length) {
+    showToast(_invalidMessage(refused), 5000);
+    trackFileRejected(tool, refused.map(f => f.name));
+  }
+  if (named.length) {
+    trackToolNotice(tool, 'file_type_from_content');
+    addFiles(named);
+  }
+}
+
 function _invalidMessage(files) {
   if (_currentAccept.startsWith('.pdf')) return t('invalid_pdf');
   if (_currentAccept.startsWith('.docx')) {
