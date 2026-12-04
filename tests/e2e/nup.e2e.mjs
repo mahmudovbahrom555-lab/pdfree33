@@ -223,6 +223,26 @@ try {
     if (await page.locator('#fileList .file-item').count()) throw new Error('the OFD was added');
   });
 
+  // 编号 (owner, 2026-12-05, a market standard): each invoice numbered beside
+  // it — above it here, never over its QR code — in the preview as on the sheet
+  await test('添加编号: 1 and 2 above the two invoices, in the preview and on the sheet', async () => {
+    const { page } = await openTool('/zh/fapiao-hebing-dayin/', ['invoice-1.pdf', 'invoice-2.pdf']);
+    await page.locator('label.j2p-toggle:has(#nupNumbers)').click();
+    await page.waitForFunction(() => document.querySelectorAll('#nupPreview .nup-number').length === 2, null, { timeout: 10000 });
+    const shown = await page.$$eval('#nupPreview .nup-number', ts => ts.map(t => t.textContent).join());
+    if (shown !== '1,2') throw new Error(`preview: ${shown}`);
+    await page.click('#mergeBtn');
+    await result(page);
+    const spots = await page.evaluate(async () => {
+      const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
+      const items = (await (await doc.getPage(1)).getTextContent()).items;
+      const num = n => items.find(t => t.str === String(n));
+      return [1, 2].map(n => ({ num: num(n)?.transform[5], x: num(n)?.transform[4] }));
+    });
+    if (spots.some(p => p.num == null)) throw new Error(`numbers on the sheet: ${JSON.stringify(spots)}`);
+    if (!(spots[0].num > spots[1].num)) throw new Error(`1 not above 2: ${JSON.stringify(spots)}`);
+  });
+
   // "Fit as many" (owner, 2026-12-03): any sizes, photos too, packed like glass is cut
   const MIXED = ['invoice-1.pdf', 'invoice-2.pdf', 'receipt-on-a4.pdf', 'ticket.pdf', 'receipt-photo.jpg'];
   async function packed(page) {

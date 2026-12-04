@@ -106,6 +106,18 @@
     return { x: box.x, y: box.y, width: w, height: h, rotate: 0 };
   }
 
+  // Where an invoice's number goes (编号, to match the expense report it is
+  // listed on; owner, 2026-12-05): never over the invoice — its top-left
+  // corner holds the QR code. Above it when the cell leaves room, else to its
+  // left, else (no room at all) a small white tag in its corner. Baseline
+  // point in pt; align 'right' = x is where the text ends.
+  const LABEL_PT = 8;
+  function labelSpot(box, freeAbove, freeLeft) {
+    if (freeAbove >= LABEL_PT + 3) return { x: box.x, y: box.y + box.h + 3, size: LABEL_PT };
+    if (freeLeft >= 3 * LABEL_PT) return { x: box.x - 3, y: box.y + box.h - LABEL_PT, size: LABEL_PT, align: 'right' };
+    return { x: box.x + 3, y: box.y + box.h - LABEL_PT - 2, size: LABEL_PT, tag: true };
+  }
+
   /**
    * pages: [{ width, height, rotate }] in reading order (CropBox size, the
    *   page's /Rotate in degrees).
@@ -113,8 +125,9 @@
    *   'auto'|'portrait'|'landscape', order 'row'|'column', rtl, margin and
    *   gutter in pt, marginLeft (pt; a binding edge — defaults to margin),
    *   maxScale (1 = never enlarge; Infinity = fill the cell), booklet
-   *   (true: perSheet and order are ignored, see bookletSides()).
-   * → { width, height, rows, cols, sheets: [[{ page, box, draw }]] }
+   *   (true: perSheet and order are ignored, see bookletSides()), numbers
+   *   (each page's number placed beside it: label, see labelSpot()).
+   * → { width, height, rows, cols, sheets: [[{ page, box, draw, label? }]] }
    *   (a booklet's blank pages are simply absent from their side):
    *   box — where the page shows (bottom-left origin, pt); draw — what to
    *   pass to pdf-lib's drawPage() for it.
@@ -150,7 +163,8 @@
         // a booklet's pages meet at the fold; elsewhere centered in the cell
         const x = !opts.booklet ? cellX + (cellW - shownW) / 2 : col === 0 ? cellX + cellW - shownW : cellX;
         const box = { x, y: cellY + (cellH - shownH) / 2, w: shownW, h: shownH };
-        placed.push({ page: index, box, draw: drawSpec(box, page, scale) });
+        placed.push({ page: index, box, draw: drawSpec(box, page, scale),
+          ...(opts.numbers ? { label: labelSpot(box, (cellH - shownH) / 2, (cellW - shownW) / 2) } : {}) });
       });
       return placed;
     });

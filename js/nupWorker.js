@@ -52,7 +52,7 @@ function _safeCropBox(page) {
 }
 
 async function handleNup(files, options) {
-  const { PDFDocument, rgb, degrees } = self.PDFLib;
+  const { PDFDocument, rgb, degrees, StandardFonts } = self.PDFLib;
   progress(5, 'Loading PDF…');
 
   // every file's pages, in order — several invoices make one stack
@@ -93,13 +93,21 @@ async function handleNup(files, options) {
     progress(10 + Math.round((i + 1) / sources.length * 60), `Reading page ${i + 1} of ${sources.length}…`);
   }
 
+  // numbers beside the invoices (编号): digits only — the standard font has them
+  const labelFont = options.numbers ? await out.embedFont(StandardFonts.Helvetica) : null;
   layout.sheets.forEach((sheet, s) => {
     const outPage = out.addPage([layout.width, layout.height]);
-    for (const { page, box, draw } of sheet) {
+    for (const { page, box, draw, label } of sheet) {
       if (embedded[page]) {
         outPage.drawPage(embedded[page], {
           x: draw.x, y: draw.y, width: draw.width, height: draw.height, rotate: degrees(draw.rotate),
         });
+      }
+      if (labelFont && label) {
+        const text = String(page + 1), w = labelFont.widthOfTextAtSize(text, label.size);
+        const x = label.align === 'right' ? label.x - w : label.x;
+        if (label.tag) outPage.drawRectangle({ x: x - 1.5, y: label.y - 2, width: w + 3, height: label.size + 2.5, color: rgb(1, 1, 1) });
+        outPage.drawText(text, { x, y: label.y, size: label.size, font: labelFont, color: rgb(0.35, 0.35, 0.35) });
       }
       if (options.border) {
         outPage.drawRectangle({

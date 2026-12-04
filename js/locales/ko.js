@@ -461,6 +461,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "추가한 순서대로 배치(용지가 늘 수 있음); 끄면 용지 최소",
   nup_photo_unreadable: "사진 \"{name}\"을(를) 읽을 수 없습니다. 삭제하거나 JPG 또는 PNG로 저장한 뒤 다시 추가하세요.",
   nup_signed_note: "일부 파일에 디지털 서명이 있습니다. 인쇄에는 영향이 없으며 원본 파일은 그대로 유지됩니다.",
+  nup_numbers: "인보이스 번호 매기기",
+  nup_numbers_sub: "각 인보이스 옆에 1, 2, 3…을 표시해 경비 보고서와 맞춰 보기 쉽게 합니다",
   nup_ledger_ask: "인보이스 합계나 Excel 목록이 필요하신가요? 탭해서 알려 주세요.",
   nup_ledger_thanks: "감사합니다. 필요한 분이 얼마나 되는지 확인한 뒤 만들지 결정하겠습니다.",
   jpg2pdf_pdf_to_pdf2jpg: "PDF 파일입니다. 탭하면 '{tool}'이 열리고 페이지를 JPG 이미지로 저장할 수 있습니다.",

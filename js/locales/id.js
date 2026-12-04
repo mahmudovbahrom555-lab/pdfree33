@@ -460,6 +460,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "Sesuai urutan ditambahkan (bisa lebih banyak lembar); mati: lembar paling sedikit",
   nup_photo_unreadable: "Foto \"{name}\" tidak dapat dibaca. Hapus, atau simpan sebagai JPG atau PNG lalu tambahkan lagi.",
   nup_signed_note: "Beberapa file memiliki tanda tangan digital. Tidak berpengaruh untuk mencetak; file asli Anda tetap seperti semula.",
+  nup_numbers: "Beri nomor faktur",
+  nup_numbers_sub: "1, 2, 3… di samping setiap faktur, agar cocok dengan laporan biaya Anda",
   nup_ledger_ask: "Perlu total faktur atau daftarnya di Excel? Ketuk untuk memberi tahu kami.",
   nup_ledger_thanks: "Terima kasih, sudah dicatat. Kami menghitung berapa orang yang membutuhkannya sebelum membuatnya.",
   jpg2pdf_pdf_to_pdf2jpg: "Ini file PDF. Ketuk untuk membuka {tool} dan menyimpan halamannya sebagai gambar JPG.",

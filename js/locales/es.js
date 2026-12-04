@@ -459,6 +459,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "En el orden en que se añadieron (puede usar más hojas); desactivado: el menor número de hojas",
   nup_photo_unreadable: "No se pudo leer la foto «{name}». Quítala, o guárdala como JPG o PNG y vuelve a añadirla.",
   nup_signed_note: "Algunos archivos tienen firma digital. Para imprimir no importa; tus originales no cambian.",
+  nup_numbers: "Numerar las facturas",
+  nup_numbers_sub: "1, 2, 3… junto a cada una, para cuadrar con tu informe de gastos",
   nup_ledger_ask: "¿Necesitas el total de las facturas o una lista en Excel? Toca para decírnoslo.",
   nup_ledger_thanks: "Gracias, anotado. Contamos cuántas personas lo necesitan antes de crearlo.",
   jpg2pdf_pdf_to_pdf2jpg: "Esto es un PDF. Toca para abrir {tool} y guardar sus páginas como imágenes JPG.",
