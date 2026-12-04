@@ -60,6 +60,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Split funciona con un solo PDF. Elimina el archivo actual primero.',
   single_file_only: 'Esta herramienta funciona con un solo archivo a la vez. Elimina el archivo actual primero.',
   invalid_pdf:     'Por favor selecciona un archivo PDF — abre la app de Archivos, no Fotos o Cámara',
+  invalid_pdf_or_img: "Selecciona un PDF o una foto (JPG, PNG, WebP, HEIC)",
+  invoice_ofd_not_yet: "Aún no se pueden leer aquí facturas OFD ni XML. Descarga la misma factura en PDF: las plataformas de factura electrónica suelen ofrecerla junto al OFD.",
   invalid_img:     'Por favor selecciona una imagen JPG o PNG',
   dupe_skip_one:   '{n} duplicado omitido',
   dupe_skip_many:  '{n} duplicados omitidos',
@@ -73,6 +75,7 @@ window.PDFREE_LOCALE = {
   // ui
   btn_processing:   '⏳ Procesando...',
   drop_mobile_hint: 'Abre la app de Archivos y selecciona un PDF — no Fotos o Cámara',
+  drop_mobile_hint_photos: "Los PDF están en la app Archivos y las fotos en tu galería: aquí sirven ambos",
   drop_batch_hint:  'Selecciona varios archivos para procesarlos todos a la vez — recibirás un ZIP con los resultados.',
 
   // progress

@@ -61,6 +61,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Pisah hanya bekerja dengan satu PDF. Silakan hapus file yang ada terlebih dahulu.',
   single_file_only: 'Alat ini hanya bekerja dengan satu file dalam satu waktu. Silakan hapus file yang ada terlebih dahulu.',
   invalid_pdf:     'Pilih file PDF — buka aplikasi File, bukan Foto atau Kamera',
+  invalid_pdf_or_img: "Pilih PDF atau foto (JPG, PNG, WebP, HEIC)",
+  invoice_ofd_not_yet: "Faktur OFD dan XML belum bisa dibaca di sini. Unduh faktur yang sama dalam PDF — platform e-faktur biasanya menyediakannya di samping OFD.",
   invalid_img:     'Pilih gambar JPG atau PNG',
   dupe_skip_one:   '{n} duplikat dilewati',
   dupe_skip_many:  '{n} duplikat dilewati',
@@ -74,6 +76,7 @@ window.PDFREE_LOCALE = {
   // ui
   btn_processing:   '⏳ Sedang diproses...',
   drop_mobile_hint: 'Buka aplikasi File dan pilih PDF — bukan Foto atau Kamera',
+  drop_mobile_hint_photos: "PDF ada di aplikasi File, foto di galeri — keduanya bisa dipakai di sini",
   drop_batch_hint:  'Pilih beberapa file untuk memprosesnya sekaligus — Anda akan mendapatkan ZIP berisi hasilnya.',
 
   // progress

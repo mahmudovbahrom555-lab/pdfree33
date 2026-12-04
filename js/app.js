@@ -308,7 +308,7 @@ function showTool(tool, pushHistory = true, preFiles = null) {
     setDropHint(lt.accept);
     setBatchHint(lt.batch);
     id('fileInput').multiple = lt.multi;
-    id('fileInput').accept   = lt.accept;
+    id('fileInput').accept   = lt.accept + (lt.pickerAlso ? `,${lt.pickerAlso}` : '');
     resetState();   // already calls hideAllToolOptions internally
     if (preFiles || early.length) addFiles([...(preFiles || []), ...early]);
   });

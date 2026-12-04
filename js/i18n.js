@@ -37,6 +37,8 @@ export const EN = {
   split_one_only:  'Split works with one PDF only. Remove the current file first.',
   single_file_only: 'This tool works with one file at a time. Remove the current file first.',
   invalid_pdf:     'Please select a PDF file — open your Files app, not Photos or Camera',
+  invalid_pdf_or_img: "Please select a PDF or a photo (JPG, PNG, WebP, HEIC)",
+  invoice_ofd_not_yet: "OFD and XML invoices can't be read here yet. Download the same invoice as a PDF — e-invoice platforms usually offer it next to OFD.",
   invalid_img:     'Please select a JPG or PNG image',
   dupe_skip_one:   '{n} duplicate skipped',
   dupe_skip_many:  '{n} duplicates skipped',
@@ -50,6 +52,7 @@ export const EN = {
   // ── ui.js ──────────────────────────────────────────────────────
   btn_processing:   '⏳ Processing...',
   drop_mobile_hint: 'Open your Files app and select a PDF — not Photos or Camera',
+  drop_mobile_hint_photos: "PDFs are in your Files app, photos in your gallery — both work here",
   drop_batch_hint:  'Select multiple files to process them all at once — you\'ll get a ZIP with the results.',
 
   // ── processor.js — progress ────────────────────────────────────

@@ -201,6 +201,28 @@ try {
     if (await plain.locator('#nupLedgerAsk').count()) throw new Error('asked under plain pages');
   });
 
+  // Catching up with the Chinese invoice tools (owner, 2026-12-05): every one
+  // is titled 发票合并打印 and takes OFD and XML e-invoices too; a picker
+  // filtered to PDF hid an OFD from the person holding one.
+  await test('the Chinese page is titled 发票合并打印; OFD and XML show in the picker, and one picked is told to get the PDF, and counted', async () => {
+    const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+    await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    const rejected = [];
+    await page.route('**/api/analytics', r => { const d = JSON.parse(r.request().postData()); if (d.event === 'File Rejected') rejected.push(d.props); r.fulfill({ status: 200, body: 'OK' }); });
+    await page.goto(BASE_URL + '/zh/fapiao-hebing-dayin/', { waitUntil: 'load' });
+    await page.waitForFunction(() => /发票合并打印/.test(document.getElementById('toolArea')?.innerText || ''), null, { timeout: 15000 });
+    const accept = await page.getAttribute('#fileInput', 'accept');
+    if (!/\.ofd/.test(accept) || !/\.xml/.test(accept)) throw new Error(`accept: ${accept}`);
+    // an OFD is a ZIP archive
+    await page.setInputFiles('#fileInput', { name: 'fapiao.ofd', mimeType: '', buffer: Buffer.from('PK\x03\x04 OFD.xml') });
+    await page.waitForSelector('#toast.show', { timeout: 10000 });
+    const toast = await page.textContent('#toast');
+    if (!/OFD/.test(toast) || !/PDF/.test(toast)) throw new Error(`toast: ${toast}`);
+    await page.waitForTimeout(800);
+    if (!rejected.some(r => r.tool === 'nup' && r.ext === '.ofd')) throw new Error(JSON.stringify(rejected));
+    if (await page.locator('#fileList .file-item').count()) throw new Error('the OFD was added');
+  });
+
   // "Fit as many" (owner, 2026-12-03): any sizes, photos too, packed like glass is cut
   const MIXED = ['invoice-1.pdf', 'invoice-2.pdf', 'receipt-on-a4.pdf', 'ticket.pdf', 'receipt-photo.jpg'];
   async function packed(page) {

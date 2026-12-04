@@ -61,6 +61,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Tách chỉ hoạt động với một PDF. Vui lòng xóa file hiện tại trước.',
   single_file_only: 'Công cụ này chỉ hoạt động với một file tại một thời điểm. Vui lòng xóa file hiện tại trước.',
   invalid_pdf:     'Vui lòng chọn file PDF — mở ứng dụng File, không phải Ảnh hay Camera',
+  invalid_pdf_or_img: "Vui lòng chọn PDF hoặc ảnh (JPG, PNG, WebP, HEIC)",
+  invoice_ofd_not_yet: "Chưa đọc được hóa đơn OFD và XML tại đây. Hãy tải cùng hóa đơn đó dưới dạng PDF — các nền tảng hóa đơn điện tử thường cung cấp bên cạnh OFD.",
   invalid_img:     'Vui lòng chọn ảnh JPG hoặc PNG',
   dupe_skip_one:   'Bỏ qua {n} bản sao',
   dupe_skip_many:  'Bỏ qua {n} bản sao',
@@ -74,6 +76,7 @@ window.PDFREE_LOCALE = {
   // ui
   btn_processing:   '⏳ Đang xử lý...',
   drop_mobile_hint: 'Mở ứng dụng File và chọn PDF — không phải Ảnh hay Camera',
+  drop_mobile_hint_photos: "PDF nằm trong ứng dụng Tệp, ảnh nằm trong thư viện — cả hai đều dùng được",
   drop_batch_hint:  'Chọn nhiều file để xử lý cùng lúc — bạn sẽ nhận được một file ZIP chứa kết quả.',
 
   // progress

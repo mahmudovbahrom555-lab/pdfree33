@@ -63,6 +63,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  '分割は1つのPDFのみ対応しています。先に現在のファイルを削除してください。',
   single_file_only: 'このツールは一度に1つのファイルのみ処理できます。先に現在のファイルを削除してください。',
   invalid_pdf:     'PDFファイルを選択してください — 「写真」や「カメラ」ではなく「ファイル」アプリを開いてください',
+  invalid_pdf_or_img: "PDF または写真（JPG、PNG、WebP、HEIC）を選択してください",
+  invoice_ofd_not_yet: "OFD と XML の請求書はまだ読み込めません。同じ請求書の PDF 版をダウンロードしてください。電子請求書の発行サイトでは通常 OFD の隣にあります。",
   invalid_img:     'JPGまたはPNG画像を選択してください',
   dupe_skip_one:   '重複ファイルを{n}件スキップしました',
   dupe_skip_many:  '重複ファイルを{n}件スキップしました',
@@ -76,6 +78,7 @@ window.PDFREE_LOCALE = {
   // ui
   btn_processing:   '⏳ 処理中...',
   drop_mobile_hint: '「ファイル」アプリを開いてPDFを選択してください — 「写真」や「カメラ」は不可',
+  drop_mobile_hint_photos: "PDF は「ファイル」アプリ、写真はアルバムにあります。どちらも使えます",
   drop_batch_hint:  '複数のファイルを選択すると、まとめて処理できます — 結果はZIPでダウンロードされます。',
 
   // progress

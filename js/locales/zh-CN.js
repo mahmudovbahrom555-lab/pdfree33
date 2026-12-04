@@ -63,6 +63,8 @@ window.PDFREE_LOCALE = {
   split_one_only:  '拆分工具一次仅支持一个 PDF 文件。请先移除当前文件。',
   single_file_only: '此工具一次只能处理一个文件。请先移除当前文件。',
   invalid_pdf:     '请选择一个 PDF 文件 — 打开您的文件应用，而不是照片或相机',
+  invalid_pdf_or_img: "请选择 PDF 或照片（JPG、PNG、WebP、HEIC）",
+  invoice_ofd_not_yet: "暂不支持 OFD 和 XML 发票。请下载同一张发票的 PDF 版本 — 开票平台通常在 OFD 旁边提供 PDF 下载。",
   invalid_img:     '请选择一张 JPG 或 PNG 图片',
   dupe_skip_one:   '已跳过 {n} 个重复文件',
   dupe_skip_many:  '已跳过 {n} 个重复文件',
@@ -76,6 +78,7 @@ window.PDFREE_LOCALE = {
   // ── ui.js ──────────────────────────────────────────────────────
   btn_processing:   '⏳ 处理中…',
   drop_mobile_hint: '打开您的文件应用并选择一个 PDF — 而不是照片或相机',
+  drop_mobile_hint_photos: "PDF 在“文件”应用中，照片在相册中 — 两者都可以",
   drop_batch_hint:  '选择多个文件即可一次性全部处理 — 您将获得一个包含所有结果的 ZIP 压缩包。',
 
   // ── processor.js — progress ────────────────────────────────────
