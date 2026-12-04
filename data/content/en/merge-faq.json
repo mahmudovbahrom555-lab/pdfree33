@@ -12,7 +12,7 @@
     "name": "Can I add JPG or PNG images to a merge?",
     "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. Photos and pictures — JPG, PNG, WebP and iPhone HEIC — can go in alongside your PDFs. Each one becomes a page of its own, in the order you arrange, turned upright as the photo was taken, the same way the Images to PDF tool makes its pages. A transparent background comes out white."
+      "text": "Yes. Photos and pictures — JPG, PNG, WebP and iPhone HEIC — can go in alongside your PDFs. Each one becomes an A4 page of its own — portrait or landscape to match the picture, which is placed whole and centred — in the order you arrange, turned upright as the photo was taken. So a scanned passport or receipt comes out the same size as the A4 documents around it. A transparent background comes out white."
     }
   },
   {

@@ -551,7 +551,7 @@ async function _runMerge(filesSnapshot, { removeWatermarks = false, outputFilena
       buffers.push(f._decryptedBuffer ? f._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(f)));
       continue;
     }
-    buffers.push(await photoToPdf(f) ?? new ArrayBuffer(0));
+    buffers.push(await photoToPdf(f, { pageSize: 'a4' }) ?? new ArrayBuffer(0));
   }
   setProgress(10, t('prog_merging'));
 
@@ -2634,18 +2634,22 @@ async function _imageOnWhite(buf) {
   }
 }
 
-// A photo as a one-page PDF, by Images → PDF's own conversion (its page size
-// and orientation, the photo's EXIF turn), on the shared worker; null when it
-// can't be read. Merge and Pages per Sheet take photos this way; Clean Scan
-// keeps the photo's full size and quality ({ compress: false }).
-export async function photoToPdf(f, { compress = true } = {}) {
-  const page = await _jpg2pdfShared([await _imageBuffer(f)], { pageSize: 'auto', orientation: 'auto', compress, quality: 0.82, exifAngles: [await readExifAngle(f)] });
+// A photo as a one-page PDF, by Images → PDF's own conversion (the photo's
+// EXIF turn), on the shared worker; null when it can't be read. Merge and
+// Pages per Sheet take photos this way; Clean Scan keeps the photo's full
+// quality ({ compress: false }). pageSize 'auto' makes the page the photo's
+// pixels at 72 dpi: a 200-dpi scan of an A4 page came out 2.8 times as wide
+// as the A4 contract merged with it (a user's report, 2026-12-04). Merge and
+// Clean Scan put the photo on A4 instead ('a4': whole, centred, turned to
+// landscape for a landscape photo); Pages per Sheet sizes photos itself.
+export async function photoToPdf(f, { compress = true, pageSize = 'auto' } = {}) {
+  const page = await _jpg2pdfShared([await _imageBuffer(f)], { pageSize, orientation: 'auto', compress, quality: 0.82, exifAngles: [await readExifAngle(f)] });
   return page.type === 'done' && page.result instanceof ArrayBuffer && page.pageCount ? page.result : null;
 }
 
 // Clean Scan's photo as a PDF, made once: its preview and its run share it.
 export function cleanScanPhotoPdf(f) {
-  f._photoPdf ??= photoToPdf(f, { compress: false });
+  f._photoPdf ??= photoToPdf(f, { compress: false, pageSize: 'a4' });
   return f._photoPdf;
 }
 

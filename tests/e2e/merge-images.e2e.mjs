@@ -10,7 +10,13 @@
 // merge_exif_rot6.jpg (stored 200×100, red left half and blue right half,
 // EXIF orientation 6: shown upright it is 100×200, red on top), merge_alpha.png
 // / merge_alpha_lossy.webp / merge_alpha_lossless.webp (a red disc on a
-// transparent 160×120 ground).
+// transparent 160×120 ground), merge_scan_a4_200dpi.jpg (an A4 page scanned at
+// 200 dpi: 1654×2339 pixels).
+//
+// A picture's page is A4 (2026-12-04): it was the picture's pixels at 72 dpi,
+// so a passport scan came out 2.8 times as wide as the A4 contract merged with
+// it (a user's report). Portrait A4 for a portrait picture, landscape for a
+// landscape one; the picture whole and centred.
 //
 // Run: node tests/e2e/merge-images.e2e.mjs   (dist/ served on :8934)
 
@@ -73,6 +79,7 @@ await test('merged: the PDF\'s pages, then each picture as an upright page', asy
   const photo = pages[4];
   if (!(photo.h > photo.w)) throw new Error(`the EXIF-turned photo is not upright (portrait): ${photo.w}×${photo.h}`);
   if (!red(photo.top) || !blue(photo.bottom)) throw new Error(`the photo is turned the wrong way: top ${photo.top}, bottom ${photo.bottom}`);
+  for (const i of [3, 4]) if (pages[i].w !== 298 || pages[i].h !== 421) throw new Error(`picture page ${i + 1} is ${pages[i].w}×${pages[i].h} at half scale, not A4 (298×421)`);
 });
 
 // A picture's see-through parts come out white, not black (2026-11-21): the
@@ -101,15 +108,40 @@ await test('transparent pictures: the clear part is white, the disc stays red', 
       const ctx = c.getContext('2d');
       await p.render({ canvasContext: ctx, viewport: vp }).promise;
       const at = (fx, fy) => [...ctx.getImageData(Math.round(c.width * fx), Math.round(c.height * fy), 1, 1).data].slice(0, 3);
-      out.push({ corner: at(0.05, 0.05), center: at(0.5, 0.5) });
+      out.push({ w: c.width, h: c.height, corner: at(0.05, 0.05), center: at(0.5, 0.5) });
     }
     return out;
   });
   if (pages.length !== 3) throw new Error(`${pages.length} pages`);
-  pages.forEach(({ corner, center }, i) => {
+  pages.forEach(({ w, h, corner, center }, i) => {
+    if (w !== 842 || h !== 595) throw new Error(`picture ${i + 1}: page ${w}×${h}, not landscape A4 (842×595)`);
     if (!corner.every(v => v > 235)) throw new Error(`picture ${i + 1}: the clear corner is ${corner}, not white`);
     if (!(center[0] > 160 && center[1] < 90)) throw new Error(`picture ${i + 1}: the disc is ${center}, not red`);
   });
+});
+
+// The user's case: an A4 contract and a passport scanned at 200 dpi as JPG.
+await test('an A4 PDF and a 200-dpi A4 scan as JPG: both pages are A4', async () => {
+  const p3 = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+  await p3.addInitScript(() => {
+    const orig = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = b => { if (b instanceof Blob && /pdf/.test(b.type) && b.size > 1500) window.__out = b; return orig(b); };
+  });
+  await p3.goto(`${BASE_URL}/merge-pdf/`, { waitUntil: 'load' });
+  await p3.setInputFiles('#fileInput', [FIX('normal-1page.pdf'), FIX('merge_scan_a4_200dpi.jpg')]);
+  await p3.waitForFunction(() => document.querySelectorAll('#fileList .file-item').length === 2, null, { timeout: 30000 });
+  await p3.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled, null, { timeout: 30000 });
+  await p3.click('#mergeBtn');
+  await p3.waitForFunction(() => window.__out, null, { timeout: 90000 });
+  const sizes = await p3.evaluate(async () => {
+    await (await import('/js/pdf2jpgUI.js')).loadPdfJs();
+    const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await window.__out.arrayBuffer()) }).promise;
+    const out = [];
+    for (let n = 1; n <= doc.numPages; n++) { const v = (await doc.getPage(n)).getViewport({ scale: 1 }); out.push(`${Math.round(v.width)}×${Math.round(v.height)}`); }
+    return out.join(', ');
+  });
+  await p3.context().close();
+  if (sizes !== '595×842, 595×842') throw new Error(`pages ${sizes}`);
 });
 
 await test('no page errors', async () => { if (errors.length) throw new Error(errors.join('; ')); });
