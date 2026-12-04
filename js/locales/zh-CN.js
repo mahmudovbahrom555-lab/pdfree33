@@ -64,7 +64,7 @@ window.PDFREE_LOCALE = {
   single_file_only: '此工具一次只能处理一个文件。请先移除当前文件。',
   invalid_pdf:     '请选择一个 PDF 文件 — 打开您的文件应用，而不是照片或相机',
   invalid_pdf_or_img: "请选择 PDF 或照片（JPG、PNG、WebP、HEIC）",
-  invoice_ofd_not_yet: "暂不支持 OFD 和 XML 发票。请下载同一张发票的 PDF 版本 — 开票平台通常在 OFD 旁边提供 PDF 下载。",
+  invoice_xml_no_face: "XML 是发票的数据文件，没有票面，不能直接打印。请使用同一张发票的 PDF 或 OFD 文件。",
   invalid_img:     '请选择一张 JPG 或 PNG 图片',
   dupe_skip_one:   '已跳过 {n} 个重复文件',
   dupe_skip_many:  '已跳过 {n} 个重复文件',
@@ -463,6 +463,7 @@ window.PDFREE_LOCALE = {
   nup_keep_order: "保持顺序",
   nup_keep_order_sub: "按添加的顺序排列（可能多用纸）；关闭时用纸最少",
   nup_photo_unreadable: "无法读取照片“{name}”。请移除，或另存为 JPG 或 PNG 后重新添加。",
+  nup_ofd_unreadable: "无法读取 OFD 文件“{name}”。请使用同一张发票的 PDF 文件。",
   nup_signed_note: "部分文件带有数字签名。这不影响打印，原文件保持不变。",
   nup_numbers: "添加编号",
   nup_numbers_sub: "在每张发票旁标注 1、2、3…，方便与报销单核对",
@@ -618,6 +619,7 @@ window.PDFREE_LOCALE = {
   hero_multi_pdf_label:   '{n} 个 PDF 文件',
   hero_multi_image_label: '{n} 张图片',
   hero_multi_docx_label:  '{n} 个 Word 文件',
+  hero_multi_invoice_label: "{n} 张发票",
   home_title:         'PDFree — 免费 PDF 工具，无任何限制',
 
   // ── feedback.js — personalized modal ──────────────────────────

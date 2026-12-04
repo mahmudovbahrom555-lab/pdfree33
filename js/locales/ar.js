@@ -66,7 +66,7 @@ window.PDFREE_LOCALE = {
   single_file_only: 'هذه الأداة تعالج ملفًا واحدًا فقط في كل مرة. يرجى إزالة الملف الحالي أولاً.',
   invalid_pdf:     'يرجى اختيار ملف PDF — افتح تطبيق الملفات، وليس الصور أو الكاميرا',
   invalid_pdf_or_img: "يرجى اختيار ملف PDF أو صورة (JPG أو PNG أو WebP أو HEIC)",
-  invoice_ofd_not_yet: "لا يمكن قراءة فواتير OFD وXML هنا بعد. نزّل الفاتورة نفسها بصيغة PDF — توفرها منصات الفواتير الإلكترونية عادةً بجانب OFD.",
+  invoice_xml_no_face: "فاتورة XML هي بيانات الفاتورة فقط، بلا وجه للطباعة. استخدم ملف PDF أو OFD للفاتورة نفسها.",
   invalid_img:     'يرجى اختيار صورة بصيغة JPG أو PNG',
   dupe_skip_one:   'تم تخطي {n} ملف مكرر',
   dupe_skip_many:  'تم تخطي {n} ملفات مكررة',
@@ -465,6 +465,7 @@ window.PDFREE_LOCALE = {
   nup_keep_order: "الحفاظ على الترتيب",
   nup_keep_order_sub: "بترتيب الإضافة (قد يستهلك أوراقًا أكثر)؛ عند الإيقاف: أقل عدد من الأوراق",
   nup_photo_unreadable: "تعذّرت قراءة الصورة \"{name}\". احذفها، أو احفظها بصيغة JPG أو PNG وأضفها مرة أخرى.",
+  nup_ofd_unreadable: "تعذّرت قراءة ملف OFD ‏\"{name}\". استخدم ملف PDF للفاتورة نفسها.",
   nup_signed_note: "بعض الملفات موقّعة رقميًا. لا يهم ذلك للطباعة؛ تبقى ملفاتك الأصلية كما هي.",
   nup_numbers: "ترقيم الفواتير",
   nup_numbers_sub: "1، 2، 3… بجانب كل فاتورة لمطابقتها مع تقرير المصروفات",
@@ -620,6 +621,7 @@ window.PDFREE_LOCALE = {
   hero_multi_pdf_label:   '{n} ملف PDF',
   hero_multi_image_label: '{n} صورة',
   hero_multi_docx_label:  '{n} ملف Word',
+  hero_multi_invoice_label: "{n} فواتير",
   home_title:         'PDFree — أدوات PDF مجانية، بلا قيود',
 
   // ── feedback.js — personalized modal ──────────────────────────

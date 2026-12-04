@@ -1184,10 +1184,14 @@ function initSearch() {
   // predicates above), per CLAUDE.md's "hero routing checklist" for a new
   // raw input file type.
   const _isDocxFile  = f => f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || /\.docx$/i.test(f.name);
+  // OFD e-invoices (发票, China's fixed-layout format): Pages per Sheet reads
+  // them (ofdRender.js), and takes PDFs and photos beside them
+  const _isOfdFile   = f => f.type === 'application/ofd' || /\.ofd$/i.test(f.name);
   function _classifyHeroFiles(files) {
     if (files.every(_isPdfFile))   return 'pdf';
     if (files.every(_isImageFile)) return 'image';
     if (files.every(_isDocxFile))  return 'docx';
+    if (files.some(_isOfdFile) && files.every(f => _isOfdFile(f) || _isPdfFile(f) || _isImageFile(f))) return 'ofd';
     return 'mixed';
   }
 
@@ -1223,7 +1227,7 @@ function initSearch() {
       metaEl.className = 'hero-det-meta';
       const nameEl = document.createElement('span');
       nameEl.className = 'hero-det-name';
-      nameEl.textContent = t(kind === 'image' ? 'hero_multi_image_label' : kind === 'docx' ? 'hero_multi_docx_label' : 'hero_multi_pdf_label', { n: files.length });
+      nameEl.textContent = t(kind === 'image' ? 'hero_multi_image_label' : kind === 'docx' ? 'hero_multi_docx_label' : kind === 'ofd' ? 'hero_multi_invoice_label' : 'hero_multi_pdf_label', { n: files.length });
       const sizeEl = document.createElement('span');
       sizeEl.className = 'hero-det-size';
       sizeEl.textContent = _fmtSize(totalSize);
@@ -1240,6 +1244,8 @@ function initSearch() {
         ? _buildRecsGrid(files.some(_isTiffFile) ? ['jpg2pdf'] : ['jpg2pdf', 'scanDocument'], 'jpg2pdf')
         : kind === 'docx'
         ? _buildRecsGrid(['docx2pdf'], 'docx2pdf')
+        : kind === 'ofd'
+        ? _buildRecsGrid(['nup'], 'nup')
         : _buildRecsGrid(['merge', 'compress', 'protect', 'split'], 'merge'));
       heroDetected.hidden = false;
       return;
@@ -1282,6 +1288,17 @@ function initSearch() {
       heroDetected.appendChild(files.some(_isTiffFile)
         ? _buildRecsGrid(['jpg2pdf'], 'jpg2pdf')
         : _buildRecsGrid(['scanDocument', 'jpg2pdf'], 'scanDocument'));
+      heroDetected.hidden = false;
+      return;
+    }
+
+    if (kind === 'ofd') {
+      // an OFD e-invoice: nothing to pre-scan (pdf-lib can't read it); the
+      // invoice tool reads it
+      row.append(iconEl, metaEl);
+      card.appendChild(row);
+      heroDetected.appendChild(card);
+      heroDetected.appendChild(_buildRecsGrid(['nup'], 'nup'));
       heroDetected.hidden = false;
       return;
     }
@@ -1393,6 +1410,7 @@ function initSearch() {
       jpg2pdf:      'Convert to PDF',
       scanDocument: 'Scan & Save',
       docx2pdf:     'Convert to PDF',
+      nup:          'Print invoices',
     };
     const wrapper = document.createElement('div');
     const labelEl = document.createElement('p');
@@ -1528,7 +1546,7 @@ function initSearch() {
     e.preventDefault();
     heroDropZone.classList.remove('drag-over');
     const allFiles = Array.from(e.dataTransfer.files);
-    const files = allFiles.filter(f => _isPdfFile(f) || _isImageFile(f) || _isDocxFile(f));
+    const files = allFiles.filter(f => _isPdfFile(f) || _isImageFile(f) || _isDocxFile(f) || _isOfdFile(f));
     if (files.length) {
       _setHeroFiles(files, 'drop');
     } else if (allFiles.length) {

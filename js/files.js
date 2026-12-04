@@ -452,7 +452,7 @@ function _offerPdfTool(pdfs) {
 function _invalidMessage(files) {
   // a format the picker shows but the tool doesn't read yet (config pickerAlso)
   const also = (TOOLS[_currentTool]?.pickerAlso || '').split(',').filter(Boolean);
-  if (also.length && files.some(f => also.some(ext => (f?.name || '').toLowerCase().endsWith(ext)))) return t('invoice_ofd_not_yet');
+  if (also.length && files.some(f => also.some(ext => (f?.name || '').toLowerCase().endsWith(ext)))) return t('invoice_xml_no_face');
   if (_currentAccept.startsWith('.pdf')) return t(acceptsPhotos(_currentAccept) ? 'invalid_pdf_or_img' : 'invalid_pdf');
   if (_currentAccept.startsWith('.docx')) {
     return files.some(f => /\.doc$/i.test(f?.name || '')) ? t('err_docx_legacy_doc') : t('invalid_docx');

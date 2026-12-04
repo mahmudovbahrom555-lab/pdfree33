@@ -1093,6 +1093,14 @@ async function _runNup(filesSnapshot, options = {}) {
   // (Images → PDF's, the photo's EXIF turn); "fit as many" sizes it (nupUI)
   const buffers = [];
   for (const f of filesSnapshot) {
+    if (/\.ofd$/i.test(f.name)) {
+      // an OFD e-invoice, as the preview drew it (ofdRender.js, loaded only for one)
+      const { ofdPdfOf } = await import('./ofdRender.js');
+      const pdf = await ofdPdfOf(f);
+      if (!pdf) { _handleError('nup', t('nup_ofd_unreadable', { name: f.name }), 'ofd_unreadable'); return; }
+      buffers.push(pdf.slice(0));
+      continue;
+    }
     if (!isMergeImage(f)) {
       buffers.push(f._decryptedBuffer ? f._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(f)));
       continue;
