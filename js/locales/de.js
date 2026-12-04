@@ -456,6 +456,7 @@ window.PDFREE_LOCALE = {
   nup_keep_order: "Reihenfolge beibehalten",
   nup_keep_order_sub: "In der Reihenfolge des Hinzufügens (evtl. mehr Blätter); aus: möglichst wenige Blätter",
   nup_photo_unreadable: "Das Foto „{name}“ konnte nicht gelesen werden. Entfernen Sie es oder speichern Sie es als JPG oder PNG und fügen Sie es erneut hinzu.",
+  nup_signed_note: "Einige Dateien sind digital signiert. Für den Druck spielt das keine Rolle; Ihre Originale bleiben unverändert.",
   nup_preview_alt: "Vorschau des ersten Blatts",
   nup_summary: "Seiten: {pages} → Blätter: {sheets}",
   nup_mode_booklet: "Broschüre",

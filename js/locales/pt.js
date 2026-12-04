@@ -455,6 +455,7 @@ window.PDFREE_LOCALE = {
   nup_keep_order: "Manter a ordem",
   nup_keep_order_sub: "Na ordem em que foram adicionados (pode usar mais folhas); desligado: o mínimo de folhas",
   nup_photo_unreadable: "Não foi possível ler a foto \"{name}\". Remova-a, ou salve-a como JPG ou PNG e adicione-a de novo.",
+  nup_signed_note: "Alguns arquivos têm assinatura digital. Isso não importa para imprimir; seus originais continuam como estão.",
   nup_preview_alt: "Prévia da primeira folha",
   nup_summary: "Páginas: {pages} → folhas: {sheets}",
   nup_mode_booklet: "Livreto",

@@ -455,6 +455,7 @@ window.PDFREE_LOCALE = {
   nup_keep_order: "Volgorde behouden",
   nup_keep_order_sub: "In de volgorde van toevoegen (kan meer vellen kosten); uit: zo min mogelijk vellen",
   nup_photo_unreadable: "De foto \"{name}\" kon niet worden gelezen. Verwijder hem, of sla hem op als JPG of PNG en voeg hem opnieuw toe.",
+  nup_signed_note: "Sommige bestanden zijn digitaal ondertekend. Voor afdrukken maakt dat niet uit; uw originelen blijven ongewijzigd.",
   nup_preview_alt: "Voorbeeld van het eerste vel",
   nup_summary: "Pagina's: {pages} → vellen: {sheets}",
   nup_mode_booklet: "Boekje",

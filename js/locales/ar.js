@@ -462,6 +462,7 @@ window.PDFREE_LOCALE = {
   nup_keep_order: "الحفاظ على الترتيب",
   nup_keep_order_sub: "بترتيب الإضافة (قد يستهلك أوراقًا أكثر)؛ عند الإيقاف: أقل عدد من الأوراق",
   nup_photo_unreadable: "تعذّرت قراءة الصورة \"{name}\". احذفها، أو احفظها بصيغة JPG أو PNG وأضفها مرة أخرى.",
+  nup_signed_note: "بعض الملفات موقّعة رقميًا. لا يهم ذلك للطباعة؛ تبقى ملفاتك الأصلية كما هي.",
   nup_preview_alt: "معاينة الورقة الأولى",
   nup_summary: "الصفحات: {pages} ← الأوراق: {sheets}",
   nup_mode_booklet: "كتيّب",

@@ -54,6 +54,7 @@ let _measuring = null;   // the running crop measurement
 let _bufs = [];         // each file's bytes, for the preview's thumbnails
 let _thumbs = new Map(); // page → data URL of its thumbnail
 let _drawing = new Set(); // pages whose thumbnail is being drawn
+let _signed = false;     // a file is digitally signed (nup_signed_note)
 let _gen = 0;
 
 export function getNupParams() {
@@ -124,7 +125,14 @@ export async function initNupOptions(files) {
     if (gen !== _gen) return;
     if (!pages.length) { showToast(t('no_pages_pdf')); container.style.display = 'none'; return; }
     _pages = pages; _refs = refs; _bufs = bufs; _thumbs = new Map(); _drawing = new Set(); _crops = new Map();
+    _signed = files.some(f => f._signed);
     _render(container);
+    // the signature check runs while files are added (files.js): say so once it's known
+    Promise.all(files.map(f => f._signatureCheck)).then(() => {
+      if (gen !== _gen || _signed === files.some(f => f._signed)) return;
+      _signed = !_signed;
+      _render(container);
+    }).catch(() => {});
   } catch {
     if (gen !== _gen) return;
     container.style.display = 'none';
@@ -167,6 +175,7 @@ function _render(container) {
     ], _mode, t('nup_mode')))}
     ${_mode === 'invoices' ? infoBanner(t('nup_invoice_hint')) : ''}
     ${packing ? infoBanner(t('nup_pack_hint')) : ''}
+    ${_signed ? infoBanner(`✍ ${t('nup_signed_note')}`) : ''}
     ${booklet ? infoBanner(t('nup_booklet_hint')) : ''}
     ${counts.length ? group(t('nup_per_sheet'), chipGroup('nupPerSheet', counts.map(n => ({ value: String(n), label: String(n) })), String(_perSheet), t('nup_per_sheet'))) : ''}
     ${group(t('rsz_paper_size'), chipGroup('nupPaper', [

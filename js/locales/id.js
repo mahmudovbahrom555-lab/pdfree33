@@ -456,6 +456,7 @@ window.PDFREE_LOCALE = {
   nup_keep_order: "Pertahankan urutan",
   nup_keep_order_sub: "Sesuai urutan ditambahkan (bisa lebih banyak lembar); mati: lembar paling sedikit",
   nup_photo_unreadable: "Foto \"{name}\" tidak dapat dibaca. Hapus, atau simpan sebagai JPG atau PNG lalu tambahkan lagi.",
+  nup_signed_note: "Beberapa file memiliki tanda tangan digital. Tidak berpengaruh untuk mencetak; file asli Anda tetap seperti semula.",
   nup_preview_alt: "Pratinjau lembar pertama",
   nup_summary: "Halaman: {pages} → lembar: {sheets}",
   nup_mode_booklet: "Buklet",
