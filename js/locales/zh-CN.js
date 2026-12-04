@@ -461,6 +461,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "按添加的顺序排列（可能多用纸）；关闭时用纸最少",
   nup_photo_unreadable: "无法读取照片“{name}”。请移除，或另存为 JPG 或 PNG 后重新添加。",
   nup_signed_note: "部分文件带有数字签名。这不影响打印，原文件保持不变。",
+  jpg2pdf_pdf_to_pdf2jpg: "这是 PDF 文件。点击打开「{tool}」，将页面保存为 JPG 图片。",
+  jpg2pdf_pdf_to_merge: "PDF 和照片放在一起：点击在「{tool}」中合并为一个 PDF。",
   nup_preview_alt: "第一张纸预览",
   nup_summary: "页数：{pages} → 纸张：{sheets}",
   nup_mode_booklet: "小册子",

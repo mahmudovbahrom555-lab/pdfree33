@@ -457,6 +457,8 @@ window.PDFREE_LOCALE = {
   nup_keep_order_sub: "Sesuai urutan ditambahkan (bisa lebih banyak lembar); mati: lembar paling sedikit",
   nup_photo_unreadable: "Foto \"{name}\" tidak dapat dibaca. Hapus, atau simpan sebagai JPG atau PNG lalu tambahkan lagi.",
   nup_signed_note: "Beberapa file memiliki tanda tangan digital. Tidak berpengaruh untuk mencetak; file asli Anda tetap seperti semula.",
+  jpg2pdf_pdf_to_pdf2jpg: "Ini file PDF. Ketuk untuk membuka {tool} dan menyimpan halamannya sebagai gambar JPG.",
+  jpg2pdf_pdf_to_merge: "PDF dan foto bersama: ketuk untuk menggabungkannya menjadi satu PDF di {tool}.",
   nup_preview_alt: "Pratinjau lembar pertama",
   nup_summary: "Halaman: {pages} → lembar: {sheets}",
   nup_mode_booklet: "Buklet",
