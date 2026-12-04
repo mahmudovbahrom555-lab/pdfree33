@@ -1514,7 +1514,7 @@ Latin on the page), 9 documents of 10 changed; text otherwise identical on
 all 10 (every slide); the control font's Latin digits stay Latin. PDF→Word and PDF→Excel unchanged (only PDF→PowerPoint
 asks for it; Excel's numbers must stay numbers). **Open:** text wider than its cell where a substitute font is wider
 (30 % of lines on one table document, in LibreOffice — PowerPoint not checked); a page-number font not read.
-**Status:** `released`.
+**Status:** `fixed` — checked on pdfree.io 2026-12-05 (e2e 10/10; the owner opened two presentations in PowerPoint: digits Persian, text inside its cells — the width gap seen in LibreOffice does not show in PowerPoint).
 
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
