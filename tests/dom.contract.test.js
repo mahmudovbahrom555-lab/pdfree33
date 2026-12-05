@@ -10,7 +10,7 @@
 //
 // Run: node tests/dom.contract.test.js
 
-import { readFileSync } from 'fs';
+import { readFileSync, readdirSync } from 'fs';
 import { strict as assert } from 'assert';
 import { fileURLToPath } from 'url';
 import path from 'path';
@@ -103,6 +103,27 @@ console.log('\nInline tool options divs (all homepages):');
 for (const [lang, html] of Object.entries(PAGES)) {
   const missing = INLINE_OPTIONS_DIVS.filter(id => !hasId(html, id));
   test(`${lang}: all ${INLINE_OPTIONS_DIVS.length} inline options divs present`, () =>
+    assert.deepEqual(missing, [], `Missing: ${missing.join(', ')}`)
+  );
+}
+
+// ── 2b. The tool area's shared elements ─────────────────────────────
+// What every tool writes into (ui.js, app.js): on every real homepage
+// (found by id="toolSearch", not a list of locales) and in the tool-page
+// template. slowHint was on the English homepage only, so "Still working…"
+// never showed on a tool page or another language (found 2026-12-05).
+
+const TOOL_AREA_REQUIRED = ['mergeBtn', 'cancelBtn', 'progressBar', 'progressFill', 'progressLabel', 'slowHint', 'successCard', 'fileList', 'dropZone'];
+const homepages = ['index.html', ...readdirSync(ROOT, { withFileTypes: true })
+  .filter(d => d.isDirectory() && !['dist', 'node_modules', '.git'].includes(d.name))
+  .map(d => path.join(d.name, 'index.html'))
+  .filter(f => { try { return readPage(f).includes('id="toolSearch"'); } catch { return false; } })];
+
+console.log(`\nTool area shared elements (${homepages.length} homepages + the tool-page template):`);
+for (const page of [...homepages, 'scripts/templates/tool-page.html']) {
+  const html = readPage(page);
+  const missing = TOOL_AREA_REQUIRED.filter(id => !hasId(html, id));
+  test(`${page}: ${TOOL_AREA_REQUIRED.join(', ')} present`, () =>
     assert.deepEqual(missing, [], `Missing: ${missing.join(', ')}`)
   );
 }

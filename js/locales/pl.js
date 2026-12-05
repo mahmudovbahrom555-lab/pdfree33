@@ -284,7 +284,7 @@ window.PDFREE_LOCALE = {
   preset_remember_sub:         'Użyjemy tych ustawień następnym razem — konto nie jest potrzebne.',
   preset_remember_sub_protect: 'Zapamiętamy wybrane uprawnienia następnym razem — nigdy hasła.',
   err_merge_timeout:    '⏱ Scalanie anulowane — przeglądarce mogło zabraknąć pamięci. Spróbuj scalić mniej plików lub mniejsze pliki naraz.',
-  warn_compress_large:  '⚠️ Duży plik ({size}) — kompresja może potrwać 1–2 minuty. Przeglądarka przetwarza wszystko lokalnie w pamięci.',
+  compress_big_keep_going: "Duże pliki zajmują kilka minut. Możesz przejść do innej karty — kompresja będzie trwać dalej.",
   warn_many_images:     '⚠️ Wybrano {n} obrazów — to dużo jak na jedną partię. Przetwarzanie może być wolne lub zużywać dużo pamięci na starszych urządzeniach.',
   warn_many_pages:      '⚠️ Dokument liczący {n} stron — miniatury mogą wczytywać się chwilę dłużej na starszych urządzeniach. Obracanie i tak działa bez problemu.',
   warn_glossary_truncated: '⚠️ Zbyt wiele dopasowań — opisano tylko pierwsze {n}. Spróbuj zawęzić listę terminów.',

@@ -284,7 +284,7 @@ window.PDFREE_LOCALE = {
   preset_remember_sub:         'Nous réutiliserons ces réglages la prochaine fois — aucun compte requis.',
   preset_remember_sub_protect: 'Nous mémoriserons vos choix de permissions la prochaine fois — jamais votre mot de passe.',
   err_merge_timeout:    "⏱ Fusion annulée — le navigateur a peut-être manqué de mémoire. Essayez de fusionner moins de fichiers, ou des fichiers plus petits, à la fois.",
-  warn_compress_large:  '⚠️ Fichier volumineux ({size}) — la compression peut prendre 1–2 minutes. Le navigateur traite tout localement en mémoire vive.',
+  compress_big_keep_going: "Les gros fichiers prennent quelques minutes. Vous pouvez passer à un autre onglet — la compression continue.",
   warn_many_images:     "⚠️ {n} images sélectionnées — c'est beaucoup pour un seul lot. Le traitement peut être lent ou utiliser beaucoup de mémoire sur les appareils plus anciens.",
   warn_many_pages:      '⚠️ Document de {n} pages — les miniatures peuvent mettre un moment à charger sur les appareils plus anciens. La rotation fonctionne quand même parfaitement.',
   warn_glossary_truncated: '⚠️ Trop de correspondances — seules les {n} premières ont été annotées. Essayez de réduire votre liste de termes.',

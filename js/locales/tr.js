@@ -284,7 +284,7 @@ window.PDFREE_LOCALE = {
   preset_remember_sub:         'Bu ayarları bir dahaki sefere kullanacağız — hesap gerekmez.',
   preset_remember_sub_protect: 'İzin seçimlerinizi bir dahaki sefere hatırlayacağız — parolanızı asla.',
   err_merge_timeout:    '⏱ Birleştirme iptal edildi — tarayıcının belleği yetersiz kalmış olabilir. Daha az veya daha küçük dosyaları birleştirmeyi deneyin.',
-  warn_compress_large:  '⚠️ Büyük dosya ({size}) — sıkıştırma 1–2 dakika sürebilir. Tarayıcı her şeyi hafızada yerel olarak işler.',
+  compress_big_keep_going: "Büyük dosyalar birkaç dakika sürer. Başka bir sekmeye geçebilirsiniz — sıkıştırma devam eder.",
   warn_many_images:     '⚠️ {n} görsel seçildi — bu tek seferde işlemek için çok fazla. İşleme yavaş olabilir veya eski cihazlarda önemli miktarda bellek kullanabilir.',
   warn_many_pages:      '⚠️ {n} sayfalık belge — küçük resimler eski cihazlarda yüklenmesi biraz zaman alabilir. Döndürme yine de sorunsuz çalışır.',
   warn_glossary_truncated: '⚠️ Çok fazla eşleşme var — yalnızca ilk {n} tanesine tanım eklendi. Terim listenizi daraltmayı deneyin.',

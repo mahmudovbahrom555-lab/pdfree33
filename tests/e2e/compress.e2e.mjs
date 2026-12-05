@@ -1234,6 +1234,30 @@ for (const [vp, w, h] of [['phone', 390, 844], ['desktop', 1440, 900]]) {
   });
 }
 
+// Most people who left a big compress did it in its first minute, at 0–10 %
+// (Tool Leave, 30 days to 2026-12-05) — the "⚠️ Large file… 1–2 minutes…
+// RAM" toast shown as the file was added is gone; the wait is explained
+// while it runs (compress_big_keep_going)
+await test('a file over 40 MB: no warning toast when it is added', async () => {
+  const big = path.join(tmp, 'big-41mb.pdf');
+  const doc = await PDFDocument.create();
+  doc.addPage([200, 200]);
+  // stored, not deflated: the file itself must be over 40 MB
+  const filler = doc.context.stream(new Uint8Array(41 * 1048576).map((_, i) => (i * 2654435761) >>> 24));
+  doc.context.register(filler);
+  fs.writeFileSync(big, await doc.save({ useObjectStreams: false }));
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE_URL}/compress-pdf/`, { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', big);
+    await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled, null, { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    const toast = await page.evaluate(() => document.querySelector('#toast.show')?.textContent || '');
+    if (/1–2|RAM/.test(toast)) throw new Error(`warning shown: ${toast}`);
+  } finally { await context.close(); }
+});
+
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 

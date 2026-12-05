@@ -285,7 +285,7 @@ window.PDFREE_LOCALE = {
   preset_remember_sub:         'Kami akan menggunakan pengaturan ini lain kali — tanpa perlu akun.',
   preset_remember_sub_protect: 'Kami akan mengingat pilihan izin Anda lain kali — tidak pernah kata sandi Anda.',
   err_merge_timeout:    '⏱ Penggabungan dibatalkan — browser mungkin kehabisan memori. Coba gabungkan lebih sedikit file, atau file yang lebih kecil, sekaligus.',
-  warn_compress_large:  '⚠️ File besar ({size}) — kompresi dapat memerlukan 1–2 menit. Browser memproses semuanya secara lokal di memori.',
+  compress_big_keep_going: "File besar butuh beberapa menit. Anda bisa pindah ke tab lain — kompresi tetap berjalan.",
   warn_many_images:     '⚠️ {n} gambar dipilih — itu banyak untuk satu batch. Pemrosesan mungkin lambat atau menggunakan banyak memori di perangkat lama.',
   warn_many_pages:      '⚠️ Dokumen {n} halaman — thumbnail mungkin butuh waktu sedikit lebih lama untuk dimuat di perangkat lama. Rotasi tetap berfungsi dengan baik.',
   warn_glossary_truncated: '⚠️ Terlalu banyak kecocokan — hanya {n} pertama yang diberi anotasi. Coba persempit daftar istilah Anda.',
