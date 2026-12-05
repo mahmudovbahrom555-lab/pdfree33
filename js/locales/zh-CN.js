@@ -288,7 +288,6 @@ window.PDFREE_LOCALE = {
   err_compress_timeout: '⏱ 压缩超时 — 文件可能包含过多图片，超出浏览器处理能力。请尝试"轻度"预设，或先将 PDF 拆分为较小的部分。',
   err_batch_timeout:    '⏱ 此文件处理超时 — 文件可能过大或过于复杂。已标记为失败，批处理将继续处理其余文件。',
   err_merge_timeout:    '⏱ 合并超时 — 浏览器可能内存不足。请尝试一次合并更少或更小的文件。',
-  compress_big_keep_going: "大文件需要几分钟。可以切换到其他标签页，压缩会继续进行。",
   warn_many_images:     '⚠️ 已选择 {n} 张图片 — 单批数量较多，在较旧设备上处理可能较慢或占用较多内存。',
   warn_many_pages:      '⚠️ 文档共 {n} 页 — 在较旧设备上缩略图加载可能需要片刻，旋转功能不受影响。',
   warn_glossary_truncated: '⚠️ 匹配结果过多 — 仅标注了前 {n} 个。请尝试缩小术语列表范围。',

@@ -765,9 +765,13 @@ function _onMergeBtnClick() {
         selectedFiles.forEach((f, i) => { f._batchSkip = reasons[i]; });
       } else if (reasons.includes('password')) {
         showToast(t('ocr_password_protected_inline'), 8000);
+        trackToolNotice(currentTool, 'blocked_password');
         return;
       } else if (reasons.includes('restrictions')) {
+        // a restricted file qpdf couldn't open (damaged): stopped with why —
+        // and counted, it sent nothing before (a 243 MB textbook, 2026-12-05)
         showToast(t('err_restrictions_unremovable'), 10000);
+        trackToolNotice(currentTool, 'blocked_restrictions');
         return;
       }
     }

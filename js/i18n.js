@@ -262,7 +262,6 @@ export const EN = {
   err_compress_timeout: '⏱ Compression timed out — the file may be too image-heavy for the browser. Try the Light preset or split the PDF into smaller parts first.',
   err_batch_timeout:    '⏱ This file timed out — it may be too large or complex for the browser. It will be marked as failed and the batch will continue with the rest.',
   err_merge_timeout:    '⏱ Merge timed out — the browser may have run out of memory. Try merging fewer files, or smaller ones, at a time.',
-  compress_big_keep_going: "Large files take a few minutes. You can switch to another tab — compression keeps going.",
   warn_many_images:     '⚠️ {n} images selected — that\'s a lot for one batch. Processing may be slow or use significant memory on older devices.',
   warn_many_pages:      '⚠️ {n}-page document — thumbnails may take a moment to load on older devices. Rotation still works fine either way.',
   warn_glossary_truncated: '⚠️ Too many matches — only the first {n} were annotated. Try narrowing your term list.',

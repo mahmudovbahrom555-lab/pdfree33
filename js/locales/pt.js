@@ -284,7 +284,6 @@ window.PDFREE_LOCALE = {
   preset_remember_sub:         'Usaremos essas configurações na próxima vez — sem necessidade de conta.',
   preset_remember_sub_protect: 'Lembraremos suas permissões na próxima vez — nunca sua senha.',
   err_merge_timeout:    '⏱ Combinação cancelada — o navegador pode ter ficado sem memória. Tente combinar menos ficheiros, ou ficheiros mais pequenos, de cada vez.',
-  compress_big_keep_going: "Arquivos grandes levam alguns minutos. Você pode mudar para outra aba — a compressão continua.",
   warn_many_images:     '⚠️ {n} imagens selecionadas — isso é muito para um único lote. O processamento pode ser lento ou usar bastante memória em dispositivos mais antigos.',
   warn_many_pages:      '⚠️ Documento de {n} páginas — as miniaturas podem demorar um pouco para carregar em dispositivos mais antigos. A rotação funciona normalmente mesmo assim.',
   warn_glossary_truncated: '⚠️ Demasiadas correspondências — apenas as primeiras {n} foram anotadas. Tente reduzir a sua lista de termos.',

@@ -116,6 +116,45 @@ await test('PDF→Word on a scan: the light runs the whole time, and the languag
   }
 });
 
+// The button's fill never stands still (owner, 2026-12-05): through the
+// language step the real percent stays put for tens of seconds; the fill
+// creeps on — up every second, never back, never 100 before the end
+await test('PDF→Word on a scan: the button\'s fill moves every second, never back, under 100 until done', async () => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await ctx.newPage();
+    await page.addInitScript(() => {
+      const orig = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = b => { if (b instanceof Blob && /officedocument/.test(b.type)) window.__res = b; return orig(b); };
+    });
+    await page.goto(`${BASE_URL}/pdf-to-word/`, { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', SCAN);
+    await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled
+      && /Output mode/.test(document.querySelector('#pdf2wordOptions')?.textContent || ''), null, { timeout: 60000 });
+    await page.evaluate(() => {
+      window.__fill = [];
+      setInterval(() => {
+        const b = document.querySelector('#mergeBtn');
+        if (!b.classList.contains('merge-btn--processing') || window.__res) return;
+        window.__fill.push([parseFloat(b.style.getPropertyValue('--fill-pct')) || 0, parseFloat(document.querySelector('#progressFill')?.style.width) || 0]);
+      }, 1000);
+    });
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.__res, null, { timeout: 180000 });
+    const fill = await page.evaluate(() => window.__fill);
+    if (fill.length < 6) throw new Error(`too few samples (${fill.length})`);
+    const back = fill.filter(([f], i) => i && f < fill[i - 1][0]).length;
+    const still = fill.filter(([f], i) => i && f === fill[i - 1][0]).length;
+    const realStill = fill.filter(([, r], i) => i && r === fill[i - 1][1]).length;
+    if (back) throw new Error(`the fill went back ${back} times`);
+    if (still) throw new Error(`the fill stood still in ${still} of ${fill.length} seconds (the real percent stood in ${realStill})`);
+    if (fill.some(([f]) => f >= 100)) throw new Error('100 % before the end');
+    if (!realStill) throw new Error('no step where the real percent stood still — the test proves nothing');
+  } finally {
+    await ctx.close();
+  }
+});
+
 await test('PDF→Word on a scan, a slow line: the language step counts the megabytes of the OCR models as they come', async () => {
   // two people in China left at "Finding the text's language… 10 %" after 70 s
   // and 20 min (Tool Leave, 2026-11-18): the models were downloading, the bar

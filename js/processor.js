@@ -425,11 +425,7 @@ export async function doProcess(currentTool, extraParams = {}) {
   if (compressAbort || excelRun) showCancelBtn();
   await _warmPdfLib();
   if (signal?.aborted || excelRun?.signal.aborted) return;
-  // a big compress: where people left, most did it in the first minute, at
-  // 0–10 % (Tool Leave, 30 days to 2026-12-05) — the hint says the wait is
-  // normal and that the tab may be left (work goes on hidden, #281)
-  const bigCompress = currentTool === 'compress' && filesSnapshot.some(f => f.size > 40 * 1048576);
-  startLongOpHint(12000, bigCompress ? 'compress_big_keep_going' : 'still_working', { toast: bigCompress });
+  startLongOpHint(12000);
   showCancelBtn();
 
   // ── Batch dispatch ──────────────────────────────────────────────
