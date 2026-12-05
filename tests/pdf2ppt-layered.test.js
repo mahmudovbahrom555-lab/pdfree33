@@ -251,6 +251,88 @@ test('a run already drawn as text (it has a colour) is not touched', () => {
   assert.equal(eraseUnpaintedRuns(img, [r], toPx), 0);
 });
 
+console.log('\nunmapped text — keep the source glyphs instead of drawing replacement boxes:');
+
+test('an unmapped Persian word keeps its whole run, while the next table cell stays editable', () => {
+  const runs = lineRunsForSlide(line([
+    item('رش\uFFFD\uFFFDته', 100, 70, { y: 500 }),
+    item('۱۳۹۸', 175, 30, { y: 500 }),
+  ]), [172]);
+  assert.equal(runs[0].preserve, true);
+  assert.equal(runs[1].preserve, undefined);
+  const { ctx, drawn } = fakeCtx();
+  const { restore } = captureText(ctx, (x, y) => [x, y], runs);
+  ctx.fillText('source word', 110, 500);
+  ctx.strokeText('source word', 110, 500);
+  ctx.fillText('source digit', 180, 500);
+  restore();
+  assert.deepEqual(drawn, ['source word', 'source word']);
+  assert.equal(runs[0].color, null);
+  assert.equal(runs[1].color, 'FF0000');
+  assert.deepEqual(groupRuns(runs).map(b => b.text), ['۱۳۹۸']);
+});
+
+test('unmapped text is never erased from a flat background or exported as styled text', () => {
+  const [r] = lineRunsForSlide(line([item('خط \uFFFD', 12, 28, { y: 12, fontSize: 8 })]));
+  r.color = null;
+  const img = picture((x, y) => ink(x, y) ? [20, 40, 160, 255] : [250, 250, 245, 255]);
+  const before = new Uint8ClampedArray(img.data);
+  assert.equal(eraseUnpaintedRuns(img, [r], toPx), 0);
+  assert.deepEqual(img.data, before);
+  assert.deepEqual(styledParts(r), []);
+});
+
+test('preserved text breaks paragraph grouping rather than letting neighbours jump over it', () => {
+  const good = run('first', 100, 500);
+  const bad = run('unmapped \uFFFD', 100, 490, { preserve: true, color: null });
+  const last = run('last', 100, 480);
+  assert.deepEqual(groupRuns([good, bad, last]).map(b => b.lines), [['first'], ['last']]);
+});
+
+test('capture tolerance cannot steal a preserved glyph at the edge of the next cell', () => {
+  const { ctx, drawn } = fakeCtx();
+  const bad = run('unmapped \uFFFD', 100, 500, { x1: 170, preserve: true });
+  const good = run('۱۳۹۸', 174, 500, { x1: 205 });
+  const { restore } = captureText(ctx, (x, y) => [x, y], [bad, good]);
+  ctx.fillText('source word edge', 171, 500);
+  ctx.fillText('source digit', 180, 500);
+  restore();
+  assert.deepEqual(drawn, ['source word edge']);
+  assert.equal(good.color, 'FF0000');
+});
+
+test('an overlapping OCR box cannot erase any preserved source text', () => {
+  const bad = { text: 'bad \uFFFD', x0: 25, x1: 45, y: 12, fontSize: 8, color: null, preserve: true };
+  const good = { text: 'word', x0: 12, x1: 30, y: 12, fontSize: 8, color: null };
+  const img = picture((x, y) => ink(x, y) ? [20, 40, 160, 255] : [250, 250, 245, 255]);
+  const before = new Uint8ClampedArray(img.data);
+  assert.equal(eraseUnpaintedRuns(img, [good, bad], toPx), 0);
+  assert.deepEqual(img.data, before);
+});
+
+test('touching text runs are preserved together so neighbouring glyphs cannot be clipped', () => {
+  const { ctx, drawn } = fakeCtx();
+  const bad = run('unmapped \uFFFD', 100, 500, { x1: 170, preserve: true });
+  const neighbour = run('overlapping descenders', 100, 486, { x1: 170 });
+  const separate = run('separate table cell', 200, 500, { x1: 300 });
+  const { restore } = captureText(ctx, (x, y) => [x, y], [bad, neighbour, separate]);
+  ctx.fillText('source word', 110, 500);
+  ctx.fillText('source neighbour', 110, 486);
+  ctx.fillText('source cell', 220, 500);
+  restore();
+  assert.equal(neighbour.preserve, true);
+  assert.equal(separate.preserve, undefined);
+  assert.deepEqual(drawn, ['source word', 'source neighbour']);
+});
+
+test('valid Arabic, Persian, Hebrew, CJK, Latin and astral characters stay editable', () => {
+  for (const text of ['العربية', 'فارسی ۱۳۹۸', 'עברית', '中文 日本語 한국어', 'Report 2026', '𠮷😀']) {
+    const [r] = lineRunsForSlide(line([item(text, 100, 100)]));
+    assert.equal(r.preserve, undefined, text);
+    assert.equal(styledParts(r).map(p => p.text).join(''), text);
+  }
+});
+
 console.log(`\n${'─'.repeat(40)}`);
 console.log(`Tests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);
 if (failed > 0) process.exit(1);
