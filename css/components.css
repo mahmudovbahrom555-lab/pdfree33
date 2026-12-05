@@ -6568,6 +6568,16 @@ body:not(.has-files) #heroChipsLabel { display: none !important; }
 }
 
 .qe-copies__button:disabled { opacity: .55; cursor: default; }
+/* The editor footer's other ways out (previous editor, personalized copies):
+   a step quieter than Save, still 44 px to tap — they were bolder than Save */
+.qe-copies__button--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--green-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .qe-copies__button:focus-visible,
 .qe-find input:focus-visible,
 .qe-copies :is(textarea, select, input[type="text"]):focus-visible {
@@ -6628,7 +6638,9 @@ body:not(.has-files) #heroChipsLabel { display: none !important; }
 .qe-mode-switch [role="status"]:empty { margin: 0; }
 .qe-find { display: grid; gap: 8px; margin-block-end: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .qe-find__title { margin: 0; font-size: 16px; color: var(--text); }
-.qe-find__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 8px; }
+/* Side by side only where each field gets ~240 px: on a phone two 160 px
+   fields cut a Chinese phrase after 6 characters (2026-12-06) */
+.qe-find__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; }
 .qe-find__fields label { display: grid; align-content: end; gap: 4px; min-width: 0; font-size: 13px; color: var(--text); }
 .qe-find input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 16px; }
 .qe-find__actions { display: flex; flex-wrap: wrap; gap: 8px; }
