@@ -176,16 +176,18 @@ await test('placements: a page-by-page callback for the progress bar', async () 
   assert(seen.join() === '1/3,2/3,3/3', seen.join());
 });
 
-await test('placements: page content the browser\'s zlib refuses (bytes after the end) is read by pdf-lib, as before', async () => {
+await test('placements: page content the browser\'s zlib refuses (a wrong checksum) is read by pdf-lib, as before', async () => {
   const pdf = await PDFDocument.create();
   const img = cmykImage(pdf, 64, 64, photo(64, 64));
   const page = pdf.addPage([600, 800]);
   page.node.set(PDFName.of('Resources'), pdf.context.obj({ XObject: { Im0: img } }));
   const ops = deflateSync(new TextEncoder().encode('q 144 0 0 72 0 0 cm /Im0 Do Q'));
-  const junk = new Uint8Array(ops.length + 3); junk.set(ops); junk.set([0x0d, 0x0a, 0x20], ops.length);
-  page.node.set(PDFName.of('Contents'), pdf.context.register(PDFRawStream.of(pdf.context.obj({ Filter: 'FlateDecode' }), junk)));
+  // the Adler-32 at the end made wrong: zlib checks it (Node 20 and 26, Chromium), pdf-lib does not.
+  // (Bytes after the end don't do: Node 20 takes them — and gives pdf-lib's bytes.)
+  const bad = Uint8Array.from(ops); bad[bad.length - 1] ^= 0xff;
+  page.node.set(PDFName.of('Contents'), pdf.context.register(PDFRawStream.of(pdf.context.obj({ Filter: 'FlateDecode' }), bad)));
   let refused = false;
-  try { await new Response(new Blob([junk]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); } catch { refused = true; }
+  try { await new Response(new Blob([bad]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); } catch { refused = true; }
   assert(refused, 'the native inflate took it: this test no longer tests the fallback');
   const p = (await D._cmykdPlacements(pdf)).minInch.get(img.tag);
   assert(p && Math.abs(p.inchX - 2) < 1e-9 && Math.abs(p.inchY - 1) < 1e-9, JSON.stringify(p));
