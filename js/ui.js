@@ -69,13 +69,16 @@ export function hideProgress() {
 
 let _slowTimer = null;
 
-/** Starts a timer; after delayMs shows "Still working…" below the progress bar */
-export function startLongOpHint(delayMs = 12000) {
+/** Starts a timer; after delayMs shows "Still working…" (or the given message)
+ *  below the progress bar — and, with toast, in a toast too: below the options
+ *  the hint is out of sight behind the sticky button (a big compress, 2026-12-05) */
+export function startLongOpHint(delayMs = 12000, key = 'still_working', { toast = false } = {}) {
   clearLongOpHint();
   _slowTimer = setTimeout(() => {
+    if (toast) showToast(t(key), 10000);
     const el = id('slowHint');
     if (!el) return;
-    el.textContent = t('still_working');
+    el.textContent = t(key);
     el.style.display = 'block';
   }, delayMs);
 }

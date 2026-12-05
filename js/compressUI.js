@@ -282,10 +282,6 @@ export function initCompressOptions(file) {
     return;
   }
 
-  if (file.size > 40 * 1024 * 1024) {
-    showToast(t('warn_compress_large', { size: fmtSize(file.size) }), 7000);
-  }
-
   _lastScan = null;
 
   // Restore saved settings once per tool session — NOT on every file add,

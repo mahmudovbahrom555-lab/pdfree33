@@ -285,7 +285,7 @@ window.PDFREE_LOCALE = {
   preset_remember_sub:         'Wir verwenden diese Einstellungen nächstes Mal — kein Konto nötig.',
   preset_remember_sub_protect: 'Wir merken uns deine Berechtigungen für nächstes Mal — niemals dein Passwort.',
   err_merge_timeout:    '⏱ Zusammenführen abgebrochen — der Browser hatte möglicherweise nicht genug Speicher. Versuche es mit weniger oder kleineren Dateien.',
-  warn_compress_large:  '⚠️ Große Datei ({size}) — Komprimierung kann 1–2 Minuten dauern. Der Browser verarbeitet alles lokal im Arbeitsspeicher.',
+  compress_big_keep_going: "Große Dateien brauchen ein paar Minuten. Sie können zu einem anderen Tab wechseln — die Komprimierung läuft weiter.",
   warn_many_images:     '⚠️ {n} Bilder ausgewählt — das ist viel für einen Durchgang. Die Verarbeitung kann langsam sein oder auf älteren Geräten viel Speicher benötigen.',
   warn_many_pages:      '⚠️ {n}-seitiges Dokument — Miniaturansichten können auf älteren Geräten etwas dauern. Die Drehung funktioniert trotzdem einwandfrei.',
   warn_glossary_truncated: '⚠️ Zu viele Treffer — nur die ersten {n} wurden mit einer Definition versehen. Versuche, deine Begriffsliste einzugrenzen.',
