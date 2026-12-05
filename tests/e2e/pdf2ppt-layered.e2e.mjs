@@ -293,7 +293,7 @@ try {
         });
         await page.goto(BASE_URL + '/pdf-to-powerpoint/', { waitUntil: 'load' });
         await page.setInputFiles('#fileInput', path.join(__dirname, '..', 'fixtures', 'pdf2ppt', 'unmapped-persian.pdf'));
-        await page.waitForSelector('input[name="p2pMode"][value="text"]', { timeout: 30000 });
+        await page.waitForSelector('input[name="p2pMode"][value="text"]', { state: 'attached', timeout: 30000 });
         await page.click('#mergeBtn');
         await page.waitForFunction(() => window.__pptx, null, { timeout: 120000 });
         const result = await page.evaluate(async () => {
