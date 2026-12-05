@@ -60,6 +60,19 @@ export function isLargeDevice(nav = globalThis.navigator) {
   return (nav?.deviceMemory ?? 0) >= 8 && nav?.userAgentData?.mobile === false;
 }
 
+// Images Compress works on at once, each on a worker of its own (js/cmykD.js):
+// 4 with 8+ cores and 8 GB; 2 with 4+ cores when the browser doesn't say its
+// memory (Safari, Firefox); 1 — as before — on a phone, under 4 cores, or
+// under 8 GB. Images at once cost memory: up to +230 MB at the peak on an
+// 8 GB desktop, +140 MB with 2 (2026-12-05); a phone or a 4 GB laptop is
+// where Compress already runs short, so they stay one image after another.
+export function imageLanes(nav = globalThis.navigator) {
+  if (!nav || /Mobi|Android/i.test(nav.userAgent ?? '') || nav.userAgentData?.mobile) return 1;
+  const cores = nav.hardwareConcurrency ?? 0, mem = nav.deviceMemory;
+  if (mem !== undefined && mem < 8) return 1;
+  return cores >= 8 && mem >= 8 ? 4 : cores >= 4 ? 2 : 1;
+}
+
 export function maxFileMb(tool, nav = globalThis.navigator) {
   return (isLargeDevice(nav) && LARGE[tool]) || BASE[tool] || DEFAULT_MB;
 }
