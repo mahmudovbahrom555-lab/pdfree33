@@ -158,7 +158,8 @@ const _cmykdMul = (m, n) => [
 // took on a 288 MB textbook (932 MB of page content), the native one 1.7 s
 // (2026-12-05). A valid zlib stream has one inflated form, so the bytes are the
 // same; whatever the browser refuses (other filters, parameters, a truncated
-// stream, a wrong checksum, bytes after the end) is read by pdf-lib as before.
+// stream, a wrong checksum) is read by pdf-lib as before. Bytes after the end:
+// some take them (Node 20), some refuse (Node 26) — pdf-lib's bytes either way.
 async function _cmykdInflate(stream, lookup) {
   const { PDFName, PDFArray, decodePDFRawStream } = PDFLib;
   let f = lookup(stream.dict.get(PDFName.of('Filter')));
