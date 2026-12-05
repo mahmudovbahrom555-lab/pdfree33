@@ -39,11 +39,15 @@ export function showToast(message, duration = 3000, onClick = null) {
  * @param {string} [label]
  */
 export function setProgress(percent, label = '') {
-  // Drives .merge-btn--processing's own fill (css/components.css) — real
-  // percent, not a timer, so the button's fill and the thin bar below it
-  // always agree.
-  const mergeBtn = id('mergeBtn');
-  if (mergeBtn) mergeBtn.style.setProperty('--fill-pct', percent + '%');
+  // the button's fill follows the real percent and creeps on between steps
+  // (_creepButton); the thin bar below it shows the real percent itself
+  if (percent >= 100) { _btnReal = _btnShown = 100; _stopCreep(); _paintButton(); }
+  else {
+    _btnReal = percent;
+    _btnShown = Math.max(_btnShown, percent);
+    _paintButton();
+    _startCreep();
+  }
 
   const bar  = id('progressBar');
   const fill = id('progressFill');
@@ -61,24 +65,49 @@ export function hideProgress() {
   hide('progressBar');
   hide('progressLabel');
   id('progressFill').style.width = '0%';
-  id('mergeBtn')?.style.setProperty('--fill-pct', '0%');
+  _resetButtonFill();
   clearLongOpHint();
+}
+
+// ── The button's fill keeps moving ─────────────────────────
+// A tool's real percent stands still for long steps — a big file's pages
+// read, its streams repacked (24 s at 68 % on a 288 MB textbook), a scan's
+// language found — and most people who left a big compress did it in its
+// first minute, at 0–10 % (2026-12-05). The button's fill and its bright
+// edge go on moving (owner, 2026-12-05): toward a little past the real
+// percent, then on toward 99, slower the closer they get but never still —
+// never back, never to 100 before the work is done.
+let _btnReal = 0, _btnShown = 0, _creep = null;
+function _paintButton() {
+  id('mergeBtn')?.style.setProperty('--fill-pct', _btnShown.toFixed(2) + '%');
+}
+function _creepButton() {
+  if (!id('mergeBtn')?.classList.contains('merge-btn--processing')) { _stopCreep(); return; }
+  // a step at least as big as a slow, steady crawl toward 99 (about 0.3 %
+  // a second at 75 %): near its target the fill still visibly moves
+  const ahead = Math.min(99, _btnReal + Math.max(4, (100 - _btnReal) * 0.25));
+  _btnShown = Math.min(99, _btnShown + Math.max((ahead - _btnShown) * 0.04, (99 - _btnShown) * 0.004));
+  _paintButton();
+}
+function _startCreep() { _creep ??= setInterval(_creepButton, 300); }
+function _stopCreep() { clearInterval(_creep); _creep = null; }
+function _resetButtonFill() {
+  _stopCreep();
+  _btnReal = _btnShown = 0;
+  _paintButton();
 }
 
 // ── Long-operation hint ────────────────────────────────────
 
 let _slowTimer = null;
 
-/** Starts a timer; after delayMs shows "Still working…" (or the given message)
- *  below the progress bar — and, with toast, in a toast too: below the options
- *  the hint is out of sight behind the sticky button (a big compress, 2026-12-05) */
-export function startLongOpHint(delayMs = 12000, key = 'still_working', { toast = false } = {}) {
+/** Starts a timer; after delayMs shows "Still working…" below the progress bar */
+export function startLongOpHint(delayMs = 12000) {
   clearLongOpHint();
   _slowTimer = setTimeout(() => {
-    if (toast) showToast(t(key), 10000);
     const el = id('slowHint');
     if (!el) return;
-    el.textContent = t(key);
+    el.textContent = t('still_working');
     el.style.display = 'block';
   }, delayMs);
 }
@@ -132,8 +161,9 @@ export function setButtonProcessing() {
   if (!btn) return;
   btn.disabled = true;
   btn.textContent = t('btn_processing');
-  btn.style.setProperty('--fill-pct', '0%');
   btn.classList.add('merge-btn--processing');
+  _resetButtonFill();
+  _startCreep();
 }
 
 /**
@@ -145,7 +175,7 @@ export function setButtonReady(label) {
   btn.disabled = false;
   btn.textContent = label;
   btn.classList.remove('merge-btn--processing');
-  btn.style.setProperty('--fill-pct', '0%');
+  _resetButtonFill();
 }
 
 /**

@@ -284,6 +284,44 @@ for (const tool of ['/pdf2jpg/', '/clean-scan/']) {
     if (!blob) throw new Error(`no output; toast: "${toast}"`);
   });
 }
+// Damaged files are counted, for a repair to come (owner, 2026-12-05): a
+// restricted file qpdf can't open, a password, a ".pdf" that isn't one —
+// each stopped with its message, each now a Tool Notice (they sent nothing)
+async function noticesFor(tool, file) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const notices = [];
+  try {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    await page.route('**/api/analytics', r => { const d = JSON.parse(r.request().postData()); if (d.event === 'Tool Notice') notices.push(d.props.notice); r.fulfill({ status: 200, body: 'OK' }); });
+    await page.goto(`${BASE_URL}${tool}`, { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', file);
+    await page.waitForTimeout(4000);
+    if (await page.locator('#fileList .file-item').count()) {
+      await page.click('#mergeBtn');
+      await page.waitForFunction(() => document.querySelector('#toast.show'), null, { timeout: 60000 });
+    }
+    await page.waitForTimeout(1000);
+    return notices;
+  } finally { await context.close(); }
+}
+await test('counted: a damaged restricted PDF (file_damaged_encrypted, then blocked_restrictions on Compress)', async () => {
+  const n = await noticesFor('/compress-pdf/', DAMAGED);
+  if (!n.includes('file_damaged_encrypted') || !n.includes('blocked_restrictions')) throw new Error(JSON.stringify(n));
+});
+await test('counted: a password-protected PDF on Compress (blocked_password)', async () => {
+  const n = await noticesFor('/compress-pdf/', Object.values(USER_PW_FILES)[0]);
+  if (!n.includes('blocked_password')) throw new Error(JSON.stringify(n));
+});
+await test('counted: a ".pdf" that is no PDF (file_damaged_not_pdf)', async () => {
+  const junk = path.join(os.tmpdir(), `pdfree-junk-${process.pid}.pdf`);
+  fs.writeFileSync(junk, Buffer.from('this is not a pdf at all, just text\n'.repeat(40)));
+  try {
+    const n = await noticesFor('/compress-pdf/', junk);
+    if (!n.includes('file_damaged_not_pdf')) throw new Error(JSON.stringify(n));
+  } finally { fs.rmSync(junk, { force: true }); }
+});
+
 fs.rmSync(DAMAGED, { force: true });
 fs.rmSync(LINEAR, { force: true });
 

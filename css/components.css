@@ -381,8 +381,9 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
    shimmer-only) specifically for being unmissable within the first
    ~200ms after click without feeling harsh.
 
-   ::before is the fill itself (driven by --fill-pct, set from
-   setProgress()'s real percent — not a fake timer, unlike the mockup).
+   ::before is the fill itself (driven by --fill-pct: setProgress()'s real
+   percent, crept on between steps so it never stands still — js/ui.js
+   _creepButton, 2026-12-05).
    ::after is a 3px bright line at the fill's leading edge with its own
    glow, the strongest "something is actively moving" cue. Both sit at
    z-index:-1 so the button's own text/icon always paints on top —

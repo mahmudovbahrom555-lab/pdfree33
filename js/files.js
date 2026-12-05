@@ -268,6 +268,8 @@ function _afterAdd(added) {
         import('./ui.js').then(({ showToast }) =>
           showToast(t('not_valid_pdf', { name: f.name }), 5000)
         );
+        // damaged files are counted, for a repair to come (owner, 2026-12-05)
+        trackToolNotice(_currentTool, 'file_damaged_not_pdf');
         removeFile(selectedFiles.indexOf(f));
         return;
       }
@@ -300,6 +302,7 @@ function _afterAdd(added) {
             // unopenable and called it a success (9 of them, 2026-10-30) —
             // they stop now (app.js); the ones reading through pdf.js go on.
             f._decryptFailed = true;
+            trackToolNotice(_currentTool, 'file_damaged_encrypted');
           }
         } catch (err) {
           // qpdf out of memory (a stream over ~4.5 MB): no verdict on the
@@ -309,7 +312,7 @@ function _afterAdd(added) {
           // Any other qpdf failure (QPDF_FAILED, C33) is no verdict either.
           if (err?.message === 'QPDF_OUT_OF_MEMORY' || err?.message === 'QPDF_FAILED') {
             if (await _pdfjsNeedsPassword(f)) f._needsPassword = true;
-            else f._decryptFailed = true;
+            else { f._decryptFailed = true; trackToolNotice(_currentTool, 'file_damaged_encrypted'); }
           }
         }
         // Re-init tool options either way — the first init ran before this
