@@ -14,7 +14,7 @@
       "@type": "HowToStep",
       "position": 2,
       "name": "Choose an output mode and slide quality",
-      "text": "Pick Editable text (default) or Image, then Compact, Balanced, or High quality depending on your needs."
+      "text": "Pick Editable text (default) or Image, then Compact, Balanced, or High quality. In Editable text, lines whose characters cannot be read stay in the page image, and the result tells you when this happens."
     },
     {
       "@type": "HowToStep",

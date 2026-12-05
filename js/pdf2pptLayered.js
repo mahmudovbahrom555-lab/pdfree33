@@ -43,7 +43,27 @@ export function captureText(ctx, toPdf, runs) {
   // page's own glyphs under it stay drawn — a broken text layer's caption came
   // back as "place Cen rg for Arts?" in white over the photo — and it stays
   // invisible
-  const votes = new Map(runs.filter(r => !r.partial).map(r => [r, new Map()]));
+  // A missing ToUnicode entry is not a letter to redraw. Keep that run's
+  // original glyphs in the picture; neither capture nor inpainting may erase
+  // them. This is local to PowerPoint: the shared readers are unchanged.
+  const kept = runs.filter(r => r.preserve);
+  // Ascenders, descenders and Nastaliq joining pieces can cross the next
+  // run's box. Preserve touching runs together: stripping a neighbour must
+  // not clip the original ink, or leave half a word beside replacement text.
+  // No work (and no changed flags) on an ordinary page with readable text.
+  for (let i = 0; i < kept.length; i++) {
+    const k = kept[i], ks = k.fontSize;
+    for (const r of runs) {
+      if (r.preserve) continue;
+      const fs = r.fontSize;
+      if (k.x0 - 0.1 * ks < r.x1 + 0.1 * fs && k.x1 + 0.1 * ks > r.x0 - 0.1 * fs &&
+        k.y - 0.3 * ks < r.y + fs && k.y + ks > r.y - 0.3 * fs) {
+        r.preserve = true;
+        kept.push(r);
+      }
+    }
+  }
+  const votes = new Map(runs.filter(r => !r.partial && !r.preserve).map(r => [r, new Map()]));
   const live = [...votes.keys()];
   // glyphs filled and glyphs outlined per run: a font with no bold face is
   // made bold by drawing it filled AND stroked (Word, WPS) — a Chinese
@@ -56,7 +76,12 @@ export function captureText(ctx, toPdf, runs) {
       const [px, py] = toPdf(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
       const run = live.find(r => px >= r.x0 - 0.3 * r.fontSize && px <= r.x1 + 0.3 * r.fontSize &&
         Math.abs(py - r.y) <= 0.35 * r.fontSize);
-      if (run) {
+      // The capture tolerance can reach into the next table cell. A glyph
+      // closer to a preserved run belongs to the picture, not its neighbour.
+      const distance = r => Math.max(r.x0 - px, 0, px - r.x1);
+      const keep = run && kept.some(r => Math.abs(py - r.y) <= 0.35 * r.fontSize &&
+        distance(r) <= distance(run));
+      if (run && !keep) {
         const fs = run.fontSize;
         const item = run.pieces?.filter(p => p.item.str.trim())
           .find(p => px >= p.item.x - 0.1 * fs && px <= _right(p.item) + 0.1 * fs)?.item;
@@ -146,6 +171,7 @@ export function lineRunsForSlide(line, cuts = []) {
       fontFace: inside.find(it => it.fontFamily)?.fontFamily,
       rtl: _RTL_RE.test(text),
       partial: inside.some(it => it.partial),   // OCR left words out (pdf2wordOcr)
+      ...(text.includes('\uFFFD') ? { preserve: true } : {}),
       ...(inside.some(it => it.conf !== undefined) ? { ocrConf: Math.min(...inside.map(it => it.conf ?? 100)) } : {}),
       pieces,
     };
@@ -185,6 +211,7 @@ function _symbolBullets(text) {
  */
 export function groupRuns(runs, grids = []) {
   const sorted = [...runs].sort((a, b) => b.y - a.y || a.x0 - b.x0);
+  const kept = runs.filter(r => r.preserve);
   // a table's row rule between two lines: each cell is a box of its own — a
   // Chinese table's columns were one box each, its rows read column by column
   const ruledBetween = (a, b) => grids.some(g => a.x0 >= g.x - 2 && a.x1 <= g.x + g.w + 2 &&
@@ -192,7 +219,7 @@ export function groupRuns(runs, grids = []) {
   const blocks = [];
   const used = new Set();
   for (const r of sorted) {
-    if (used.has(r)) continue;
+    if (used.has(r) || r.preserve) continue;
     const block = { ...r, lines: [r.text], runs: [r], pitch: null };
     used.add(r);
     // how the lines line up — fixed by the first pair, held by every next
@@ -202,10 +229,13 @@ export function groupRuns(runs, grids = []) {
     let last = r;
     for (;;) {
       const fs = last.fontSize;
-      const next = sorted.find(n => !used.has(n) && n.y < last.y && last.y - n.y <= 2 * fs &&
+      const next = sorted.find(n => !used.has(n) && !n.preserve && n.y < last.y && last.y - n.y <= 2 * fs &&
         Math.abs(n.fontSize - fs) <= 0.1 * fs && n.color === last.color && n.bold === last.bold &&
         n.rtl === last.rtl && (align ? _aligned(align, r, n, fs) : _alignOf(r, n, fs)) && !ruledBetween(last, n));
       if (!next) break;
+      // Do not join the lines on either side of a line kept in the picture:
+      // a larger paragraph box would cover it or move its neighbours.
+      if (kept.some(k => k.y < last.y && k.y > next.y && k.x0 < next.x1 && k.x1 > next.x0)) break;
       const pitch = last.y - next.y;
       if (pitch < 0.8 * fs || (block.pitch && Math.abs(pitch - block.pitch) > 0.15 * fs)) break;
       align = align ?? _alignOf(r, next, fs);
@@ -292,8 +322,14 @@ export function eraseUnpaintedRuns(img, runs, toPx) {
     // a run of a line whose OCR dropped unsure words is a guess: it doesn't
     // replace what the picture shows ("place Cen rg for Arts?" for a caption
     // of 8 words)
-    if (run.color !== null || run.partial || !_sureEnough(run)) continue;
+    if (run.color !== null || run.partial || run.preserve || !_sureEnough(run)) continue;
     const fs = run.fontSize;
+    // A neighbouring OCR box can overlap a source line. Keep both pictures
+    // rather than erasing any part of a run whose letters could not be read.
+    if (runs.some(k => k.preserve && k.x0 - 0.1 * k.fontSize < run.x1 + 0.1 * fs &&
+      k.x1 + 0.1 * k.fontSize > run.x0 - 0.1 * fs &&
+      k.y - 0.3 * k.fontSize < run.y + 0.95 * fs &&
+      k.y + 0.95 * k.fontSize > run.y - 0.3 * fs)) continue;
     const [ax, ay] = toPx(run.x0 - 0.1 * fs, run.y + 0.95 * fs);
     const [bx, by] = toPx(run.x1 + 0.1 * fs, run.y - 0.3 * fs);
     const x0 = Math.max(0, Math.floor(Math.min(ax, bx))), x1 = Math.min(width - 1, Math.ceil(Math.max(ax, bx)));
@@ -347,6 +383,7 @@ function _median(values) {
  * run's text has them.
  */
 export function styledParts(run) {
+  if (run.preserve) return [];
   const parts = [];
   for (const piece of run.pieces || [{ item: run, text: run.text }]) {
     const { item } = piece;

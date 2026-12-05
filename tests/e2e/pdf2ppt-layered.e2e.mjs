@@ -277,6 +277,55 @@ try {
 } finally {
   await browser3.close();
 }
+
+// An unknown ToUnicode character must not replace correctly drawn glyphs.
+// Same actual conversion in desktop/mobile, light/dark; the source PDF is
+// synthetic (make-unmapped.mjs), not a user document.
+const browser4 = await chromium.launch();
+try {
+  for (const [width, colorScheme] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']]) {
+    await test(`unmapped Persian glyphs stay in the source image (${width}px, ${colorScheme})`, async () => {
+      const context = await browser4.newContext({ viewport: { width, height: 900 }, colorScheme, serviceWorkers: 'block' });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(() => {
+          document.addEventListener('pdfree:success', e => { if (e.detail.tool === 'pdf2ppt') window.__pptx = e.detail.blob; });
+        });
+        await page.goto(BASE_URL + '/pdf-to-powerpoint/', { waitUntil: 'load' });
+        await page.setInputFiles('#fileInput', path.join(__dirname, '..', 'fixtures', 'pdf2ppt', 'unmapped-persian.pdf'));
+        await page.waitForSelector('input[name="p2pMode"][value="text"]', { state: 'attached', timeout: 30000 });
+        await page.click('#mergeBtn');
+        await page.waitForFunction(() => window.__pptx, null, { timeout: 120000 });
+        const result = await page.evaluate(async () => {
+          const zip = await window.JSZip.loadAsync(await window.__pptx.arrayBuffer());
+          const xml = await zip.file('ppt/slides/slide1.xml').async('string');
+          const rels = await zip.file('ppt/slides/_rels/slide1.xml.rels').async('string');
+          const media = rels.match(/Target="\.\.\/media\/([^\"]+)"/)?.[1];
+          const img = await createImageBitmap(await zip.file('ppt/media/' + media).async('blob'));
+          const canvas = new OffscreenCanvas(img.width, img.height), ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const scale = img.width / 600;
+          // The Persian line's ink survives in the picture; an unrelated
+          // valid line is still represented by real editable text.
+          const pixels = ctx.getImageData(Math.round(280 * scale), Math.round(120 * scale),
+            Math.round(300 * scale), Math.round(45 * scale)).data;
+          let ink = 0;
+          for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 150 && pixels[i + 1] < 150 && pixels[i + 2] < 150) ink++;
+          return { xml, ink, notice: document.querySelector('#successDesc').textContent };
+        });
+        assert.ok(result.ink > 100, `source ink lost: ${result.ink}`);
+        assert.doesNotMatch(result.xml, /\uFFFD/);
+        assert.match(result.xml, /Keep this line editable 2026/);
+        assert.match(result.xml, /Normal text below the preserved line/);
+        assert.match(result.notice, /Slides affected: 1.*not editable/);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+} finally {
+  await browser4.close();
+}
 console.log(`\n${'─'.repeat(40)}`);
 console.log(`Tests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);
 if (failed > 0) process.exit(1);

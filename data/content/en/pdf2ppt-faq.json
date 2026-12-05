@@ -20,7 +20,7 @@
     "name": "Can I edit the text on the slides after converting?",
     "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes — with Editable text, the default mode, the slide keeps the page's look — photos, charts and table lines included — and all of its text becomes real, editable text boxes in the same place, size and colour; text on scanned pages is read with OCR. In Image mode each slide is one picture of the page and its text is not editable. For a fully editable document, use PDF to Word."
+      "text": "Yes — with Editable text, the default mode, readable text becomes editable text boxes over the page’s photos, charts and table lines. If a line contains unreadable characters, it stays in the original page image instead of becoming broken text. The result reports how many slides contain such text; that text is not editable. Text on scanned pages is read with OCR. In Image mode each slide is a picture and its text is not editable."
     }
   },
   {

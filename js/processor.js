@@ -5394,6 +5394,7 @@ async function _runPdf2Ppt(filesSnapshot, { dpi = 150, mode = 'text' } = {}) {
   // image in memory until write()).
   const quality = pageCount > 300 ? 0.60 : pageCount > 150 ? 0.72 : 0.85;
   const scale   = dpi / 72;
+  let preservedTextPages = 0;
 
   // "Editable text": every page's text lines, read once up front by
   // pdf2word's own page-data pass (right-to-left order, CJK fixes, form field
@@ -5442,6 +5443,7 @@ async function _runPdf2Ppt(filesSnapshot, { dpi = 150, mode = 'text' } = {}) {
       // as text boxes (js/pdf2pptLayered.js) — a rotated page stays a picture
       const pd = mode === 'text' && textPageData && viewport.rotation === 0 ? textPageData[p - 1] : null;
       const runs = pd ? pd.lines.flatMap(ln => lineRunsForSlide(ln, cutsForLine(ln, pd.borderGrids || []))) : [];
+      if (runs.some(r => r.preserve)) preservedTextPages++;
       const capture = runs.length ? captureText(ctx, (x, y) => viewport.convertToPdfPoint(x, y), runs) : null;
       try {
         await page.render({ canvasContext: ctx, viewport }).promise;
@@ -5583,7 +5585,8 @@ async function _runPdf2Ppt(filesSnapshot, { dpi = 150, mode = 'text' } = {}) {
   const blob = await repairSplitSurrogates(await pptx.write({ outputType: 'blob' }), window.JSZip);
   const baseName = file.name.replace(/\.pdf$/i, '');
   const filename = `${baseName}.pptx`;
-  const desc = `${pageCount} slide${pageCount !== 1 ? 's' : ''} · ${fmtSize(blob.size)}`;
+  const desc = `${pageCount} slide${pageCount !== 1 ? 's' : ''} · ${fmtSize(blob.size)}` +
+    (preservedTextPages ? ` · ${t('p2p_preserved_text', { n: preservedTextPages })}` : '');
 
   isProcessing = false;
   setFilesLocked(false);
