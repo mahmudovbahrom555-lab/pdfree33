@@ -1245,6 +1245,41 @@ await test('in place on a phone: no sideways page scroll, a tap reaches the line
   }
 });
 
+// 2026-12-06 (queue item 5): on a phone the find and replace fields stood side
+// by side at ~160 px and cut a Chinese phrase after 6 characters; the previous
+// editor and personalized copies were bolder buttons than Save. On a desktop
+// the fields stay side by side.
+for (const [width, height, sideBySide] of [[390, 664, false], [1440, 900, true]]) {
+  await test(`find & replace at ${width} px: fields ${sideBySide ? 'side by side' : 'one under the other, full width'}; Save outweighs the other ways out`, async () => {
+    const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
+    try {
+      await page.goto(`${BASE_URL}/zh/kuaisu-bianji-pdf/`);
+      await page.waitForSelector('#fileInput', { state: 'attached' });
+      await page.setInputFiles('#fileInput', EXTRACTABLE_PDF);
+      await page.waitForSelector('.qe-modal--open [data-find-text]', { timeout: 30000 });
+      const m = await page.evaluate(() => {
+        const box = s => document.querySelector(s).getBoundingClientRect();
+        const style = s => getComputedStyle(document.querySelector(s));
+        const form = box('[data-find]'), find = box('[data-find-text]'), replace = box('[data-replace-text]');
+        return {
+          sameRow: Math.abs(find.top - replace.top) < 2, findShare: find.width / form.width,
+          quiet: ['#qeUseRebuild', '[data-copies-toggle]'].map(s => ({ bg: style(s).backgroundColor, weight: +style(s).fontWeight, h: box(s).height })),
+          saveWeight: +style('#qeModalSaveBtn').fontWeight,
+        };
+      });
+      expect(m.sameRow).toBe(sideBySide);
+      if (!sideBySide && !(m.findShare > 0.8)) throw new Error(`find field ${Math.round(m.findShare * 100)} % of the form`);
+      for (const q of m.quiet) {
+        expect(q.bg).toBe('rgba(0, 0, 0, 0)');
+        if (!(q.weight <= m.saveWeight)) throw new Error(`a secondary button weighs ${q.weight}, Save ${m.saveWeight}`);
+        if (!(q.h >= 44)) throw new Error(`tap target ${q.h} px`);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+}
+
 await browser.close();
 
 console.log(`\n${'─'.repeat(40)}\nTests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);

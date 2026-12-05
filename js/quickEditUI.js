@@ -521,7 +521,7 @@ async function _openModal(docContainer, originalOnly = false) {
         </section>
       </div>
       <div class="qe-modal__footer"${originalOnly ? ' hidden' : ''}>
-        <button type="button" class="qe-copies__button" data-copies-toggle aria-expanded="false" aria-controls="qeCopies">${copyText('Create personalized copies', '生成个性化副本')}</button>
+        <button type="button" class="qe-copies__button qe-copies__button--quiet" data-copies-toggle aria-expanded="false" aria-controls="qeCopies">${copyText('Create personalized copies', '生成个性化副本')}</button>
         <button type="button" class="merge-btn" id="qeModalSaveBtn" style="position:static;margin-top:0;">${esc(t('quickedit_save_btn'))}</button>
       </div>
     </div>`;
@@ -560,7 +560,7 @@ async function _openModal(docContainer, originalOnly = false) {
     const rebuild = document.createElement('button');
     rebuild.type = 'button';
     rebuild.id = 'qeUseRebuild';
-    rebuild.className = 'qe-copies__button';
+    rebuild.className = 'qe-copies__button qe-copies__button--quiet';
     rebuild.textContent = t('quickedit_use_rebuild');
     rebuild.title = t('quickedit_use_rebuild_title');
     rebuild.addEventListener('click', () => void _switchToRebuild());
