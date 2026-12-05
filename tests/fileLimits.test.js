@@ -3,7 +3,7 @@
 // Run: node tests/fileLimits.test.js
 
 import { strict as assert } from 'assert';
-import { maxFileMb } from '../js/fileLimits.js';
+import { maxFileMb, imageLanes } from '../js/fileLimits.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -79,6 +79,26 @@ test('an unmeasured nup tool keeps its BASE cap on a large desktop', () => {
 
 test('an unknown tool falls back to 200 MB', () => {
   assert.equal(maxFileMb('someNewTool', safari), 200);
+});
+
+console.log('\nfileLimits.js — imageLanes (Compress images at once):');
+
+test('a phone, or a weak machine: one image at a time', () => {
+  assert.equal(imageLanes({ hardwareConcurrency: 8, deviceMemory: 8, userAgent: 'Mozilla/5.0 (Linux; Android 14) Mobile' }), 1);
+  assert.equal(imageLanes({ hardwareConcurrency: 8, deviceMemory: 8, userAgentData: { mobile: true } }), 1);
+  assert.equal(imageLanes({ hardwareConcurrency: 6, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile' }), 1);
+  assert.equal(imageLanes({ hardwareConcurrency: 2, deviceMemory: 8 }), 1);
+  assert.equal(imageLanes({ hardwareConcurrency: 8, deviceMemory: 2 }), 1);
+  assert.equal(imageLanes(null), 1);   // no navigator at all
+});
+
+test('a desktop: 4 with 8+ cores and 8 GB; 2 with 4+ cores when memory is not said; under 8 GB, 1', () => {
+  assert.equal(imageLanes({ hardwareConcurrency: 8, deviceMemory: 8, userAgentData: { mobile: false } }), 4);
+  assert.equal(imageLanes({ hardwareConcurrency: 4, deviceMemory: 8 }), 2);
+  assert.equal(imageLanes({ hardwareConcurrency: 10 }), 2);   // Safari, Firefox: no deviceMemory
+  assert.equal(imageLanes({ hardwareConcurrency: 4 }), 2);
+  assert.equal(imageLanes({ hardwareConcurrency: 8, deviceMemory: 4 }), 1);
+  assert.equal(imageLanes({ hardwareConcurrency: 16, deviceMemory: 2 }), 1);
 });
 
 console.log(`\n${'─'.repeat(40)}`);

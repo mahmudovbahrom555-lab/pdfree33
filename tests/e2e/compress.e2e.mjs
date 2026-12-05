@@ -1258,6 +1258,56 @@ await test('a file over 40 MB: no warning toast when it is added', async () => {
   } finally { await context.close(); }
 });
 
+// 2026-12-05: images one after another took 24 of the 28 s of an 83 MB scanned
+// book. On a desktop with the cores and the memory they are worked on at once,
+// each on a js/cmykdPoolWorker.js — and the file must be the one it was.
+await test('images worked on at once on 8 cores: the pool workers start, and every image is the same as one at a time', async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const jpg = fs.readFileSync(new URL('../fixtures/placed/rgb-1200x800.jpg', import.meta.url));
+  for (let k = 0; k < 6; k++) {
+    const img = doc.context.register(doc.context.stream(jpg, { Type: 'XObject', Subtype: 'Image', Width: 1200, Height: 800, ColorSpace: 'DeviceRGB', BitsPerComponent: 8, Filter: 'DCTDecode' }));
+    const page = doc.addPage([595, 842]);
+    page.node.setXObject(PDFName.of('Im0'), img);
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(144 + 12 * k, 0, 0, 96 + 8 * k, 100, 500), drawObject('Im0'), popGraphicsState());
+    page.drawText(`Figure ${k + 1}`, { x: 100, y: 450, size: 12, font });
+  }
+  const file = path.join(tmp, 'six-figures.pdf');
+  fs.writeFileSync(file, await doc.save({ useObjectStreams: false }));
+  const run = async (cores, memory) => {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    let pool = 0;
+    context.on('request', r => { if (r.url().endsWith('/js/cmykdPoolWorker.js')) pool++; });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(([c, m]) => {
+        Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => c });
+        Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => m });
+      }, [cores, memory]);
+      await page.addInitScript(BLOB_HOOK);
+      await page.goto(`${BASE_URL}/compress-pdf/`, { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', file);
+      await page.waitForTimeout(3000);
+      await page.click('label[data-preset="medium"]');
+      await page.click('#mergeBtn');
+      await page.waitForFunction(() => window.__blob, null, { timeout: 60000 });
+      const out = Buffer.from(await page.evaluate(async () => [...new Uint8Array(await window.__blob.arrayBuffer())]));
+      const pdf = await PDFDocument.load(out);
+      const images = pdf.getPages().map(pg => {
+        const xo = pg.node.Resources().lookup(PDFName.of('XObject'));
+        const im = pdf.context.lookup(xo.get(PDFName.of('Im0')));
+        return `${im.dict.get(PDFName.of('Width'))}×${im.dict.get(PDFName.of('Height'))} ${Buffer.from(im.contents).toString('base64')}`;
+      });
+      return { pool, images };
+    } finally { await context.close(); }
+  };
+  const one = await run(1, 2), many = await run(8, 8);
+  expect(one.pool).toBe(0);
+  if (!(many.pool >= 2)) throw new Error(`${many.pool} pool workers on 8 cores`);
+  if (one.images.some(i => i.startsWith('1200×800'))) throw new Error('an image was not downsampled');
+  expect(many.images.join()).toBe(one.images.join());
+});
+
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 

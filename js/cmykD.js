@@ -41,6 +41,12 @@
 //  but never below 200, still 1 bit (class C36, 2026-11-20) — _cmykdBitonalCandidate.
 //  And, on a size target's strongest steps, text scans become black and white
 //  (class C37, 2026-11-20) — _scanReplace.
+//
+//  Speed (2026-12-05): on a desktop with the cores and the memory, the images
+//  are decoded, downsampled and encoded on a pool of workers at once
+//  (_cmykdPool, js/cmykdPoolWorker.js, opts.lanes), the same function as one
+//  after another (_cmykdEncodeJob) — the same bytes; and page content is
+//  inflated by the browser's own zlib (_cmykdInflate).
 // ============================================================
 
 // One function scope: this file shares the worker's global scope with
@@ -50,7 +56,14 @@
 // the whole pre-pass down). Only self.cmykD leaves this scope.
 (() => {
 const CMYKD_PURE_K_MAX_SHARE = 0.001;
-const CMYKD_BATCH_BYTES = 48 * 1024 * 1024;   // uncompressed samples per qpdf run
+// Images worked on at once (opts.lanes) hold no more than this a lane between
+// them, as _cmykdJobBytes counts; an image that leaves no room for a second
+// one goes alone, as before. 96 MB a lane let two 5.5 MP CMYK photos run
+// together: +250 MB at the peak (2026-12-05) — hence 64.
+const CMYKD_LANE_BYTES = 64 * 1024 * 1024;
+// A JPEG 2000 decode grows its worker's WASM memory (~20 bytes a pixel, never
+// given back): after a job that large, that worker is closed, not reused.
+const CMYKD_RETIRE_BYTES = 64 * 1024 * 1024;
 
 // ── Where each image is drawn: the smallest effective dpi over its uses ──────
 
@@ -140,19 +153,39 @@ const _cmykdMul = (m, n) => [
   m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5],
 ];
 
+// A page's content, inflated by the browser's own zlib (DecompressionStream)
+// when it is plain Flate: pdf-lib's JS inflate was 6.2 of the 9.9 s this pass
+// took on a 288 MB textbook (932 MB of page content), the native one 1.7 s
+// (2026-12-05). A valid zlib stream has one inflated form, so the bytes are the
+// same; whatever the browser refuses (other filters, parameters, a truncated
+// stream, a wrong checksum, bytes after the end) is read by pdf-lib as before.
+async function _cmykdInflate(stream, lookup) {
+  const { PDFName, PDFArray, decodePDFRawStream } = PDFLib;
+  let f = lookup(stream.dict.get(PDFName.of('Filter')));
+  if (f instanceof PDFArray && f.size() === 1) f = lookup(f.get(0));
+  if (typeof DecompressionStream === 'function' && f?.toString() === '/FlateDecode' && !stream.dict.has(PDFName.of('DecodeParms'))) {
+    try {
+      const out = new Blob([stream.contents]).stream().pipeThrough(new DecompressionStream('deflate'));
+      return new Uint8Array(await new Response(out).arrayBuffer());
+    } catch { /* pdf-lib below */ }
+  }
+  return decodePDFRawStream(stream).decode();
+}
+
 // → { minInch: Map<imageRefTag, { inchX, inchY }>, xobjectDicts: Set<PDFDict> }
 // inchX/inchY: the largest size, in inches, each image axis is drawn at over
 // all its uses on the pages (forms followed) — the lowest effective dpi.
-function _cmykdPlacements(pdf, onPage = null) {
+async function _cmykdPlacements(pdf, onPage = null) {
   const { PDFName, PDFDict, PDFArray, PDFRawStream, PDFRef, PDFNumber, decodePDFRawStream } = PDFLib;
   const ctx = pdf.context;
   const lookup = v => (v instanceof PDFRef ? ctx.lookup(v) : v);
   const minInch = new Map();      // image ref tag → { inchX, inchY }
   const xobjectDicts = new Set(); // every /XObject resource dict this pass read
   const formSeen = new Set();
-  const streamBytes = s => {
+  const streamBytes = async s => {
     const parts = s instanceof PDFArray ? s.asArray().map(lookup) : [lookup(s)];
-    const chunks = parts.filter(p => p instanceof PDFRawStream).map(p => decodePDFRawStream(p).decode());
+    const chunks = [];
+    for (const p of parts) if (p instanceof PDFRawStream) chunks.push(await _cmykdInflate(p, lookup));
     const out = new Uint8Array(chunks.reduce((a, c) => a + c.length + 1, 0));
     let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; out[o++] = 0x0a; }
     return out;
@@ -196,7 +229,7 @@ function _cmykdPlacements(pdf, onPage = null) {
     const unit = uu instanceof PDFNumber ? uu.asNumber() : 1;
     const contents = page.node.Contents();
     if (!contents) continue;
-    walk(streamBytes(contents), page.node.Resources(), [unit, 0, 0, unit, 0, 0], 0);
+    walk(await streamBytes(contents), page.node.Resources(), [unit, 0, 0, unit, 0, 0], 0);
   }
   return { minInch, xobjectDicts };
 }
@@ -800,7 +833,7 @@ function _cmykdIsCmyk(d, lookup, screen) {
 }
 
 async function cmykD(pdf, opts) {
-  const { PDFName, PDFRawStream, PDFArray, PDFNumber, PDFRef, decodePDFRawStream } = PDFLib;
+  const { PDFName, PDFRawStream, PDFArray, PDFNumber, PDFRef } = PDFLib;
   const ctx = pdf.context;
   const lookup = v => (v instanceof PDFRef ? ctx.lookup(v) : v);
   const cache = _cmykdRunCache(opts.cacheKey);
@@ -843,175 +876,232 @@ async function cmykD(pdf, opts) {
   }
   if (!cands.size) return { replaced: 0, jpx: 0, placed: 0, bitonal: 0, scans: 0, before: 0, after: 0, skipped };
 
-  const { minInch, xobjectDicts } = _cmykdPlacements(pdf, opts.onPage);
+  const { minInch, xobjectDicts } = await _cmykdPlacements(pdf, opts.onPage);
   let medianPage = null;
   if (opts.rgb?.preferNativeScans) {
     try { medianPage = _cmykdMedianPage(pdf); } catch { /* malformed page box */ }
   }
   const elsewhere = _cmykdUsedElsewhere(pdf, new Set(cands.keys()), xobjectDicts);
-  const { JpegImage, JpxImage } = await import(opts.urls.decoders);
-  const decode = (bytes) => {
+  const { JpegImage } = await _cmykdDecoders(opts.urls.decoders);
+
+  let replaced = 0, jpx = 0, placed = 0, bitonal = 0, scans = 0, deferred = 0, before = 0, after = 0;
+  // Images at once, each on a pool worker, when the device has the cores and
+  // the memory for it (opts.lanes, processor.js): one image after another took
+  // 24 of the 28 s of an 83 MB scanned book (2026-12-05). The same function
+  // either way (_cmykdEncodeJob), so the bytes don't depend on where an image
+  // was worked on. An image too large to share the memory with another one
+  // is worked on here, alone, as before; so is one whose pool worker can't
+  // start or fails.
+  const pool = opts.lanes > 1 && typeof Worker === 'function' && opts.urls.pool ? _cmykdPool(opts.lanes, opts.urls) : null;
+  const lanes = pool?.size || 1, budget = CMYKD_LANE_BYTES * lanes;
+  const running = new Set();
+  let inflight = 0;
+  const work = async (c, job, alone) => {
+    const r = (!alone && await pool?.run(job)) || await _cmykdEncodeJob(job, opts.urls, opts.screen?.lut);
+    if (r.skip) { skip(r.skip); return; }
+    const dict = c.obj.dict;
+    dict.set(PDFName.of('Filter'), PDFName.of('DCTDecode'));
+    dict.delete(PDFName.of('DecodeParms'));
+    dict.delete(PDFName.of('Decode'));   // the new samples are what a reader shows
+    dict.set(PDFName.of('Width'), PDFNumber.of(job.nw));
+    dict.set(PDFName.of('Height'), PDFNumber.of(job.nh));
+    dict.delete(PDFName.of('SMaskInData'));   // a JPX-only key (always absent or 0 here)
+    if (job.screen) dict.set(PDFName.of('ColorSpace'), PDFName.of('DeviceRGB'));
+    ctx.assign(c.ref, PDFRawStream.of(dict, r.jpg));
+    replaced++; before += job.old; after += r.jpg.length;
+    if (c.kind === 'jpx') jpx++; else if (job.rgb) placed++;
+  };
+
+  try {
+    let done = 0;
+    for (const [tag, c] of cands) {
+      opts.onProgress?.(++done, cands.size);
+      if (elsewhere.has(tag)) { skip('used outside page content'); continue; }
+      const place = minInch.get(tag);
+      if (!place || !(place.inchX > 0) || !(place.inchY > 0)) { skip('not placed'); continue; }
+      const d = c.obj.dict;
+      const w = lookup(d.get(PDFName.of('Width')))?.asNumber?.(), h = lookup(d.get(PDFName.of('Height')))?.asNumber?.();
+      if (!(w > 0 && h > 0)) { skip('size'); continue; }
+      if (opts.scan && c.kind.startsWith('rgb') && place.inchX >= _SCAN_MIN_INCH && place.inchY >= _SCAN_MIN_INCH
+          && w * h <= opts.scan.maxMegapixels * 1e6) {
+        const old = c.obj.contents.length;
+        let r;
+        try { r = _scanReplace(c, w, h, Math.min(w / place.inchX, h / place.inchY), opts.scan.dpi, JpegImage, ctx, cache); }
+        catch { r = 'scan: decode error'; }
+        if (r === true) { replaced++; scans++; before += old; after += ctx.lookup(c.ref).contents.length; continue; }
+        skip(r);   // then as any other figure
+      }
+      const cap = c.kind === 'bitonal' ? opts.bitonal.maxMegapixels : c.kind === 'jpx' ? opts.rgb.maxMegapixels : opts.maxMegapixels;
+      if (w * h > cap * 1e6) { skip('too large for this device'); continue; }
+      const eff = Math.min(w / place.inchX, h / place.inchY);   // the smaller axis dpi: the conservative one
+      const screen = !!opts.screen && (c.kind === 'dct' || c.kind === 'raw');   // a CMYK image → RGB
+      const { target, quality } = screen ? opts.screen : c.kind === 'bitonal' ? opts.bitonal : c.kind === 'jpx' || c.kind.startsWith('rgb') ? opts.rgb : opts;
+      // A soft mask may differ in size from its image (readers scale it), except one
+      // with /Matte: its samples are pre-multiplied against the image's own pixels,
+      // so the two must keep the same size — such an image is not downsampled.
+      const sm = lookup(d.get(PDFName.of('SMask')));
+      const matte = sm instanceof PDFRawStream && sm.dict.has(PDFName.of('Matte'));
+      const shrink = target && eff > target * 1.1 && !matte;
+      // placed figures: only those this pass downsamples — the rest stay with worker.js, decoded never
+      if (c.kind.startsWith('rgb') && !shrink) { skip('placed: at or below the target'); continue; }
+      if (c.kind === 'bitonal' && !shrink) { skip('1-bit: at or below the target'); continue; }
+      const bitonalKey = c.kind === 'bitonal' ? `bitonal|${tag}|${target}` : null;
+      const madeBitonal = bitonalKey && cache?.get(bitonalKey);
+      if (madeBitonal) {
+        if (madeBitonal.stays) { skip(madeBitonal.stays); continue; }
+        _bitonalApply(c, madeBitonal, ctx);
+        replaced++; bitonal++; before += c.obj.contents.length; after += madeBitonal.flat.length;
+        continue;
+      }
+      if (medianPage && c.kind === 'rgb-dct' && w * h <= 12_000_000 && Math.max(w, h) >= 600
+          && c.nc === 3 && !(d.get(PDFName.of('ColorSpace')) instanceof PDFArray)
+          && d.get(PDFName.of('Filter')) === PDFName.of('DCTDecode')
+          && !['Decode', 'DecodeParms', 'SMask', 'SMaskInData'].some(key => d.has(PDFName.of(key)))
+          && Math.abs(place.inchX * 72 / medianPage.width - 1) <= 0.01
+          && Math.abs(place.inchY * 72 / medianPage.height - 1) <= 0.01
+          && Math.abs((w / place.inchX) / (h / place.inchY) - 1) <= 0.01) {
+        const estimatedDpi = Math.round((w / medianPage.width + h / medianPage.height) * 36);
+        if (estimatedDpi > target * 1.1 && _cmykdPlainRgbJpeg(c.obj.contents, w, h)) {
+          // The main encoder can resize and encode this scan in one pass.
+          deferred++;
+          continue;
+        }
+      }
+      let nw = w, nh = h;
+      if (shrink) {
+        const s = target / eff;
+        nw = Math.max(1, Math.round(w * s)); nh = Math.max(1, Math.round(h * s));
+      }
+      if (c.kind === 'bitonal') {   // still 1 bit, as Flate: not for the JPEG encoder
+        let samples;
+        try { samples = _cmykdBitonalSamples(c, w, h, opts.urls); } catch { skip('decode error'); continue; }
+        if (!samples) { skip('1-bit: shorter than its size'); continue; }
+        samples = _cmykdDownsample(samples, w, h, 1, nw, nh);
+        const flat = ctx.flateStream(_cmykdPackBits(samples, nw, nh)).contents;
+        if (flat.length >= c.obj.contents.length) { cache?.set(bitonalKey, { stays: '1-bit: not smaller' }); skip('1-bit: not smaller'); continue; }
+        const made = { flat, w: nw, h: nh };
+        cache?.set(bitonalKey, made);
+        _bitonalApply(c, made, ctx);
+        replaced++; bitonal++; before += c.obj.contents.length; after += flat.length;
+        continue;
+      }
+      const job = { kind: c.kind, nc: c.nc, invert: c.invert, w, h, shrink: !!shrink, nw, nh, screen, quality,
+        rgb: screen || c.kind === 'jpx' || c.kind.startsWith('rgb'), old: c.obj.contents.length, bytes: c.obj.contents };
+      const bytes = _cmykdJobBytes(job);
+      const alone = !pool || 2 * bytes > budget;
+      while (running.size && (alone || running.size >= lanes || inflight + bytes > budget)) await Promise.race(running);
+      inflight += bytes;
+      const task = work(c, job, alone).finally(() => { running.delete(task); inflight -= bytes; });
+      running.add(task);
+    }
+    await Promise.all(running);
+  } finally {
+    pool?.close();
+  }
+  return { replaced, jpx, placed, bitonal, scans, deferred, before, after, skipped };
+}
+
+// What a job holds while worked on: pdf.js's JPEG decoder keeps its
+// coefficients (2 bytes a sample) beside the samples, then come the converted,
+// downsampled and qpdf copies, and a worker's heap carries the garbage until
+// its next collection — at 2 bytes a sample, four 8.7 MP grey scans at once
+// added 380 MB (2026-12-05), hence 6. A JPEG 2000 decoder: ~20 bytes a pixel.
+const _cmykdJobBytes = job => job.w * job.h * (job.kind === 'jpx' ? 20 : job.nc * 6);
+
+let _cmykdDecodersP = null;
+const _cmykdDecoders = url => (_cmykdDecodersP ||= import(url));
+const _cmykdProgressive = b => { for (let i = 2; i + 4 <= b.length && b[i] === 0xff;) { const m = b[i + 1]; if (m === 0xc2) return true; if (m === 0xda) return false; i += 2 + ((b[i + 2] << 8) | b[i + 3]); } return false; };
+
+// One image: decoded, inverted, converted, downsampled as its job says, encoded
+// by qpdf and checked → { jpg } or { skip: reason }. Runs in compressPrepWorker
+// or in a pool worker (js/cmykdPoolWorker.js) — the job carries its bytes, not
+// the document. lut: the CMYK → RGB table of a screen job.
+async function _cmykdEncodeJob(job, urls, lut) {
+  const { PDFContext, PDFRawStream, decodePDFRawStream } = PDFLib;
+  const { JpegImage, JpxImage } = await _cmykdDecoders(urls.decoders);
+  const { kind, w, h, bytes } = job;
+  // a CMYK JPEG, the samples as a PDF reader takes them
+  const decodeCmyk = b => {
     const j = new JpegImage({ decodeTransform: null, colorTransform: -1 });
-    j.parse(bytes);
+    j.parse(b);
     if (j.numComponents !== 4) return null;
     if (!j.adobe) return null;   // non-Adobe 4-channel JPEG: readers disagree
     return { data: j.getData({ width: j.width, height: j.height, forceRGB: false, isSourcePDF: true }), w: j.width, h: j.height };
   };
-  const progressive = b => { for (let i = 2; i + 4 <= b.length && b[i] === 0xff;) { const m = b[i + 1]; if (m === 0xc2) return true; if (m === 0xda) return false; i += 2 + ((b[i + 2] << 8) | b[i + 3]); } return false; };
-
-  let replaced = 0, jpx = 0, placed = 0, bitonal = 0, scans = 0, deferred = 0, before = 0, after = 0;
-  let pending = [], pendingBytes = 0;
-  async function flush() {
-    if (!pending.length) return;
-    const batch = pending;
-    pending = [];
-    pendingBytes = 0;
-    let jpegs;
-    try {
-      const q = await _cmykdQpdfInstance(opts.urls);
-      jpegs = _cmykdEncodeBatch(q, batch, batch[0].quality);
+  let samples;
+  try {
+    if (kind === 'jpx') {
+      if (!_cmykdJpxMatchesHeader(bytes, w, h, job.nc)) return { skip: 'JPX: codestream does not match PDF image' };
+      samples = JpxImage.decode(bytes, { numComponents: job.nc, isIndexedColormap: false, smaskInData: false });
+      if (samples?.length !== w * h * job.nc) return { skip: 'JPX: not decodable at its size' };
+    } else if (kind === 'rgb-dct') {
+      const j = new JpegImage();
+      j.parse(bytes);
+      if (j.numComponents !== job.nc || j.width !== w || j.height !== h) return { skip: 'placed: JPEG does not match its dictionary' };
+      samples = j.getData({ width: w, height: h, forceRGB: false, isSourcePDF: true });
+    } else if (kind === 'dct') {
+      if (_cmykdProgressive(bytes)) return { skip: 'progressive JPEG' };
+      const r = decodeCmyk(bytes);
+      if (!r || r.w !== w || r.h !== h) return { skip: 'JPEG not decodable as Adobe CMYK at its size' };
+      samples = r.data;
+    } else {   // Flate without a predictor: the only raw kind a candidate can be
+      const flate = PDFRawStream.of(PDFContext.create().obj({ Filter: 'FlateDecode' }), bytes);
+      samples = decodePDFRawStream(flate).decode();
+      if (samples.length !== w * h * job.nc) return { skip: 'raw length' };
     }
-    catch {
-      _cmykdQpdf = null;
-      for (const b of batch) skip('encoder failed');
-      return;
-    }
-    batch.forEach((b, k) => {
-      const jpg = jpegs.get(k);
-      if (!jpg) { skip('not encoded'); return; }
-      const rgb = b.screen || b.c.kind === 'jpx' || b.c.kind.startsWith('rgb');
-      if (jpg.length >= b.old) { skip(b.c.kind === 'jpx' ? 'JPX: not smaller' : rgb ? 'placed: not smaller' : 'not smaller'); return; }
-      if (rgb) {
-        // read back: the size qpdf wrote must be the size the dictionary will say
-        let ok = false;
-        try { const j = new JpegImage(); j.parse(jpg); ok = j.width === b.w && j.height === b.h && j.numComponents === b.nc; } catch { ok = false; }
-        if (!ok) { skip('JPEG read-back'); return; }
-      } else {
-        let back;
-        try { back = decode(jpg); } catch { back = null; }
-        if (!back || back.w !== b.w || back.h !== b.h || !_cmykdPureKOk(b.samples, back.data)) { skip('pure-K guard'); return; }
-      }
-      const dict = b.c.obj.dict;
-      dict.set(PDFName.of('Filter'), PDFName.of('DCTDecode'));
-      dict.delete(PDFName.of('DecodeParms'));
-      dict.delete(PDFName.of('Decode'));   // the new samples are what a reader shows
-      dict.set(PDFName.of('Width'), PDFNumber.of(b.w));
-      dict.set(PDFName.of('Height'), PDFNumber.of(b.h));
-      dict.delete(PDFName.of('SMaskInData'));   // a JPX-only key (always absent or 0 here)
-      if (b.screen) dict.set(PDFName.of('ColorSpace'), PDFName.of('DeviceRGB'));
-      ctx.assign(b.c.ref, PDFRawStream.of(dict, jpg));
-      replaced++; before += b.old; after += jpg.length;
-      if (b.c.kind === 'jpx') jpx++; else if (rgb) placed++;
-    });
+  } catch { return { skip: 'decode error' }; }
+  if (job.invert) for (let i = 0; i < samples.length; i++) samples[i] = 255 - samples[i];
+  let nc = job.nc;
+  if (job.screen) { samples = _cmykdLutRgb(samples, w * h, lut); nc = 3; }   // convert, then downsample: the validated order
+  if (job.shrink) samples = _cmykdDownsample(samples, w, h, nc, job.nw, job.nh);
+  let jpg;
+  try { jpg = _cmykdEncodeBatch(await _cmykdQpdfInstance(urls), [{ w: job.nw, h: job.nh, nc, samples }], job.quality).get(0); }
+  catch { _cmykdQpdf = null; return { skip: 'encoder failed' }; }
+  if (!jpg) return { skip: 'not encoded' };
+  if (jpg.length >= job.old) return { skip: kind === 'jpx' ? 'JPX: not smaller' : job.rgb ? 'placed: not smaller' : 'not smaller' };
+  if (job.rgb) {
+    // read back: the size qpdf wrote must be the size the dictionary will say
+    let ok = false;
+    try { const j = new JpegImage(); j.parse(jpg); ok = j.width === job.nw && j.height === job.nh && j.numComponents === nc; } catch { ok = false; }
+    if (!ok) return { skip: 'JPEG read-back' };
+  } else {
+    let back;
+    try { back = decodeCmyk(jpg); } catch { back = null; }
+    if (!back || back.w !== job.nw || back.h !== job.nh || !_cmykdPureKOk(samples, back.data)) return { skip: 'pure-K guard' };
   }
+  return { jpg };
+}
 
-  let done = 0;
-  for (const [tag, c] of cands) {
-    opts.onProgress?.(++done, cands.size);
-    if (elsewhere.has(tag)) { skip('used outside page content'); continue; }
-    const place = minInch.get(tag);
-    if (!place || !(place.inchX > 0) || !(place.inchY > 0)) { skip('not placed'); continue; }
-    const d = c.obj.dict;
-    const w = lookup(d.get(PDFName.of('Width')))?.asNumber?.(), h = lookup(d.get(PDFName.of('Height')))?.asNumber?.();
-    if (!(w > 0 && h > 0)) { skip('size'); continue; }
-    if (opts.scan && c.kind.startsWith('rgb') && place.inchX >= _SCAN_MIN_INCH && place.inchY >= _SCAN_MIN_INCH
-        && w * h <= opts.scan.maxMegapixels * 1e6) {
-      const old = c.obj.contents.length;
-      let r;
-      try { r = _scanReplace(c, w, h, Math.min(w / place.inchX, h / place.inchY), opts.scan.dpi, JpegImage, ctx, cache); }
-      catch { r = 'scan: decode error'; }
-      if (r === true) { replaced++; scans++; before += old; after += ctx.lookup(c.ref).contents.length; continue; }
-      skip(r);   // then as any other figure
-    }
-    const cap = c.kind === 'bitonal' ? opts.bitonal.maxMegapixels : c.kind === 'jpx' ? opts.rgb.maxMegapixels : opts.maxMegapixels;
-    if (w * h > cap * 1e6) { skip('too large for this device'); continue; }
-    const eff = Math.min(w / place.inchX, h / place.inchY);   // the smaller axis dpi: the conservative one
-    const screen = !!opts.screen && (c.kind === 'dct' || c.kind === 'raw');   // a CMYK image → RGB
-    const { target, quality } = screen ? opts.screen : c.kind === 'bitonal' ? opts.bitonal : c.kind === 'jpx' || c.kind.startsWith('rgb') ? opts.rgb : opts;
-    // A soft mask may differ in size from its image (readers scale it), except one
-    // with /Matte: its samples are pre-multiplied against the image's own pixels,
-    // so the two must keep the same size — such an image is not downsampled.
-    const sm = lookup(d.get(PDFName.of('SMask')));
-    const matte = sm instanceof PDFRawStream && sm.dict.has(PDFName.of('Matte'));
-    const shrink = target && eff > target * 1.1 && !matte;
-    // placed figures: only those this pass downsamples — the rest stay with worker.js, decoded never
-    if (c.kind.startsWith('rgb') && !shrink) { skip('placed: at or below the target'); continue; }
-    if (c.kind === 'bitonal' && !shrink) { skip('1-bit: at or below the target'); continue; }
-    const bitonalKey = c.kind === 'bitonal' ? `bitonal|${tag}|${target}` : null;
-    const madeBitonal = bitonalKey && cache?.get(bitonalKey);
-    if (madeBitonal) {
-      if (madeBitonal.stays) { skip(madeBitonal.stays); continue; }
-      _bitonalApply(c, madeBitonal, ctx);
-      replaced++; bitonal++; before += c.obj.contents.length; after += madeBitonal.flat.length;
-      continue;
-    }
-    if (medianPage && c.kind === 'rgb-dct' && w * h <= 12_000_000 && Math.max(w, h) >= 600
-        && c.nc === 3 && !(d.get(PDFName.of('ColorSpace')) instanceof PDFArray)
-        && d.get(PDFName.of('Filter')) === PDFName.of('DCTDecode')
-        && !['Decode', 'DecodeParms', 'SMask', 'SMaskInData'].some(key => d.has(PDFName.of(key)))
-        && Math.abs(place.inchX * 72 / medianPage.width - 1) <= 0.01
-        && Math.abs(place.inchY * 72 / medianPage.height - 1) <= 0.01
-        && Math.abs((w / place.inchX) / (h / place.inchY) - 1) <= 0.01) {
-      const estimatedDpi = Math.round((w / medianPage.width + h / medianPage.height) * 36);
-      if (estimatedDpi > target * 1.1 && _cmykdPlainRgbJpeg(c.obj.contents, w, h)) {
-        // The main encoder can resize and encode this scan in one pass.
-        deferred++;
-        continue;
-      }
-    }
-    let samples;
-    try {
-      if (c.kind === 'bitonal') {
-        samples = _cmykdBitonalSamples(c, w, h, opts.urls);
-        if (!samples) { skip('1-bit: shorter than its size'); continue; }
-      } else if (c.kind === 'jpx') {
-        if (!_cmykdJpxMatchesHeader(c.obj.contents, w, h, c.nc)) {
-          skip('JPX: codestream does not match PDF image');
-          continue;
-        }
-        samples = JpxImage.decode(c.obj.contents, { numComponents: c.nc, isIndexedColormap: false, smaskInData: false });
-        if (samples?.length !== w * h * c.nc) { skip('JPX: not decodable at its size'); continue; }
-      } else if (c.kind === 'rgb-dct') {
-        const j = new JpegImage();
-        j.parse(c.obj.contents);
-        if (j.numComponents !== c.nc || j.width !== w || j.height !== h) { skip('placed: JPEG does not match its dictionary'); continue; }
-        samples = j.getData({ width: w, height: h, forceRGB: false, isSourcePDF: true });
-      } else if (c.kind === 'dct') {
-        if (progressive(c.obj.contents)) { skip('progressive JPEG'); continue; }
-        const r = decode(c.obj.contents);
-        if (!r || r.w !== w || r.h !== h) { skip('JPEG not decodable as Adobe CMYK at its size'); continue; }
-        samples = r.data;
-      } else {
-        samples = decodePDFRawStream(c.obj).decode();
-        if (samples.length !== w * h * c.nc) { skip('raw length'); continue; }
-      }
-    } catch { skip('decode error'); continue; }
-    if (c.invert) for (let i = 0; i < samples.length; i++) samples[i] = 255 - samples[i];
-    let nc = c.nc;
-    if (screen) { samples = _cmykdLutRgb(samples, w * h, opts.screen.lut); nc = 3; }   // convert, then downsample: the validated order
-    let nw = w, nh = h;
-    if (shrink) {
-      const s = target / eff;
-      nw = Math.max(1, Math.round(w * s)); nh = Math.max(1, Math.round(h * s));
-      samples = _cmykdDownsample(samples, w, h, nc, nw, nh);
-    }
-    if (c.kind === 'bitonal') {   // still 1 bit, as Flate: not for the JPEG batch
-      const flat = ctx.flateStream(_cmykdPackBits(samples, nw, nh)).contents;
-      if (flat.length >= c.obj.contents.length) { cache?.set(bitonalKey, { stays: '1-bit: not smaller' }); skip('1-bit: not smaller'); continue; }
-      const made = { flat, w: nw, h: nh };
-      cache?.set(bitonalKey, made);
-      _bitonalApply(c, made, ctx);
-      replaced++; bitonal++; before += c.obj.contents.length; after += flat.length;
-      continue;
-    }
-    if (pending.length && (pending[0].quality !== quality ||
-        pendingBytes + samples.length > CMYKD_BATCH_BYTES)) await flush();
-    pending.push({ c, nc, screen, quality, w: nw, h: nh, samples, old: c.obj.contents.length });
-    pendingBytes += samples.length;
-    if (pendingBytes >= CMYKD_BATCH_BYTES) await flush();
-  }
-  await flush();
-  return { replaced, jpx, placed, bitonal, scans, deferred, before, after, skipped };
+// Up to n workers that take one image at a time (js/cmykdPoolWorker.js),
+// started when first needed → run(job): its result, or null when no worker
+// is free or can start, or the one it went to failed (that worker is not used
+// again) — then the caller works on it itself.
+function _cmykdPool(n, urls) {
+  const idle = [], all = new Set();
+  let failed = 0;
+  const worker = () => {
+    if (idle.length) return idle.pop();
+    if (all.size + failed >= n) return null;
+    try { const w = new Worker(urls.pool); all.add(w); return w; } catch { failed = n; return null; }
+  };
+  const retire = w => { w.terminate(); all.delete(w); };
+  return {
+    size: n,
+    run(job) {
+      const w = worker();
+      if (!w) return Promise.resolve(null);
+      return new Promise(resolve => {
+        w.onmessage = e => {
+          if (job.kind === 'jpx' && _cmykdJobBytes(job) > CMYKD_RETIRE_BYTES) retire(w); else idle.push(w);
+          resolve(e.data);
+        };
+        w.onerror = e => { e.preventDefault(); retire(w); failed++; resolve(null); };
+        const bytes = new Uint8Array(job.bytes);   // a copy with its own buffer: a view would send (and lose) the whole file
+        w.postMessage({ job: { ...job, bytes }, urls }, [bytes.buffer]);
+      });
+    },
+    close() { for (const w of all) w.terminate(); all.clear(); },
+  };
 }
 
 // Published on the worker's global, as pdfEncrypt.js does (an unexported function
@@ -1019,5 +1109,6 @@ async function cmykD(pdf, opts) {
 if (typeof self !== 'undefined') {
   self.cmykD = cmykD;
   self.cmykD.matchesJpxHeader = _cmykdJpxMatchesHeader;
+  self.cmykD.encodeJob = _cmykdEncodeJob;   // js/cmykdPoolWorker.js
 }
 })();

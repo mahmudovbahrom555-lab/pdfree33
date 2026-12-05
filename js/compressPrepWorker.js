@@ -69,8 +69,9 @@
 //
 //  Message contract:
 //   in  → { file: ArrayBuffer, stripXmp: boolean, cmykFlate: boolean,
-//           cmykD: { target, quality, maxMegapixels, rgb: { target, quality, maxMegapixels } | null,
+//           cmykD: { target, quality, maxMegapixels, lanes, rgb: { target, quality, maxMegapixels } | null,
 //                    bitonal: { target, maxMegapixels } | null } | null } [transferred]
+//         lanes: images worked on at once, each on a js/cmykdPoolWorker.js (1: here)
 //   out → { type: 'progress', done, total } while D300 works (keeps the caller's watchdog awake)
 //         { type: 'done', result: ArrayBuffer, encoded: number, resolved: number, xmp: number, cmyk: number,
 //           d: { replaced, jpx, placed, bitonal, deferred, before, after, skipped } | null } [transferred]
@@ -278,7 +279,7 @@ async function _afterWorker(buffer, screen = null) {
       if (!self.cmykRgbLut) importScripts('./cmykRgbLut.js');   // Screen & email only: 263 KB
       const d = await self.cmykD(pdf, {
         screen: { ...screen, lut: self.cmykRgbLut }, target: screen.target, quality: screen.quality,
-        maxMegapixels: screen.maxMegapixels, urls: _cmykdUrls(),
+        maxMegapixels: screen.maxMegapixels, lanes: screen.lanes, urls: _cmykdUrls(),
         onProgress: (done, total) => self.postMessage({ type: 'progress', done, total }),
       });
       converted = d.replaced;
@@ -298,6 +299,7 @@ function _cmykdUrls() {
     qpdfJs:   new URL('./vendor/qpdf/lib/qpdf.js', self.location.href).href,
     qpdfWasm: new URL('./vendor/qpdf/lib/qpdf.wasm', self.location.href).href,
     utif:     new URL('./vendor/UTIF.js', self.location.href).href,
+    pool:     new URL('./cmykdPoolWorker.js', self.location.href).href,
   };
 }
 

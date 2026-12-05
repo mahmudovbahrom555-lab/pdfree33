@@ -13,7 +13,7 @@ import { setProgress, hideProgress, setButtonProcessing, setButtonReady,
 import { selectedFiles, setFilesLocked, renderList, markUnreadable, removeFile } from './files.js';
 import { trackToolError, trackBatchStart, trackBatchSuccess, trackRepair, trackFileUnreadable } from './analytics.js';
 import { TOOLS } from './config.js';
-import { maxFileMb, isLargeDevice } from './fileLimits.js';
+import { maxFileMb, isLargeDevice, imageLanes } from './fileLimits.js';
 import { getRunner, getWorkerTool } from './toolRegistry.js';
 import { copyText } from './quickEditCopyText.js';
 import { watermarkTextRequest } from './watermarkTextRequest.js';
@@ -1910,6 +1910,7 @@ function _cmykDOptions(preset, file, manual = {}) {
     target: Math.max(300, manual.targetDpi || 0),
     quality: q && q >= 75 ? q : base,
     maxMegapixels: isLargeDevice() ? 64 : 16,
+    lanes: imageLanes(),
     // JPX decoding (pdf.js's OpenJPEG) peaks at ~20 bytes per pixel (measured:
     // 15.8 MP → ~310 MB, the same on every following image) against ~4 for a
     // CMYK JPEG — so its own cap, from that measurement, not from real phones yet
@@ -2096,7 +2097,7 @@ function _compressAfterWorker(buffer, screen, signal, onProgress) {
       worker.onerror = () => finish(buffer);
       const copy = buffer.slice(0);
       worker.postMessage({ orphans: true, file: copy,
-        ...(screen ? { screen: { target: screen, quality: 72, maxMegapixels: isLargeDevice() ? 64 : 16 } } : {}) }, [copy]);
+        ...(screen ? { screen: { target: screen, quality: 72, maxMegapixels: isLargeDevice() ? 64 : 16, lanes: imageLanes() } } : {}) }, [copy]);
     } catch {
       finish(buffer);
     }

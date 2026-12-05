@@ -52,7 +52,7 @@ const URLS = {
 // the file is one function scope (see its header); the test reads its inner functions
 const src = readFileSync(join(ROOT, 'js/cmykD.js'), 'utf8').replace(/^\(\(\) => \{$/m, '').replace(/^\}\)\(\);\s*$/m, '');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-const D = await new AsyncFunction(src + '\nreturn { cmykD, _cmykdDownsample, _cmykdPlacements, _cmykdUsedElsewhere, _cmykdLutRgb };')();
+const D = await new AsyncFunction(src + '\nreturn { cmykD, _cmykdDownsample, _cmykdPlacements, _cmykdUsedElsewhere, _cmykdLutRgb, _cmykdEncodeJob };')();
 // the Screen & email table, loaded as the prep worker loads it
 runInNewContext(readFileSync(join(ROOT, 'js/cmykRgbLut.js'), 'utf8'), { self: globalThis, atob, Uint8Array });
 const LUT = globalThis.cmykRgbLut;
@@ -147,7 +147,7 @@ await test('placements: the largest drawing decides; a form\'s /Matrix is follow
   const page = pdf.addPage([600, 800]);
   page.node.set(PDFName.of('Resources'), pdf.context.obj({ XObject: { Im0: img, Fm0: form } }));
   page.node.set(PDFName.of('Contents'), content(pdf, 'q 72 0 0 36 10 10 cm /Im0 Do Q q 72 0 0 72 0 0 cm /Fm0 Do Q'));
-  const { minInch } = D._cmykdPlacements(pdf);
+  const { minInch } = await D._cmykdPlacements(pdf);
   const p = minInch.get(img.tag);
   assert(p && Math.abs(p.inchX - 2) < 1e-9 && Math.abs(p.inchY - 2) < 1e-9, JSON.stringify(p));
 });
@@ -164,7 +164,7 @@ await test('placements: numbers, names and operators read from the bytes as befo
     'BI /W 1 /H 1 /BPC 8 /CS /G ID 1 0 0 1 cm /Im0 Do EI',
     '144. 0 0 .5 0 0 cm /Im0 Do Q',
   ].join('\n')));
-  const p = D._cmykdPlacements(pdf).minInch.get(img.tag);
+  const p = (await D._cmykdPlacements(pdf)).minInch.get(img.tag);
   assert(p && Math.abs(p.inchX - 2) < 1e-9 && Math.abs(p.inchY - 0.5 / 72) < 1e-9, JSON.stringify(p));
 });
 
@@ -172,8 +172,23 @@ await test('placements: a page-by-page callback for the progress bar', async () 
   const pdf = await PDFDocument.create();
   for (let i = 0; i < 3; i++) pdf.addPage([600, 800]);
   const seen = [];
-  D._cmykdPlacements(pdf, (n, total) => seen.push(`${n}/${total}`));
+  await D._cmykdPlacements(pdf, (n, total) => seen.push(`${n}/${total}`));
   assert(seen.join() === '1/3,2/3,3/3', seen.join());
+});
+
+await test('placements: page content the browser\'s zlib refuses (bytes after the end) is read by pdf-lib, as before', async () => {
+  const pdf = await PDFDocument.create();
+  const img = cmykImage(pdf, 64, 64, photo(64, 64));
+  const page = pdf.addPage([600, 800]);
+  page.node.set(PDFName.of('Resources'), pdf.context.obj({ XObject: { Im0: img } }));
+  const ops = deflateSync(new TextEncoder().encode('q 144 0 0 72 0 0 cm /Im0 Do Q'));
+  const junk = new Uint8Array(ops.length + 3); junk.set(ops); junk.set([0x0d, 0x0a, 0x20], ops.length);
+  page.node.set(PDFName.of('Contents'), pdf.context.register(PDFRawStream.of(pdf.context.obj({ Filter: 'FlateDecode' }), junk)));
+  let refused = false;
+  try { await new Response(new Blob([junk]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); } catch { refused = true; }
+  assert(refused, 'the native inflate took it: this test no longer tests the fallback');
+  const p = (await D._cmykdPlacements(pdf)).minInch.get(img.tag);
+  assert(p && Math.abs(p.inchX - 2) < 1e-9 && Math.abs(p.inchY - 1) < 1e-9, JSON.stringify(p));
 });
 
 await test('an image also used in a pattern is left alone', async () => {
@@ -183,7 +198,7 @@ await test('an image also used in a pattern is left alone', async () => {
   const page = pdf.addPage([600, 800]);
   page.node.set(PDFName.of('Resources'), pdf.context.obj({ XObject: { Im0: img }, Pattern: { Pa0: pattern } }));
   page.node.set(PDFName.of('Contents'), content(pdf, 'q 72 0 0 72 0 0 cm /Im0 Do Q'));
-  const { xobjectDicts } = D._cmykdPlacements(pdf);
+  const { xobjectDicts } = await D._cmykdPlacements(pdf);
   const out = D._cmykdUsedElsewhere(pdf, new Set([img.tag]), xobjectDicts);
   assert(out.has(img.tag), 'not flagged');
 });
@@ -239,11 +254,11 @@ await test('a device limit: a larger image is left alone', async () => {
 await test('options: Light and signed files never; manual dpi never below 300; manual quality only from 75', () => {
   const p = readFileSync(join(ROOT, 'js/processor.js'), 'utf8');
   const body = p.slice(p.indexOf('function _cmykDOptions'), p.indexOf('function _compressPrep('));
-  const isLargeDevice = () => false;
-  const f = new Function('isLargeDevice', body + '\nreturn _cmykDOptions;')(isLargeDevice);
+  const isLargeDevice = () => false, imageLanes = () => 1;
+  const f = new Function('isLargeDevice', 'imageLanes', body + '\nreturn _cmykDOptions;')(isLargeDevice, imageLanes);
   assert(f('low', {}) === null && f('medium', { _signed: true }) === null, 'Light/signed');
-  assert(JSON.stringify(f('medium', {}, {})) === JSON.stringify({ target: 300, quality: 82, maxMegapixels: 16, rgb: { target: 150, quality: 82, maxMegapixels: 4 }, bitonal: { target: 300, maxMegapixels: 64 } }), 'Standard');
-  assert(JSON.stringify(f('high', {}, { targetDpi: 96, quality: 0.72 })) === JSON.stringify({ target: 300, quality: 75, maxMegapixels: 16, rgb: { target: 96, quality: 72, maxMegapixels: 4 }, bitonal: { target: 200, maxMegapixels: 64 } }), 'Maximum defaults');
+  assert(JSON.stringify(f('medium', {}, {})) === JSON.stringify({ target: 300, quality: 82, maxMegapixels: 16, lanes: 1, rgb: { target: 150, quality: 82, maxMegapixels: 4 }, bitonal: { target: 300, maxMegapixels: 64 } }), 'Standard');
+  assert(JSON.stringify(f('high', {}, { targetDpi: 96, quality: 0.72 })) === JSON.stringify({ target: 300, quality: 75, maxMegapixels: 16, lanes: 1, rgb: { target: 96, quality: 72, maxMegapixels: 4 }, bitonal: { target: 200, maxMegapixels: 64 } }), 'Maximum defaults');
   // 1-bit: the chosen resolution, never below 200; "Original" keeps them
   assert(f('medium', {}, { targetDpi: 300, quality: 0.85 }).bitonal.target === 300 && f('medium', {}, { targetDpi: 72, quality: 0.3 }).bitonal.target === 200, '1-bit floor');
   assert(f('medium', {}, { targetDpi: null, quality: 0.9 }).bitonal.target === null && f('high', {}, { targetDpi: 400 }).bitonal.target === 400, '1-bit manual');
@@ -625,6 +640,78 @@ await test('without the screen option, CMYK stays CMYK (print modes unchanged)',
 });
 
 
+// ── Images on a pool of workers (opts.lanes) ─────────────────────────────────
+console.log('\nImages on a pool of workers:');
+
+// Node has no Worker: a stand-in that does what js/cmykdPoolWorker.js does —
+// the job crosses a structured clone both ways — or fails as a crashed worker would.
+function fakeWorker(fail = false) {
+  const made = [];
+  class FakeWorker {
+    constructor(url) { this.url = url; this.closed = false; made.push(this); }
+    postMessage(msg, transfer) {
+      const m = structuredClone(msg, { transfer });
+      setTimeout(async () => {
+        if (fail) { this.onerror({ preventDefault() {} }); return; }
+        const r = await D._cmykdEncodeJob(m.job, m.urls, LUT);
+        this.onmessage({ data: structuredClone(r) });
+      });
+    }
+    terminate() { this.closed = true; }
+  }
+  return { FakeWorker, made };
+}
+async function sixImages() {
+  const pdf = await PDFDocument.create();
+  const imgs = [];
+  for (let k = 0; k < 6; k++) {
+    const img = cmykImage(pdf, 600, 400, photo(600, 400, k % 2 === 1));   // every other one: pure K the guard keeps
+    const page = pdf.addPage([600, 800]);
+    page.node.set(PDFName.of('Resources'), pdf.context.obj({ XObject: { Im0: img } }));
+    page.node.set(PDFName.of('Contents'), content(pdf, 'q 72 0 0 48 0 0 cm /Im0 Do Q'));
+    imgs.push(img);
+  }
+  return { pdf, imgs };
+}
+const imagesOf = ({ pdf, imgs }) => imgs.map(r => { const o = pdf.context.lookup(r); return `${o.dict.toString()}|${Buffer.from(o.contents).toString('base64')}`; });
+
+await test('two lanes: the same images, byte for byte, as one after another; the workers closed after', async () => {
+  const one = await sixImages(), two = await sixImages();
+  const r1 = await D.cmykD(one.pdf, { target: 300, quality: 82, maxMegapixels: 64, urls: URLS });
+  const { FakeWorker, made } = fakeWorker();
+  globalThis.Worker = FakeWorker;
+  try {
+    const r2 = await D.cmykD(two.pdf, { target: 300, quality: 82, maxMegapixels: 64, lanes: 2, urls: { ...URLS, pool: 'pool.js' } });
+    assert(made.length === 2 && made.every(w => w.closed), `${made.length} workers, closed: ${made.map(w => w.closed)}`);
+    assert(r1.replaced === 3 && JSON.stringify(r1) === JSON.stringify(r2), `${JSON.stringify(r1)} vs ${JSON.stringify(r2)}`);
+    assert(imagesOf(one).join() === imagesOf(two).join(), 'the images differ');
+  } finally { delete globalThis.Worker; }
+});
+
+await test('Screen & email on two lanes: the same RGB images as one after another (the table loaded in the worker)', async () => {
+  const one = await sixImages(), two = await sixImages();
+  const opts = { screen: { target: 150, quality: 72, lut: LUT }, target: 150, quality: 72, maxMegapixels: 64 };
+  await D.cmykD(one.pdf, { ...opts, urls: URLS });
+  globalThis.Worker = fakeWorker().FakeWorker;
+  try { await D.cmykD(two.pdf, { ...opts, lanes: 2, urls: { ...URLS, pool: 'pool.js' } }); }
+  finally { delete globalThis.Worker; }
+  assert(imagesOf(one).join() === imagesOf(two).join(), 'the images differ');
+});
+
+await test('a worker that fails: its images are worked on here, the result the same', async () => {
+  const one = await sixImages(), two = await sixImages();
+  await D.cmykD(one.pdf, { target: 300, quality: 75, maxMegapixels: 64, urls: URLS });
+  globalThis.Worker = fakeWorker(true).FakeWorker;
+  try { await D.cmykD(two.pdf, { target: 300, quality: 75, maxMegapixels: 64, lanes: 2, urls: { ...URLS, pool: 'pool.js' } }); }
+  finally { delete globalThis.Worker; }
+  assert(imagesOf(one).join() === imagesOf(two).join(), 'the images differ');
+});
+
+await test('no pool without its address or without Worker (lanes asked, one after another)', async () => {
+  const one = await sixImages();
+  const r = await D.cmykD(one.pdf, { target: 300, quality: 82, maxMegapixels: 64, lanes: 4, urls: URLS });
+  assert(r.replaced === 3, JSON.stringify(r));
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
