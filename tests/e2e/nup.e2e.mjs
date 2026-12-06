@@ -374,7 +374,7 @@ try {
   async function packed(page) {
     await page.click('label[data-name="nupMode"][data-value="pack"]');
     await page.waitForFunction(() => !document.querySelector('#mergeBtn').disabled, null, { timeout: 30000 });
-    const promised = Number((await page.locator('#nupPreview').innerText()).match(/(\d+)\s*$/)?.[1]);
+    const promised = Number((await page.locator('#nupPreviewSummary').innerText()).match(/(\d+)\s*$/)?.[1]);
     await page.click('#mergeBtn');
     return { promised, sheets: await result(page) };
   }

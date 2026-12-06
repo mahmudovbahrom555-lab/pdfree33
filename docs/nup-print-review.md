@@ -30,6 +30,10 @@ all-sheet enlarged preview next, then quality checks and print guidance.
   renders at a time and at most 32 cached page thumbnails remain. Failed
   thumbnails get a retry action rather than a permanent numbered box or an
   infinite retry loop. Native photo bitmaps and old result URLs are released.
+  Photo thumbnails also use PNG so the enlarged preview adds no JPEG
+  artifacts. Crop jobs retain their own file snapshot and cannot apply a
+  late result to a replacement stack; their PDF documents are released on
+  cancellation and errors.
 - The result can be opened locally to inspect/print. The success text says
   to print one PDF page per sheet at Actual size, avoiding a second N-up
   operation in the print dialog. New strings cover all 20 UI locales.
@@ -73,6 +77,19 @@ Build passes (485 tool pages); lint has 0 errors and 65 pre-existing warnings.
 All 96 original non-server test commands pass without changing their criteria;
 the profile suites contain 26 geometry and 9 OFD checks. The full npm test
 invocation was also attempted and stops at the unchanged self-host server test.
+
+Follow-up on 2026-12-06: four crop lifecycle regressions pass. The two
+replacement-stack cases fail against the previously prepared implementation;
+that version also leaves an unhandled rejection on failed document cleanup.
+The new test command is included in `npm test`. The pack E2E now reads the
+dedicated summary element because navigation and enlargement controls follow
+the summary. Native conversion/QR controls were rerun on this checkout:
+the 805×805 detail patch remains, the missing image is refused, and the QR
+decodes at both 2/4-up and 200/300 dpi. The native decoder harness lacked
+Helvetica standard-font data, so its output is evidence for QR image decoding,
+not for label typography. Browser startup and localhost binding were attempted
+again and remain blocked by the sandbox. Windows Edge and physical printing
+are still unverified.
 
 Keep this as a draft until the normal browser gates pass. This environment
 refuses localhost socket binding and Chromium startup (MachPort permission),

@@ -299,7 +299,7 @@ function _renderPreview() {
       <button type="button" id="nupNext" ${_sheetIndex === count - 1 ? 'disabled' : ''} aria-label="${t('nup_sheet_next')}">›</button>
     </div>
     <button type="button" class="nup-preview__open" id="nupEnlarge" aria-label="${t('nup_preview_open')}">${sides}</button>
-    <div style="font-size:13px;color:var(--text2);">${summary}</div>
+    <div id="nupPreviewSummary" style="font-size:13px;color:var(--text2);">${summary}</div>
     <button type="button" class="nup-preview__link" id="nupEnlargeText">${t('nup_preview_open')}</button>
     <div id="nupPreviewStatus" role="status"></div>`;
   id('nupPrev').onclick = () => { _sheetIndex--; _renderPreview(); };
@@ -457,24 +457,31 @@ async function _measureCrops() {
   const todo = _pages.map((_, i) => i).filter(i => !_refs[i].image && !_crops.has(i));
   if (!todo.length) return null;
   const gen = _gen, btn = id('mergeBtn');
+  const refs = _refs, bufs = _bufs, crops = _crops;
+  const docs = new Map();
   if (btn) btn.disabled = true;
   _measuring = (async () => {
     try {
       await loadPdfJs();
-      const docs = new Map();
       for (const i of todo) {
-        const { file, index } = _refs[i];
+        if (gen !== _gen) return;
+        const { file, index } = refs[i];
         if (!docs.has(file)) {
-          docs.set(file, await window.pdfjsLib.getDocument({ data: new Uint8Array(_bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }).promise);
+          docs.set(file, await window.pdfjsLib.getDocument({ data: new Uint8Array(bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }).promise);
         }
         if (gen !== _gen) return;
         try {
           const crop = await _cropOf(await docs.get(file).getPage(index + 1));
-          if (crop) _crops.set(i, crop);
+          if (gen !== _gen) return;
+          if (crop) crops.set(i, crop);
         } catch { /* this page stays whole */ }
       }
-      for (const doc of docs.values()) doc.destroy();
     } catch { /* no measuring: pages stay whole */ }
+    finally {
+      for (const doc of docs.values()) {
+        try { await doc.destroy(); } catch { /* cleanup must not leave the process button locked */ }
+      }
+    }
     if (gen !== _gen) return;
     _measuring = null;
     if (btn) btn.disabled = false;
@@ -526,7 +533,9 @@ function _bitmapUrl(bitmap, px) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * k)); canvas.height = Math.max(1, Math.round(bitmap.height * k));
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.85);
+  const url = canvas.toDataURL('image/png');
+  canvas.width = 0; canvas.height = 0;
+  return url;
 }
 
 function _sheetSvg(sheet, w, h, s, cuts = []) {
