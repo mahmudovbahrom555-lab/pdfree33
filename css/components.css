@@ -2743,6 +2743,21 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
    Same structural pattern as .scan-cam-modal (fixed inset:0, z-index:600,
    dark backdrop, flex-centered) for consistency with the site's one other
    full-screen modal. */
+.nup-preview { display:flex; flex-direction:column; align-items:center; gap:8px; margin:16px 0 90px; scroll-margin-bottom:100px; }
+.nup-preview__nav, .nup-dialog__toolbar { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; }
+.nup-preview__nav button, .nup-dialog__toolbar button { min-width:44px; min-height:44px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--surface); cursor:pointer; font-size:22px; }
+.nup-preview__nav button:disabled, .nup-dialog__toolbar button:disabled { opacity:.4; cursor:default; }
+.nup-preview__open { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; border:0; padding:0; background:transparent; cursor:zoom-in; max-width:100%; }
+.nup-preview__open svg { max-width:100%; height:auto; }
+.nup-preview__link { display:inline-flex; align-items:center; border:0; background:transparent; color:var(--green-text); padding:10px; min-height:44px; cursor:pointer; text-decoration:underline; }
+.nup-dialog { width:calc(100vw - 24px); max-width:1500px; height:calc(100dvh - 24px); max-height:none; padding:12px; border:1px solid var(--border); border-radius:12px; color:var(--text); background:var(--surface); }
+.nup-dialog::backdrop { background:rgba(0,0,0,.82); }
+.nup-dialog[open] { display:flex; flex-direction:column; gap:12px; }
+.nup-dialog__stage { flex:1; min-height:0; overflow:auto; }
+.nup-dialog__sheets { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:12px; width:max-content; min-width:100%; }
+.nup-dialog__sheets svg { flex-shrink:0; background:white; }
+@media(max-width:480px) { .nup-dialog { padding:8px; } .nup-dialog__toolbar { gap:4px; font-size:12px; } }
+
 .org-lightbox {
   position: fixed;
   inset: 0;
