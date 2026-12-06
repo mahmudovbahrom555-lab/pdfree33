@@ -6832,3 +6832,12 @@ body:not(.has-files) #heroChipsLabel { display: none !important; }
 }
 .nup-ledger-ask:hover { color: var(--text); border-color: var(--text2); }
 .nup-ledger-ask--done { border-style: solid; cursor: default; }
+
+/* PDF to Word: the same file again in text mode → "convert as Exact copy"
+   under the result (pdf2wordUI.js) — the ledger question's quiet look */
+.p2w-layout-offer {
+  display: block; margin: 10px auto 0; min-height: 44px; padding: 8px 12px;
+  background: none; border: 1px dashed var(--border); border-radius: 8px;
+  color: var(--text2); font: inherit; font-size: 14px; cursor: pointer; max-width: 100%;
+}
+.p2w-layout-offer:hover { color: var(--text); border-color: var(--text2); }

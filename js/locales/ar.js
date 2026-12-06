@@ -1194,6 +1194,7 @@ window.PDFREE_LOCALE = {
   p2w_output_mode:          'نمط المخرجات',
   p2w_mode_text:            '📄 نص (قابل للتعديل)',
   p2w_mode_image:           '🖼️ نسخة طبق الأصل (صورة)',
+  p2w_layout_offer: "التنسيق غير صحيح؟ أعد التحويل بوضع «{mode}» — تبدو الصفحات كما هي تمامًا، لكن لا يمكن تعديل نصها.",
   p2w_conversion_mode_aria: 'نمط التحويل',
   p2w_resolution:           'الدقة',
   p2w_image_resolution_aria: 'دقة الصورة',

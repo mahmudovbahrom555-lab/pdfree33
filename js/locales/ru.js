@@ -1148,6 +1148,7 @@ window.PDFREE_LOCALE = {
   p2w_output_mode:           'Режим вывода',
   p2w_mode_text:             '📄 Текст (редактируемый)',
   p2w_mode_image:            '🖼️ Точная копия (изображение)',
+  p2w_layout_offer: "Вёрстка поехала? Конвертировать заново как «{mode}» — страницы будут выглядеть точно так же, но текст нельзя будет править.",
   p2w_conversion_mode_aria:  'Режим конвертации',
   p2w_resolution:            'Разрешение',
   p2w_image_resolution_aria: 'Разрешение изображения',
