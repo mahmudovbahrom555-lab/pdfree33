@@ -38,7 +38,7 @@ import { BULLET_RE, NUMBERED_RE, LETTERED_RE, BOLD_FONT_NAME_RE, MONEY_TOKEN_RE,
          _visualRTLToLogical, rtlItemsAreVisual, toArabicBaseLetters, toUnifiedIdeographs, joinTouchingItems, _splitCrossColumnLines, _isCjk,
          lineRuns, joinSpacedItems, spacedText,
          lineStartMargins, startsIndentedParagraph, linePitch, ocrLinePitch, startsSpacedParagraph, startsAfterHardBreak, localLineEdges, numberedSectionHeads,
-         lineEndsParagraph, lineRunsToEdge, continuesWrappedHeading, isContentsEntry } from './textLayoutUtils.js';
+         lineEndsParagraph, lineRunsToEdge, endsSentence, continuesWrappedHeading, isContentsEntry } from './textLayoutUtils.js';
 import { _p2mdExtractText, _p2mdRender, _detectPageImages, browserCanvasFactory } from './pdf2mdCore.js';
 import { _p2wBuildPageData, uprightMatrix, uprightBox } from './pdf2readCore.js';
 import { createOcrLayer } from './pdf2wordOcr.js';
@@ -6079,6 +6079,8 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
           Table, TableRow, TableCell, WidthType, ImageRun } = window.__pdfreeDocxBuilder;
   const _repeatTextSet    = repeatTextSet;
   let _numberedHeads = new Set();   // this page's numbered section headings (set per page below)
+  const headingBase = new WeakMap();
+  const h3Threshold = line => Math.min((headingBase.get(line) ?? median) * 1.3, median * 1.7);
   const _repeatPatternSet = repeatPatternSet;
   const _cs = { ...cs, totalTables: 0, totalGapVisuals: 0, totalInlineVisuals: 0 };
   // tables are parts until the end, where a table run over a page joins (_p2wJoinTableParts)
@@ -6227,7 +6229,7 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
     if (allTextTrimmed.length > 3) {
       if      (maxSize >= median * 2.2) heading = HeadingLevel.HEADING_1;
       else if (maxSize >= median * 1.7) heading = HeadingLevel.HEADING_2;
-      else if (maxSize >= median * 1.3) heading = HeadingLevel.HEADING_3;
+      else if (maxSize >= h3Threshold(_paraBuffer[0])) heading = HeadingLevel.HEADING_3;
       // a numbered section heading only a little larger (isNumberedSectionLine)
       else if (_paraBuffer.length === 1 && _numberedHeads.has(_paraBuffer[0])) heading = HeadingLevel.HEADING_3;
       else if (allTextTrimmed.length <= 100 && _paraBuffer.every(ln => _isBoldHeadingLine(ln.items))) {
@@ -6314,6 +6316,16 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
     // ordinary body text.
     const margins = lineStartMargins(lines); // first-line-indent paragraph breaks
     const lineEdges = localLineEdges(lines, margins); // lines broken by hand (startsAfterHardBreak)
+    // Small text in tables can dominate the document median. A region with
+    // sustained, plain running text supplies its own baseline for H3.
+    const proseSizes = lines.filter(ln => ln.items.map(i => i.str).join('').trim().length >= 60
+      && !ln.items.every(i => i.bold) && !ln.items.some(i => i.ocr))
+      .map(ln => Math.max(...ln.items.map(i => i.fontSize))).sort((a, b) => a - b);
+    const proseSize = proseSizes[Math.floor(proseSizes.length / 2)];
+    const bodySize = proseSizes.length >= 6 && proseSize >= median * 1.3 && proseSize < median * 1.7
+      && proseSizes.filter(size => Math.abs(size - proseSize) <= 0.5).length >= proseSizes.length * 0.75
+      ? proseSize : median;
+    if (bodySize !== median) lines.forEach(ln => headingBase.set(ln, bodySize));
     _numberedHeads = numberedSectionHeads(lines, median);
     const pitch = linePitch(lines);          // gap vs this page's/column's own line spacing
     const ocrPitch = ocrLinePitch(lines);
@@ -6581,7 +6593,7 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
           }
 
           const maxFont = Math.max(...ln.items.map(i => i.fontSize));
-          const isHead  = maxFont >= median * 1.3 || _isBoldHeadingLine(ln.items) || _numberedHeads.has(ln);
+          const isHead  = maxFont >= h3Threshold(ln) || _isBoldHeadingLine(ln.items) || _numberedHeads.has(ln);
 
           // List items never merge into the surrounding paragraph, and get
           // real Word list formatting (native bullet, or auto-numbering for
@@ -6626,7 +6638,7 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
             const lastLn      = _paraBuffer[_paraBuffer.length - 1];
             const lastMaxFont = Math.max(...lastLn.items.map(i => i.fontSize));
             const gap         = lastLn.y - ln.y;
-            const lastIsHead  = lastMaxFont >= median * 1.3 || _isBoldHeadingLine(lastLn.items);
+            const lastIsHead  = lastMaxFont >= h3Threshold(lastLn) || _isBoldHeadingLine(lastLn.items);
 
             // CJK PDFs often use 2.0×–2.5× line spacing, so a fixed 2.0× threshold
             // incorrectly splits word-wrapped lines into separate paragraphs.
@@ -6655,13 +6667,25 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
             // quartile, as for OCR: half the gaps of short paragraphs are paragraph
             // gaps). After a short line — a form's "Name: …", a reference's last
             // line — the 2 em rule stands. At single spacing nothing changes.
+            const localEdge = lineEdges.get(lastLn);
+            // A narrower text block can wrap well before the page's main edge.
+            // Use its own edge only when spacing and text both indicate a continuation.
+            const followsLocalWrap = localEdge !== undefined && ocrPitch !== undefined
+              && gap <= ocrPitch * 1.08 && Math.abs(maxFont - lastMaxFont) <= 0.5
+              && /^\p{Ll}/u.test(lnRawText) && !endsSentence(lastText)
+              && lineRunsToEdge(lastLn, margins, localEdge);
             const breakGap = ocrPitch !== undefined && lastLn.items.some(i => i.ocr)
               ? ocrPitch * 1.3
-              : lineRunsToEdge(lastLn, margins) ? Math.max(mergeThreshold, (ocrPitch ?? 0) * 1.3) : mergeThreshold;
+              : lineRunsToEdge(lastLn, margins) || followsLocalWrap
+                ? Math.max(mergeThreshold, (ocrPitch ?? 0) * 1.3) : mergeThreshold;
 
             // a heading too long for its column wraps: its lines stay one heading
             const wrapsHeading = isHead && lastIsHead && continuesWrappedHeading(lastLn, ln, margins);
-            if (!wrapsHeading && (isHead || lastIsHead || gap > breakGap || startsIndentedParagraph(lastLn, ln, margins)
+            // Keep sentence boundaries in regions where the document-wide
+            // font threshold would have split the text (e.g. references).
+            const startsNewSentence = lastMaxFont >= median * 1.3 && headingBase.has(lastLn)
+              && endsSentence(lastText) && /^\p{Lu}/u.test(lnRawText);
+            if (!wrapsHeading && (isHead || lastIsHead || startsNewSentence || gap > breakGap || startsIndentedParagraph(lastLn, ln, margins)
                 || startsSpacedParagraph(lastLn, ln, pitch, margins) || startsAfterHardBreak(lastLn, ln, margins, lineEdges.get(lastLn)) || isContentsEntry(lastLn) || isContentsEntry(ln))) _flushPara();
           }
           _paraBuffer.push(ln);
