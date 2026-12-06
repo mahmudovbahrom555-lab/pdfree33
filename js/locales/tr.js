@@ -1147,6 +1147,7 @@ window.PDFREE_LOCALE = {
   p2w_output_mode:           'Çıktı modu',
   p2w_mode_text:             '📄 Metin (düzenlenebilir)',
   p2w_mode_image:            '🖼️ Birebir kopya (görüntü)',
+  p2w_layout_offer: "Düzen bozuk mu? “{mode}” olarak yeniden dönüştür — sayfalar birebir aynı görünür, ancak metin düzenlenemez.",
   p2w_conversion_mode_aria:  'Dönüştürme modu',
   p2w_resolution:            'Çözünürlük',
   p2w_image_resolution_aria: 'Görüntü çözünürlüğü',

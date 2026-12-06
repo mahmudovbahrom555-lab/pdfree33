@@ -1149,6 +1149,7 @@ window.PDFREE_LOCALE = {
   p2w_output_mode:           'Modo de saída',
   p2w_mode_text:             '📄 Texto (editável)',
   p2w_mode_image:            '🖼️ Cópia exata (imagem)',
+  p2w_layout_offer: "O layout ficou errado? Converter de novo como “{mode}” — as páginas ficam idênticas, mas o texto não pode ser editado.",
   p2w_conversion_mode_aria:  'Modo de conversão',
   p2w_resolution:            'Resolução',
   p2w_image_resolution_aria: 'Resolução da imagem',

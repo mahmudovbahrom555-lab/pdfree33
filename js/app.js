@@ -348,6 +348,7 @@ function resetState() {
   id('compressReport')?.remove();   // убираем breakdown из success card
   id('targetVerdict')?.remove();    // убираем target size verdict (Fix 3)
   id('nupLedgerAsk')?.remove();     // Pages per Sheet's ledger question (nupUI.js)
+  id('p2wLayoutOffer')?.remove();   // PDF to Word's keep-the-layout offer (pdf2wordUI.js)
 
   id('fileList').innerHTML = '';
   hide('fileCount');
@@ -903,19 +904,21 @@ function initEvents() {
   });
 
   // A PDF→Excel result belongs to the file and number format it was made
-  // with — a new file or format hides it until the next conversion.
-  function invalidateExcelResult() {
+  // with — a new file or format hides it until the next conversion. The
+  // files stay (unlike "Process again"), so the next press converts them.
+  function invalidateResult(tool) {
     ++_successGen;
     _freeResultUrl();
     hide('successCard');
+    id('p2wLayoutOffer')?.remove();
     const button = id('mergeBtn');
     button.dataset.mode = 'process';
-    button.textContent = getLocalizedTool(TOOLS.pdf2excel).btn;
+    button.textContent = getLocalizedTool(TOOLS[tool]).btn;
   }
 
   // Tool-specific UI init — dispatched through registry
   document.addEventListener('pdfree:files-added', () => {
-    if (currentTool === 'pdf2excel') invalidateExcelResult();
+    if (currentTool === 'pdf2excel') invalidateResult('pdf2excel');
     initToolOptions(currentTool, [...selectedFiles]);
   });
 
@@ -951,7 +954,7 @@ function initEvents() {
   // Re-init after a file is removed so the active tool always uses the current files[0].
   // Without this, tools like OCR keep a stale _file reference to the removed file.
   document.addEventListener('pdfree:file-removed', () => {
-    if (currentTool === 'pdf2excel') invalidateExcelResult();
+    if (currentTool === 'pdf2excel') invalidateResult('pdf2excel');
     initToolOptions(currentTool, [...selectedFiles]);
     if (currentTool === 'compress' || currentTool === 'compress-email') {
       cancelCompressScan();
@@ -1010,7 +1013,16 @@ function initEvents() {
   document.addEventListener('pdfree:merge-order-changed', () => renderList(true));
 
   document.addEventListener('pdfree:excel-format-changed', () => {
-    if (currentTool === 'pdf2excel' && !isProcessing) invalidateExcelResult();
+    if (currentTool === 'pdf2excel' && !isProcessing) invalidateResult('pdf2excel');
+  });
+
+  // A tool asking to convert the same files again with a setting it just
+  // changed (PDF to Word's keep-the-layout offer, pdf2wordUI.js): the result
+  // goes, the files stay, and the conversion runs as a press would run it.
+  document.addEventListener('pdfree:run-again', e => {
+    if (currentTool !== e.detail?.tool || isProcessing || !selectedFiles.length) return;
+    invalidateResult(currentTool);
+    _onMergeBtnClick();
   });
 
   document.addEventListener('pdfree:success', e => _successUnlessLocked(e.detail));

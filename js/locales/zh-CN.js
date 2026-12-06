@@ -1192,6 +1192,7 @@ window.PDFREE_LOCALE = {
   p2w_output_mode:          '输出模式',
   p2w_mode_text:            '📄 文本（可编辑）',
   p2w_mode_image:           '🖼️ 精确复制（图片）',
+  p2w_layout_offer: "格式乱了？改用「{mode}」重新转换——页面与原文件完全一致，但其中的文字无法编辑。",
   p2w_conversion_mode_aria: '转换模式',
   p2w_resolution:           '分辨率',
   p2w_image_resolution_aria: '图片分辨率',

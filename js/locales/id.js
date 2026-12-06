@@ -1148,6 +1148,7 @@ window.PDFREE_LOCALE = {
   p2w_output_mode:           'Mode output',
   p2w_mode_text:             '📄 Teks (dapat diedit)',
   p2w_mode_image:            '🖼️ Salinan persis (gambar)',
+  p2w_layout_offer: "Tata letak berantakan? Konversi ulang sebagai “{mode}” — halaman terlihat persis sama, tetapi teksnya tidak bisa diedit.",
   p2w_conversion_mode_aria:  'Mode konversi',
   p2w_resolution:            'Resolusi',
   p2w_image_resolution_aria: 'Resolusi gambar',

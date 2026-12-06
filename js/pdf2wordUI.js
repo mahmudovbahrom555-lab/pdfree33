@@ -7,6 +7,7 @@ import { preprocessPdfBuffer } from './decryptPdf.js';
 import { chipGroup, group, loadingRow, checkbox } from './uiComponents.js';
 import { detectTables } from './pdf2wordTables.js';
 import { t, tp } from './i18n.js';
+import { trackToolNotice } from './analytics.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 // JPEG compression ratio at quality 0.85 over typical PDF content
@@ -90,6 +91,40 @@ export async function initPdf2WordOptions(file) {
       </div>`;
   }
 }
+
+// The same file converted again in text mode (2026-12-06): of 131 files
+// converted twice or more in one visit (30 days, all languages), 67 stayed in
+// text mode and never tried the page-as-picture one — a Chinese user wrote
+// "格式全乱了" after three text runs. On such a repeat, one line under the
+// result offers it, saying plainly what it costs (the text can't be edited),
+// and a tap converts again in it. Counted: Tool Notice "layout_offer" when
+// shown, "layout_offer_taken" when tapped (the privacy page says so).
+let _lastTextRun = null;   // name|size|lastModified of the last text-mode result
+document.addEventListener('pdfree:success', e => {
+  id('p2wLayoutOffer')?.remove();
+  const { tool, mode } = e.detail || {};
+  if (tool !== 'pdf2word' || !_file) return;
+  const key = `${_file.name}|${_file.size}|${_file.lastModified}`;
+  const again = mode === 'text' && _lastTextRun === key;
+  _lastTextRun = mode === 'text' ? key : null;
+  const image = document.querySelector('input[name="p2wMode"][value="image"]');
+  const desc = id('successDesc');
+  if (!again || !image || !desc || _pageCount > MAX_IMAGE_PAGES) return;
+  const offer = document.createElement('button');
+  offer.type = 'button';
+  offer.id = 'p2wLayoutOffer';
+  offer.className = 'p2w-layout-offer';
+  offer.textContent = t('p2w_layout_offer', { mode: t('p2w_mode_image').replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '') });
+  offer.addEventListener('click', () => {
+    trackToolNotice('pdf2word', 'layout_offer_taken');
+    offer.remove();
+    image.checked = true;
+    image.dispatchEvent(new Event('change', { bubbles: true }));
+    document.dispatchEvent(new CustomEvent('pdfree:run-again', { detail: { tool: 'pdf2word' } }));
+  }, { once: true });
+  desc.after(offer);
+  trackToolNotice('pdf2word', 'layout_offer');
+});
 
 export function hidePdf2WordOptions() {
   const el = id('pdf2wordOptions');

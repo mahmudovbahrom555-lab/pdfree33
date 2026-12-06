@@ -19,6 +19,9 @@
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 const BASE_URL = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
 
@@ -165,6 +168,83 @@ await test('two long columns of short lines (bulleted lists) over a coloured gro
   const a = text.indexOf('Column A ends here'), b = text.indexOf('Column B begins here');
   if (a < 0 || b < 0 || a > b) throw new Error('not read column by column: column A does not end before column B begins');
 });
+
+// The same file converted again in text mode (2026-12-06): half of those who
+// convert one file twice never try "Exact copy (image)" (Analytics, 30 days);
+// a Chinese user wrote "格式全乱了" after three text runs. On the repeat, one
+// line under the result offers it — saying the text can't be edited — and a
+// tap converts the same file again in it, the file still there. Counted as
+// Tool Notice layout_offer / layout_offer_taken (the analytics request is
+// caught here, never sent).
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'p2w-offer-'));
+async function textPdf(name, line) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage([595, 842]).drawText(line, { x: 60, y: 760, size: 14, font });
+  const file = path.join(tmp, name);
+  fs.writeFileSync(file, await doc.save());
+  return file;
+}
+const fileA = await textPdf('report.pdf', 'Quarterly report, first page');
+const fileB = await textPdf('letter.pdf', 'A different letter');
+async function offerRun({ width, height, colorScheme, files }) {
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500, colorScheme, serviceWorkers: 'block' });
+  const notices = [];
+  await ctx.route('**/api/analytics', route => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    if (body.event === 'Tool Notice') notices.push(body.props.notice);
+    return route.fulfill({ status: 204, body: '' });
+  });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => false });
+    window.__modes = [];
+    document.addEventListener('pdfree:success', e => { if (e.detail.tool === 'pdf2word') window.__modes.push(e.detail.mode); });
+  });
+  await page.goto(BASE_URL + '/pdf-to-word/', { waitUntil: 'load' });
+  const offerSeen = [];
+  for (const [n, file] of files.entries()) {
+    if (n) await page.click('#mergeBtn');   // "Process again": the result goes, the file too
+    await page.setInputFiles('#fileInput', file);
+    await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled && document.querySelector('input[name="p2wMode"]'), null, { timeout: 30000 });
+    await page.click('#mergeBtn');
+    await page.waitForFunction(k => window.__modes.length === k, n + 1, { timeout: 90000 });
+    offerSeen.push(await page.locator('#p2wLayoutOffer').count());
+  }
+  return { ctx, page, notices, offerSeen };
+}
+
+for (const [width, height, colorScheme] of [[390, 664, 'dark'], [1440, 900, 'light']]) {
+  await test(`the same file twice in text mode (${width} px, ${colorScheme}): an Exact-copy offer under the result; a tap converts it again as an image, the file kept`, async () => {
+    const { ctx, page, notices, offerSeen } = await offerRun({ width, height, colorScheme, files: [fileA, fileA] });
+    try {
+      if (offerSeen.join() !== '0,1') throw new Error(`offer after the runs: ${offerSeen.join()} (want 0,1)`);
+      const offer = page.locator('#p2wLayoutOffer');
+      const text = await offer.textContent();
+      if (!/Exact copy \(image\)/.test(text) || !/can't be edited/.test(text) || /🖼/.test(text)) throw new Error(`offer text: ${text}`);
+      await offer.scrollIntoViewIfNeeded();
+      const tap = await offer.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return { h: r.height, hit: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el };
+      });
+      if (!(tap.h >= 44) || !tap.hit) throw new Error(`tap target: ${JSON.stringify(tap)}`);
+      await offer.click();
+      await page.waitForFunction(() => window.__modes.length === 3, null, { timeout: 90000 });
+      if ((await page.evaluate(() => window.__modes[2])) !== 'image') throw new Error('converted again, but not as an image');
+      if (await page.locator('#p2wLayoutOffer').count()) throw new Error('the offer stayed after an image-mode result');
+      if (!notices.includes('layout_offer') || !notices.includes('layout_offer_taken')) throw new Error(`notices: ${notices.join()}`);
+    } finally { await ctx.close(); }
+  });
+}
+
+await test('no offer the first time, nor for another file the second time', async () => {
+  const { ctx, notices, offerSeen } = await offerRun({ width: 1440, height: 900, colorScheme: 'light', files: [fileA, fileB] });
+  try {
+    if (offerSeen.join() !== '0,0') throw new Error(`offer after the runs: ${offerSeen.join()}`);
+    if (notices.includes('layout_offer')) throw new Error('counted an offer that was not shown');
+  } finally { await ctx.close(); }
+});
+fs.rmSync(tmp, { recursive: true, force: true });
 
 await browser.close();
 console.log(`\nTests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);

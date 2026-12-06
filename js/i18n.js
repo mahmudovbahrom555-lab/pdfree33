@@ -1166,6 +1166,7 @@ export const EN = {
   p2w_output_mode:          'Output mode',
   p2w_mode_text:            '📄 Text (editable)',
   p2w_mode_image:           "🖼️ Exact copy (image)",
+  p2w_layout_offer: "Layout came out wrong? Convert again as {mode} — the pages look exactly the same, but their text can't be edited.",
   p2w_conversion_mode_aria: 'Conversion mode',
   p2w_resolution:           'Resolution',
   p2w_image_resolution_aria: 'Image resolution',
