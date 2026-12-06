@@ -19,6 +19,8 @@
 
 import { chromium } from 'playwright';
 import path from 'path';
+import { readFile } from 'node:fs/promises';
+import JSZip from 'jszip';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -32,8 +34,8 @@ async function test(name, fn) {
 }
 
 const browser = await chromium.launch();
-async function openTool(urlPath, files) {
-  const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+async function openTool(urlPath, files, contextOptions = {}) {
+  const page = await (await browser.newContext({ serviceWorkers: 'block', ...contextOptions })).newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => {
     const orig = URL.createObjectURL.bind(URL);
@@ -92,6 +94,73 @@ try {
     if (!/Page 1 TOP/.test(sheets[0].text) || !/Page 2 TOP/.test(sheets[0].text) || !/Page 5 TOP/.test(sheets[2].text)) throw new Error(sheets.map(s => s.text).join(' | '));
     if (errors.length) throw new Error(errors.join('; '));
   });
+
+  await test('all three sheets can be previewed and the last one enlarged', async () => {
+    const { page } = await openTool('/pages-per-sheet/', ['five-pages.pdf']);
+    await page.locator('#nupNext').click({ timeout: 4000 });
+    await page.locator('#nupNext').click();
+    await page.waitForSelector('#nupPreview [data-page="5"] image');
+    if (await page.locator('#nupPreview [data-page]').count() !== 1) throw new Error('wrong final sheet');
+    await page.locator('#nupZoom').click();
+    await page.waitForSelector('.nup-sheet--zoomed [data-page="5"] image');
+    if (!await page.locator('#nupNext').isDisabled()) throw new Error('next should be disabled');
+    await page.close();
+  });
+
+  for (const viewport of [{ width: 390, height: 664 }, { width: 1440, height: 900 }]) {
+    for (const colorScheme of ['light', 'dark']) {
+      await test(`sheet controls and zoom at ${viewport.width}px in ${colorScheme} mode`, async () => {
+        const { page } = await openTool('/zh/fapiao-hebing-dayin/', ['five-pages.pdf'], { viewport, colorScheme });
+        await page.locator('#nupNext').click();
+        await page.locator('#nupZoom').click();
+        const preview = page.locator('#nupSheets');
+        await preview.scrollIntoViewIfNeeded();
+        const visible = await preview.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          const top = document.elementFromPoint(rect.left + rect.width / 2, Math.min(rect.bottom, innerHeight) - 5);
+          return el.contains(top) && document.documentElement.scrollWidth <= innerWidth;
+        });
+        if (!visible) throw new Error('preview covered or page overflows');
+        await page.waitForSelector('#nupPreview [data-page="3"] image');
+        await page.locator('label[data-name="nupPerSheet"][data-value="4"]').click();
+        await page.waitForSelector('#nupPreview [data-page="5"] image');
+        if (await page.locator('#nupPreview [data-page]').count() !== 1) throw new Error('stale sheet after settings change');
+        await page.close();
+      });
+    }
+  }
+
+  for (const [name, resource, missing] of [
+    ['corrupt image', 'Doc_0/Res/qr.png', false],
+    ['missing image', 'Doc_0/Res/qr.png', true],
+    ['unreadable seal', 'Doc_0/Signs/Sign_0/SignedValue.dat', false],
+    ['missing page', 'Doc_0/Pages/Page_0/Content.xml', true],
+  ]) {
+    await test(`OFD: ${name} blocks export and identifies the affected file`, async () => {
+      const { page } = await openTool('/zh/fapiao-hebing-dayin/', ['invoice-1.pdf']);
+      const zip = await JSZip.loadAsync(await readFile(path.join(FIX, 'fapiao.ofd')));
+      if (missing) zip.remove(resource);
+      else zip.file(resource, 'invalid');
+      await page.setInputFiles('#fileInput', {
+        name: 'damaged.ofd', mimeType: 'application/ofd', buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+      });
+      const notice = page.locator('#nupOfdNotice').getByText(/damaged\.ofd/);
+      await notice.waitFor({ timeout: 6000 });
+      await page.locator('#mergeBtn').click();
+      await page.waitForFunction(() => /damaged\.ofd/.test(document.querySelector('#toast')?.textContent || ''), null, { timeout: 5000 });
+      if (await page.evaluate(() => !!window.__pdf)) throw new Error('incomplete export');
+      if (name === 'corrupt image') {
+        await page.locator('#fileList').getByRole('button', { name: 'Remove damaged.ofd' }).click();
+        await notice.waitFor({ state: 'hidden' });
+        await page.waitForSelector('#nupPreview image');
+        await page.locator('#mergeBtn').click();
+        const sheets = await result(page);
+        if (sheets.length !== 1 || !/INVOICE 1/.test(sheets[0].text)) throw new Error('export did not recover');
+      }
+
+      await page.close();
+    });
+  }
 
   await test('4 per sheet: two sheets, the preview shows pages 1–4', async () => {
     const { page } = await openTool('/pages-per-sheet/', ['five-pages.pdf']);
@@ -249,6 +318,51 @@ try {
     if (ink.dark < 500) throw new Error(`no QR code / text on the OFD's half: ${JSON.stringify(ink)}`);
     if (errors.length) throw new Error(errors.join('; '));
   });
+
+  // QR PNG generated with Python qrcode from the synthetic payload below.
+  const qrPayload = 'PDFREE-NUP-QA-20261205-001';
+  const qrPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAUoAAAFKAQAAAABTUiuoAAACNUlEQVR4nO2aUYqkQAyG/0RhHxXmAHOU8mbL3EyPMjewHhuULH9Km9kdFmoXpqdo8z90G/0efghVSUXFUKlFa0kgUA0UgVZLA0Wg1dJAQcmhHiIjaxSDKZ+3p5a8Xhnty1+a+ZtfYMDeI3nvkbvNH0ojXjVQFOVjCcmEzrCM+xFyvbXm9bpo/0dsyC8bFxivHmFAA8X/o4svq/zDjmr1cAN/l+LqaH/8D6xUmTVqWCHLeBQra8mrBgqXN4HeDqb3HkhrxzztpSVszCuuvrbsHnu1suV14z1ry6sGCkqmzLRlESyjN4auXYDcn6G24bVK+syozcMGLK9mwHATpPVsNWRkylryemUURpXLtH56YDOPX8mv9EsMaKD412wl23AkxdOzdrzeYLbe86bf7VUDhYvVymuUVyt746HLxxjcHaNutdcTGtgJ+nkLAEeEeYR82B31u71qoKCOUXvuYTMbw2Q3kWlgQWPYlNcq6TOjZqVQ3UR+8mDsG2PZHdksNuW1SvrMqAg3QbbsZYLhg/hjWflUoyGvV0Zhv6uk594int1h9IQNZesMuI68WlFlWMgwzlttocmTxrPVzHlT6QRLydrF5qa81kiv8e4YXGD2dn6cEXWrbTTxjYmn7OMW+UADgdajMvlOyF6eswyz9/jmqT108BGh1y0/b3Vm88CU+Vy+La+4+pv+pQwsOk6ebgIMew8M5dDVjFe9PNp/end8RPbxg40vNKCBItBqaaAItFoaKJ4S/QWWCgdn0Uf4GAAAAABJRU5ErkJggg==', 'base64');
+  for (const layout of ['2', '4', 'pack']) {
+    await test(`OFD QR decodes after export in ${layout} layout`, async () => {
+      const { page } = await openTool('/zh/fapiao-hebing-dayin/', ['invoice-1.pdf']);
+      const zip = await JSZip.loadAsync(await readFile(path.join(FIX, 'fapiao.ofd')));
+      zip.file('Doc_0/Res/qr.png', qrPng);
+      await page.setInputFiles('#fileInput', {
+        name: 'qr.ofd', mimeType: 'application/ofd', buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+      });
+      await page.waitForFunction(() => document.querySelectorAll('#nupPreview image').length === 2);
+      if (layout === 'pack') await page.locator('label[data-name="nupMode"][data-value="pack"]').click();
+      else {
+        if (layout === '4') await page.locator('label[data-name="nupPerSheet"][data-value="4"]').click();
+        await page.locator('label.j2p-toggle:has(#nupNumbers)').click();
+      }
+      await page.locator('#mergeBtn').click();
+      const sheets = await result(page);
+      if (!sheets.some(sheet => /INVOICE/i.test(sheet.text))) throw new Error('PDF text lost');
+      await page.addScriptTag({ url: BASE_URL + '/js/vendor/jsQR.js' });
+      const payloads = await page.evaluate(async () => {
+        const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
+        const codes = [];
+        try {
+          for (let i = 1; i <= doc.numPages; i++) {
+            const p = await doc.getPage(i);
+            const viewport = p.getViewport({ scale: 200 / 72 });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const ctx = canvas.getContext('2d');
+            await p.render({ canvasContext: ctx, viewport }).promise;
+            const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            codes.push(window.jsQR(data, canvas.width, canvas.height)?.data);
+          }
+        } finally { await doc.destroy(); }
+        return codes;
+      });
+      if (!payloads.includes(qrPayload)) throw new Error(`QR payload missing: ${JSON.stringify(payloads)}`);
+      if (!await page.locator('#nupPrintResult a').isVisible()) throw new Error('no link to open the PDF');
+      await page.close();
+    });
+  }
 
   // An OFD dropped on the homepage (hero routing, CLAUDE.md): recognised,
   // Pages per Sheet offered, and it opens there with the invoice

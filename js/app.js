@@ -440,6 +440,20 @@ function _handleSuccess({ tool, blob, desc, filename, compressionReport, batchCo
 
   // Capture URL at wiring time — module-level _resultUrl changes on next conversion.
   const _capturedUrl = _resultUrl;
+  id('nupPrintResult')?.remove();
+  if (tool === 'nup') {
+    const print = document.createElement('p');
+    print.id = 'nupPrintResult';
+    print.textContent = t('nup_print_hint') + ' ';
+    const open = document.createElement('a');
+    open.href = _capturedUrl;
+    open.target = '_blank';
+    open.rel = 'noopener';
+    open.textContent = t('nup_open_result');
+    print.append(open);
+    id('successDesc')?.after(print);
+  }
+
   // Generation token — prevents stale 1500ms timeout from corrupting the next result.
   const _thisGen = ++_successGen;
 

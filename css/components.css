@@ -6841,3 +6841,52 @@ body:not(.has-files) #heroChipsLabel { display: none !important; }
   color: var(--text2); font: inherit; font-size: 14px; cursor: pointer; max-width: 100%;
 }
 .p2w-layout-offer:hover { color: var(--text); border-color: var(--text2); }
+
+.nup-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 14px;
+}
+.nup-preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.nup-preview button {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.nup-preview button:disabled { opacity: .5; cursor: default; }
+.nup-preview button[aria-pressed="true"] { border-color: var(--text2); }
+.nup-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.nup-sheet > svg { display: block; max-width: 100%; height: auto; }
+.nup-sheet--zoomed {
+  justify-content: start;
+  flex-wrap: nowrap;
+  max-height: 65vh;
+  overflow: auto;
+}
+.nup-sheet--zoomed > svg { flex: none; max-width: none; }
+#nupOfdNotice { overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+  #toolArea:has(.nup-preview) #mergeBtn { position: static; }
+}
