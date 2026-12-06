@@ -503,6 +503,26 @@ await test('a paragraph set at double spacing stays one paragraph', async () => 
   const { paragraphs } = await build(dbl(['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'], 700), 12);
   expect(paragraphs.filter(p => !isTable(p) && paragraphText(p).trim()).length).toBe(1);
 });
+await test('double-spaced prose wraps at its own edge beside wider text', async () => {
+  const body = Array.from({ length: 8 }, (_, i) =>
+    mkLine(mkItem(`continuation ${i} in a narrower block of ordinary document prose`, 72, 12, { width: 430 }), 350 - i * 27.6));
+  const wideText = dbl(Array(12).fill('wider'), 750);
+  const { paragraphs } = await build([...wideText, ...body], 12, { useTables: false });
+  expect(paragraphs.map(paragraphText).find(text => text.includes('continuation 4')))
+    .toContain('continuation 7');
+});
+
+await test('large running text stays body text when small table type dominates the document median', async () => {
+  const body = Array.from({ length: 8 }, (_, i) => mkLine(
+    mkItem(`the passage continues across line ${i} in the same font and with the same margins`,
+      72, 11, { width: 448 }), 690 - i * 25.3));
+  const title = mkLine(mkItem('Results', 72, 15, { bold: true }), 743);
+  const { paragraphs } = await build([title, ...body], 7.8, { useTables: false });
+  expect(headingStyle(paragraphs[0])).toBe('Heading2');
+  expect(headingStyle(paragraphs[1])).toBeUndefined();
+  expect(paragraphText(paragraphs[1])).toContain('across line 7');
+});
+
 await test('at double spacing a wider gap still starts a paragraph', async () => {
   const lines = [...dbl(['alpha', 'bravo', 'charlie'], 700), ...dbl(['delta', 'echo', 'foxtrot'], 700 - 2 * 27.6 - 45)];
   const { paragraphs } = await build(lines, 12);

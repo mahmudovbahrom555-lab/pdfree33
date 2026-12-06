@@ -756,15 +756,18 @@ const _SENTENCE_END_RE = /[.!?。！？؟…]["'”’»)\]）］】」』》〉
 // A line that runs to the end margin (within 1 em): a line wrapped inside a
 // paragraph, not one its author ended. Lines starting anywhere count — a form's
 // indented "Address: …" line wraps too.
-export function lineRunsToEdge(ln, margins) {
+export function lineRunsToEdge(ln, margins, localEdge) {
   const m = margins[ln.rtl ? 'rtl' : 'ltr'];
-  const edge = m?.end ?? m?.bodyFar ?? m?.far;
+  const edge = localEdge ?? m?.end ?? m?.bodyFar ?? m?.far;
   if (edge === undefined || !ln.items.length) return false;
   const short = ln.rtl ? _lineEnd(ln) - edge : edge - _lineEnd(ln);
   return short <= _lineEm(ln);
 }
+export function endsSentence(text) {
+  return _SENTENCE_END_RE.test(text.trimEnd());
+}
 export function lineEndsParagraph(ln, margins) {
-  if (_SENTENCE_END_RE.test(ln.items.map(i => i.str).join('').trimEnd())) return true;
+  if (endsSentence(ln.items.map(i => i.str).join(''))) return true;
   const m = margins[ln.rtl ? 'rtl' : 'ltr'];
   if (m?.end === undefined || m.start === undefined) return false;
   const atStart = Math.abs(_lineStart(ln) - m.start) <= _EDGE_TOLERANCE || lineIsIndented(ln, margins);
