@@ -525,6 +525,7 @@ registerTool('nup', {
   init:      initNupOptions,
   hide:      hideNupOptions,
   getParams: getNupParams,
+  validate: p => !p.ready ? t('rsz_loading') : null,
 });
 
 registerTool('resize', {

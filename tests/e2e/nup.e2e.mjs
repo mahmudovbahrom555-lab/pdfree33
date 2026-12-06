@@ -20,6 +20,8 @@
 import { chromium } from 'playwright';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import JSZip from 'jszip';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE_URL = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
@@ -32,6 +34,11 @@ async function test(name, fn) {
 }
 
 const browser = await chromium.launch();
+async function ofdControl(broken = false) {
+  const zip = await JSZip.loadAsync(fs.readFileSync(path.join(FIX, 'fapiao.ofd')));
+  zip.file('Doc_0/Res/qr.png', broken ? Buffer.from('unreadable PNG') : fs.readFileSync(path.join(FIX, 'qr-detail.png')));
+  return { name: broken ? 'unreadable-qr.ofd' : 'native-qr.ofd', mimeType: 'application/ofd', buffer: await zip.generateAsync({ type: 'nodebuffer' }) };
+}
 async function openTool(urlPath, files) {
   const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -40,7 +47,7 @@ async function openTool(urlPath, files) {
     URL.createObjectURL = b => { if (b instanceof Blob && /pdf/.test(b.type)) window.__pdf = b; return orig(b); };
   });
   await page.goto(BASE_URL + urlPath, { waitUntil: 'load' });
-  await page.setInputFiles('#fileInput', files.map(f => path.join(FIX, f)));
+  await page.setInputFiles('#fileInput', files.map(f => typeof f === 'string' ? path.join(FIX, f) : f));
   await page.waitForSelector('#nupPreview svg', { timeout: 30000 });
   return { page, errors };
 }
@@ -223,6 +230,84 @@ try {
   });
 
   // An OFD e-invoice (ofdRender.js): drawn in the page, laid out like a PDF.
+  for (const width of [390, 1440]) for (const colorScheme of ['light', 'dark']) {
+    await test(`all sheets and enlarged preview: ${width}px ${colorScheme}`, async () => {
+      const context = await browser.newContext({ viewport: { width, height: width === 390 ? 664 : 900 }, colorScheme, serviceWorkers: 'block' });
+      const page = await context.newPage();
+      try {
+        await page.goto(BASE_URL + '/pages-per-sheet/');
+        await page.setInputFiles('#fileInput', path.join(FIX, 'five-pages.pdf'));
+        await page.waitForSelector('#nupNext');
+        await page.click('#nupNext');
+        await page.waitForFunction(() => [...document.querySelectorAll('#nupPreview g[data-page]')].map(e => e.dataset.page).join() === '3,4');
+        await page.click('#nupEnlargeText');
+        await page.waitForFunction(() => document.querySelector('#nupPreviewDialog')?.open);
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction(() => [...document.querySelectorAll('#nupPreviewDialog g[data-page]')].map(e => e.dataset.page).join() === '5');
+        if (!await page.isDisabled('#nupZoomNext')) throw new Error('last sheet still has Next');
+        const before = await page.$eval('#nupPreviewDialog svg', e => e.getBoundingClientRect().width);
+        await page.click('#nupZoomIn');
+        const after = await page.$eval('#nupPreviewDialog svg', e => e.getBoundingClientRect().width);
+        if (after <= before) throw new Error('zoom did not enlarge the actual sheet');
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.querySelector('#nupPreviewDialog'));
+        if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('horizontal page overflow');
+        await page.click('#nupPrev');
+        await page.waitForFunction(() => [...document.querySelectorAll('#nupPreview g[data-page]')].map(e => e.dataset.page).join() === '3,4');
+      } finally { await context.close(); }
+    });
+  }
+
+  await test('an unreadable OFD QR resource blocks a partial invoice, not a successful export', async () => {
+    const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+    await page.goto(BASE_URL + '/zh/fapiao-hebing-dayin/');
+    await page.setInputFiles('#fileInput', await ofdControl(true));
+    await page.waitForFunction(() => /unreadable-qr.ofd/.test(document.querySelector('#nupOptions')?.textContent || ''));
+    if (!await page.isDisabled('#mergeBtn')) throw new Error('partial OFD export still enabled');
+    if (await page.isVisible('#successCard')) throw new Error('a partial invoice was reported as successful');
+    await page.context().close();
+  });
+
+  for (const perSheet of [2, 4]) await test(`OFD QR source detail survives ${perSheet}-up with numbers and cut lines`, async () => {
+    const { page } = await openTool('/zh/fapiao-hebing-dayin/', [await ofdControl(), 'invoice-1.pdf']);
+    await page.waitForFunction(() => document.querySelectorAll('#nupPreview image').length === 2);
+    await page.click(`label[data-name="nupPerSheet"][data-value="${perSheet}"]`);
+    await page.click('label.j2p-toggle:has(#nupNumbers)');
+    await page.click('#mergeBtn');
+    await result(page);
+    await page.addScriptTag({ url: BASE_URL + '/js/vendor/jsQR.js' });
+    const checked = await page.evaluate(async () => {
+      const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
+      const p = await doc.getPage(1), vp = p.getViewport({ scale: 300 / 72 });
+      const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      const ctx = c.getContext('2d'); await p.render({ canvasContext: ctx, viewport: vp }).promise;
+      const data = ctx.getImageData(0, 0, c.width, Math.floor(c.height / 2));
+      const qr = window.jsQR(data.data, data.width, data.height);
+      const ops = await p.getOperatorList();
+      return { qr: qr?.data, images: ops.fnArray.filter(x => x === window.pdfjsLib.OPS.paintImageXObject).length };
+    });
+    if (checked.qr !== 'PDFREE-QR-DETAIL-26') throw new Error(`QR cannot be read: ${JSON.stringify(checked)}`);
+    if (checked.images < 2) throw new Error('source detail was reduced to one 300-dpi page image');
+    await page.context().close();
+  });
+
+  await test('a PNG receipt keeps its source pixels without a new JPEG encoding', async () => {
+    const { page } = await openTool('/zh/fapiao-hebing-dayin/', ['qr-detail.png', 'invoice-1.pdf']);
+    await page.click('#mergeBtn');
+    await result(page);
+    const lossless = await page.evaluate(async () => {
+      const { PDFDocument, PDFName } = window.PDFLib;
+      const doc = await PDFDocument.load(await window.__pdf.arrayBuffer());
+      return doc.context.enumerateIndirectObjects().some(([, o]) => o.dict?.get(PDFName.of('Subtype'))?.toString() === '/Image'
+        && o.dict.get(PDFName.of('Width'))?.asNumber() === 792
+        && o.dict.get(PDFName.of('Height'))?.asNumber() === 792
+        && o.dict.get(PDFName.of('Filter'))?.toString() === '/FlateDecode');
+    });
+    if (!lossless) throw new Error('the source PNG was resized or re-encoded as JPEG');
+    if (!/^blob:/.test(await page.getAttribute('#nupOpenResult', 'href') || '')) throw new Error('no local result preview');
+    await page.context().close();
+  });
+
   // fapiao.ofd (make-ofd-invoice.py): a frame template, a QR code image, the
   // seal as an OFD inside the signature, an annotation's stamp.
   await test('OFD: an e-invoice in OFD is taken, previewed and printed with a PDF invoice — its seal (red) and QR code on the sheet', async () => {
@@ -289,7 +374,7 @@ try {
   async function packed(page) {
     await page.click('label[data-name="nupMode"][data-value="pack"]');
     await page.waitForFunction(() => !document.querySelector('#mergeBtn').disabled, null, { timeout: 30000 });
-    const promised = Number((await page.locator('#nupPreview').innerText()).match(/(\d+)\s*$/)?.[1]);
+    const promised = Number((await page.locator('#nupPreviewSummary').innerText()).match(/(\d+)\s*$/)?.[1]);
     await page.click('#mergeBtn');
     return { promised, sheets: await result(page) };
   }

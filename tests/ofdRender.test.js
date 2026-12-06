@@ -7,7 +7,7 @@
 import { strict as assert } from 'assert';
 import fs from 'fs';
 import JSZip from 'jszip';
-import { expandDeltas, parsePath, parseBox, resolvePath, sesPicture, jbig2ForPdf, cssFamily } from '../js/ofdRender.js';
+import { expandDeltas, parsePath, parseBox, resolvePath, sesPicture, jbig2ForPdf, cssFamily, imageDetailPatch } from '../js/ofdRender.js';
 
 let passed = 0, failed = 0;
 async function test(name, fn) {
@@ -65,6 +65,24 @@ await test('fonts: 楷体/KaiTi, 宋体/SimSun, 黑体, Courier New → system f
   assert.match(cssFamily('黑体'), /SimHei/);
   assert.match(cssFamily('Courier New'), /Courier New.*monospace/);
   assert.match(cssFamily('方正小标宋简体'), /SimSun/);
+});
+
+await test('native image detail: a dense QR gets a small lossless patch, not a whole high-DPI page', () => {
+  const box = { x: 0, y: 0, w: 210, h: 297 };
+  const p = imageDetailPatch(1200, 1200, { a: 20, b: 0, c: 0, d: 20, e: 5, f: 7 }, 1, 1, box);
+  assert.equal(p.k, 60);
+  assert.ok(p.w < 21 && p.h < 21);
+  assert.ok(p.w * p.k >= 1200 && p.h * p.k >= 1200);
+  assert.equal(imageDetailPatch(100, 100, { a: 20, b: 0, c: 0, d: 20, e: 5, f: 7 }, 1, 1, box), null);
+});
+await test('native image detail: rotation, skew, crop origin and an off-page image', () => {
+  const box = { x: 20, y: 30, w: 210, h: 297 };
+  const p = imageDetailPatch(1200, 600, { a: 0, b: 20, c: -10, d: 0, e: 40, f: 40 }, 1, 1, box);
+  assert.equal(p.k, 60);
+  assert.ok(p.x >= 20 && p.y >= 30);
+  const skew = imageDetailPatch(1200, 1200, { a: 20, b: 0, c: 19, d: 2, e: 40, f: 40 }, 1, 1, box);
+  assert.ok(skew.k > 600);
+  assert.equal(imageDetailPatch(1200, 1200, { a: 20, b: 0, c: 0, d: 20, e: -100, f: -100 }, 1, 1, box), null);
 });
 
 console.log(`\n${'─'.repeat(50)}\nTests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);

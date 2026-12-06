@@ -12,7 +12,7 @@
     "name": "Does the text stay selectable?",
     "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. Each page is placed as vector content, not as an image — text stays sharp and can be selected and searched as in the original."
+      "text": "Text in an original PDF stays selectable and searchable as in that PDF. OFD invoices and photos are rendered as images, so their text is not selectable."
     }
   },
   {
@@ -84,7 +84,7 @@
     "name": "Can I print OFD e-invoices (Chinese 发票)?",
     "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. An OFD e-invoice is drawn in your browser as it looks on paper — QR code and invoice seal included — and laid out with your PDF invoices and receipt photos; nothing is uploaded. Its pages are kept as pictures: they print sharp, but their text can't be selected. An XML invoice (数电票) is only the invoice's data, with nothing to print — use the same invoice's PDF or OFD file."
+      "text": "Yes. OFD invoices are rendered locally with their QR codes and seals, keeping the detail in readable source images. If required content cannot be read, the file is not exported as a partial invoice. OFD pages are images, so their text cannot be selected. For an XML invoice, use the same invoice’s PDF or OFD file. Inspect QR codes and seals before printing."
     }
   },
   {
@@ -101,6 +101,14 @@
     "acceptedAnswer": {
       "@type": "Answer",
       "text": "Yes. Add JPG, PNG or HEIC photos together with your PDFs. A photo is placed as a receipt 80 mm wide by default; choose 58 mm or 105 mm if yours is narrower or wider."
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "Can I inspect every sheet before printing?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Use Previous sheet and Next sheet, then Enlarge preview to inspect a sheet and zoom in. The exported PDF is already arranged: print one PDF page per sheet at Actual size (100%)."
     }
   }
 ]

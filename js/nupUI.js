@@ -13,12 +13,12 @@
 //               middle (Search Miss: "Booklet", "Make into a book")
 //  Several PDFs make one stack, in list order (multiFile).
 //
-//  The preview draws the first sheet with the same layout() the worker
+//  The preview browses every sheet with the same layout() the worker
 //  uses — the pages themselves in their real cells (pdf.js thumbnails; the
 //  page number until a thumbnail is ready), the real sheet orientation.
 // ============================================================
 
-import { id, isMergeImage } from './utils.js';
+import { id, isMergeImage, esc } from './utils.js';
 import { isHeicFile, decodeHeicToJpegBlob } from './heicDecode.js';
 import { showToast }        from './ui.js';
 import { wasRejectedAsNotPdf } from './files.js';
@@ -58,10 +58,15 @@ let _thumbs = new Map(); // page → data URL of its thumbnail
 let _drawing = new Set(); // pages whose thumbnail is being drawn
 let _signed = false;     // a file is digitally signed (nup_signed_note)
 let _gen = 0;
+let _sheetIndex = 0, _ready = false, _zoom = 1;
+let _previewLayout = null, _zoomOpen = false;
+let _resultUrl = null;
+const _thumbSizes = new Map(), _failedThumbs = new Set();
 
 export function getNupParams() {
   const p = PRESETS[_mode];
   return {
+    ready: _ready && !_measuring,
     perSheet: _perSheet, paper: _paper, orientation: _orientation, order: _order, rtl: _rtl,
     margin: p.margin, gutter: p.gutter, maxScale: p.maxScale, border: _border,
     // cut lines only where pieces are cut apart (on by default there)
@@ -88,6 +93,11 @@ export async function initNupOptions(files) {
   const container = id('nupOptions');
   if (!container) return;
   const gen = ++_gen;
+  _ready = false;
+  _measuring = null;
+  _clearResultPreview();
+  _closePreview();
+  queueMicrotask(() => { if (gen === _gen && !_ready && id('mergeBtn')) id('mergeBtn').disabled = true; });
   container.innerHTML = loadingRow(t('rsz_loading'));
   container.style.display = 'block';
   if (_pages.length === 0) {
@@ -99,10 +109,11 @@ export async function initNupOptions(files) {
     _applyLinkParams();
   }
 
+  const bufs = [];
   try {
     await loadPdfLib();
     const { PDFDocument } = window.PDFLib;
-    const pages = [], refs = [], bufs = [];
+    const pages = [], refs = [];
     for (const [f, file] of files.entries()) {
       if (isNupImage(file)) {
         // a photo: its size in pixels, as Images → PDF lays it on its page
@@ -117,7 +128,11 @@ export async function initNupOptions(files) {
       if (isOfdFile(file)) {
         const ofdPdf = await ofdPdfOf(file);
         if (gen !== _gen) return;
-        if (!ofdPdf) { container.style.display = 'none'; showToast(t('nup_ofd_unreadable', { name: file.name }), 6000); return; }
+        if (!ofdPdf) {
+          container.innerHTML = infoBanner(esc(t('nup_ofd_unreadable', { name: file.name })), 'warn');
+          if (id('mergeBtn')) id('mergeBtn').disabled = true;
+          return;
+        }
       }
       // the decrypted bytes when there are some (an owner-password PDF):
       // pdf-lib reads ciphertext otherwise and the panel never appeared
@@ -135,7 +150,10 @@ export async function initNupOptions(files) {
     }
     if (gen !== _gen) return;
     if (!pages.length) { showToast(t('no_pages_pdf')); container.style.display = 'none'; return; }
+    _bufs.forEach(b => b?.close?.());
     _pages = pages; _refs = refs; _bufs = bufs; _thumbs = new Map(); _drawing = new Set(); _crops = new Map();
+    _thumbSizes.clear(); _failedThumbs.clear(); _sheetIndex = 0; _ready = true;
+    if (id('mergeBtn')) id('mergeBtn').disabled = false;
     _signed = files.some(f => f._signed);
     _render(container);
     // the signature check runs while files are added (files.js): say so once it's known
@@ -149,6 +167,8 @@ export async function initNupOptions(files) {
     container.style.display = 'none';
     if (await wasRejectedAsNotPdf(files)) return;   // already told: not a PDF
     showToast(t('err_encrypted_pdf'), 6000);         // damaged — never the parser's raw text
+  } finally {
+    if (_bufs !== bufs) bufs.forEach(b => b?.close?.());
   }
 }
 
@@ -165,6 +185,10 @@ function _applyLinkParams() {
 
 export function hideNupOptions() {
   _gen++;
+  _ready = false; _previewLayout = null; _sheetIndex = 0;
+  _closePreview(); _thumbSizes.clear(); _failedThumbs.clear();
+  _clearResultPreview();
+  _bufs.forEach(b => b?.close?.());
   const container = id('nupOptions');
   if (container) { container.style.display = 'none'; container.innerHTML = ''; }
   _pages = []; _refs = []; _bufs = []; _thumbs = new Map(); _drawing = new Set(); _crops = new Map(); _measuring = null;
@@ -208,13 +232,14 @@ function _render(container) {
     ${_mode === 'invoices' || packing ? checkbox({ id: 'nupCut', checked: _cut, title: t('nup_cut'), subtitle: t('nup_cut_sub') }) : ''}
     ${_mode === 'invoices' ? checkbox({ id: 'nupBinding', checked: _binding, title: t('nup_binding'), subtitle: t('nup_binding_sub') }) : ''}
     ${_mode === 'invoices' ? checkbox({ id: 'nupNumbers', checked: _numbers, title: t('nup_numbers'), subtitle: t('nup_numbers_sub') }) : ''}
-    <div id="nupPreview" style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:14px;"></div>
+    <div id="nupPreview" class="nup-preview"></div>
     ${infoBanner(t('rsz_banner'))}`;
 
   container.querySelectorAll('input[type=radio]').forEach(input => input.addEventListener('change', () => {
     const v = input.value;
     if (input.name === 'nupMode') {
       _mode = v;
+      _sheetIndex = 0;
       _perSheet = PRESETS[v].counts[0] ?? _perSheet;
       // a booklet is always side by side on its sheet
       if (v === 'booklet') _orientation = 'auto';
@@ -254,34 +279,121 @@ function _renderPreview() {
   const params = getNupParams();
   try { l = params.pack ? self.NupLayout.packLayout(_packPages(params), params) : self.NupLayout.layout(_pages, params); } catch { el.innerHTML = ''; return; }
   const booklet = _mode === 'booklet';
+  _previewLayout = l;
+  const count = Math.ceil(l.sheets.length / (booklet ? 2 : 1));
+  _sheetIndex = Math.min(Math.max(0, _sheetIndex), count - 1);
+  const start = _sheetIndex * (booklet ? 2 : 1);
+  const visible = l.sheets.slice(start, start + (booklet ? 2 : 1));
   const W = booklet ? 160 : _mode === 'invoices' || params.pack ? 300 : 220, s = W / Math.max(l.width, l.height);
   const w = l.width * s, h = l.height * s;
-  const cuts = params.cutLines ? (params.pack ? l.sheetCuts[0] : l.cuts) : [];
-  const sides = l.sheets.slice(0, booklet ? 2 : 1).map(sheet => _sheetSvg(sheet, w, h, s, cuts)).join('');
+  const cuts = params.cutLines ? (params.pack ? l.sheetCuts[start] : l.cuts) : [];
+  const sides = visible.map(sheet => _sheetSvg(sheet, w, h, s, cuts)).join('');
   const summary = booklet
     ? t('nup_booklet_summary', { pages: _pages.length, sheets: l.sheets.length / 2 })
     : t('nup_summary', { pages: _pages.length, sheets: l.sheets.length });
+  const focus = document.activeElement?.id;
   el.innerHTML = `
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">${sides}</div>
-    <div style="font-size:13px;color:var(--text2);">${summary}</div>`;
-  const shown = [...new Set(l.sheets.slice(0, booklet ? 2 : 1).flat().map(({ page }) => page))];
-  _drawThumbs(shown.filter(p => !_thumbs.has(p) && !_drawing.has(p)), Math.max(w, h));
+    <div class="nup-preview__nav">
+      <button type="button" id="nupPrev" ${_sheetIndex === 0 ? 'disabled' : ''} aria-label="${t('nup_sheet_previous')}">‹</button>
+      <span aria-live="polite">${t('nup_sheet', { n: _sheetIndex + 1, total: count })}</span>
+      <button type="button" id="nupNext" ${_sheetIndex === count - 1 ? 'disabled' : ''} aria-label="${t('nup_sheet_next')}">›</button>
+    </div>
+    <button type="button" class="nup-preview__open" id="nupEnlarge" aria-label="${t('nup_preview_open')}">${sides}</button>
+    <div id="nupPreviewSummary" style="font-size:13px;color:var(--text2);">${summary}</div>
+    <button type="button" class="nup-preview__link" id="nupEnlargeText">${t('nup_preview_open')}</button>
+    <div id="nupPreviewStatus" role="status"></div>`;
+  id('nupPrev').onclick = () => { _sheetIndex--; _renderPreview(); };
+  id('nupNext').onclick = () => { _sheetIndex++; _renderPreview(); };
+  id('nupEnlarge').onclick = id('nupEnlargeText').onclick = _openPreview;
+  if (focus && el.contains(id(focus)) && !id(focus).disabled) id(focus).focus({ preventScroll: true });
+  const shown = [...new Set(visible.flat().map(({ page }) => page))];
+  const failed = shown.some(p => _failedThumbs.has(p));
+  if (failed) {
+    id('nupPreviewStatus').textContent = t('nup_preview_failed');
+    const retry = document.createElement('button');
+    retry.type = 'button'; retry.className = 'nup-preview__link'; retry.textContent = t('retry');
+    retry.onclick = () => { shown.forEach(p => _failedThumbs.delete(p)); _renderPreview(); };
+    id('nupPreviewStatus').append(retry);
+  }
+  // Bound image memory while browsing a large stack. At most the current
+  // spread (32 pages in a booklet) and a small history are retained.
+  for (const p of _thumbs.keys()) if (_thumbs.size > 32 && !shown.includes(p)) { _thumbs.delete(p); _thumbSizes.delete(p); }
+  const displayScale = _zoomOpen ? _dialogScale(l) : s;
+  const density = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+  const px = Math.ceil(Math.min(2000, Math.max(128, ...visible.flat().map(p => Math.max(p.box.w, p.box.h) * displayScale * density))));
+  if (_zoomOpen) _renderDialog(visible, cuts, l, count);
+  _drawThumbs(shown.filter(p => (_thumbSizes.get(p) || 0) < px && !_drawing.has(p) && !_failedThumbs.has(p)), px);
+}
+
+function _openPreview() {
+  if (!_previewLayout || _zoomOpen) return;
+  _zoom = 1; _zoomOpen = true;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'nupPreviewDialog'; dialog.className = 'nup-dialog';
+  dialog.setAttribute('aria-label', t('nup_preview_open'));
+  dialog.addEventListener('close', () => { _zoomOpen = false; dialog.remove(); id('nupEnlargeText')?.focus({ preventScroll: true }); });
+  dialog.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' && !id('nupZoomPrev')?.disabled) { e.preventDefault(); _sheetIndex--; _renderPreview(); }
+    if (e.key === 'ArrowRight' && !id('nupZoomNext')?.disabled) { e.preventDefault(); _sheetIndex++; _renderPreview(); }
+  });
+  document.body.append(dialog); dialog.showModal(); _renderPreview();
+}
+
+function _closePreview() {
+  const dialog = id('nupPreviewDialog');
+  _zoomOpen = false;
+  if (dialog?.open) dialog.close();
+  dialog?.remove();
+}
+
+function _dialogScale(l) {
+  return Math.max(0.05, Math.min(Math.max(100, window.innerWidth - 50) / l.width, Math.max(100, window.innerHeight - 150) / l.height)) * _zoom;
+}
+
+function _renderDialog(sheets, cuts, l, count) {
+  const dialog = id('nupPreviewDialog');
+  if (!dialog) return;
+  const focus = dialog.contains(document.activeElement) ? document.activeElement.id : null;
+  const oldStage = dialog.querySelector('.nup-dialog__stage');
+  const scroll = [oldStage?.scrollLeft || 0, oldStage?.scrollTop || 0];
+  const s = _dialogScale(l);
+  dialog.innerHTML = `<div class="nup-dialog__toolbar">
+    <button type="button" id="nupZoomPrev" ${_sheetIndex === 0 ? 'disabled' : ''} aria-label="${t('nup_sheet_previous')}">‹</button>
+    <span aria-live="polite">${t('nup_sheet', { n: _sheetIndex + 1, total: count })}</span>
+    <button type="button" id="nupZoomNext" ${_sheetIndex === count - 1 ? 'disabled' : ''} aria-label="${t('nup_sheet_next')}">›</button>
+    <button type="button" id="nupZoomOut" ${_zoom <= 1 ? 'disabled' : ''} aria-label="${t('formfields_zoom_out')}">−</button>
+    <span>${Math.round(_zoom * 100)}%</span>
+    <button type="button" id="nupZoomIn" ${_zoom >= 3 ? 'disabled' : ''} aria-label="${t('formfields_zoom_in')}">+</button>
+    <button type="button" id="nupZoomClose" aria-label="${t('org_lightbox_close')}">×</button>
+    </div><div class="nup-dialog__stage"><div class="nup-dialog__sheets">${sheets.map(sh => _sheetSvg(sh, l.width * s, l.height * s, s, cuts)).join('')}</div></div>`;
+  id('nupZoomPrev').onclick = () => { _sheetIndex--; _renderPreview(); };
+  id('nupZoomNext').onclick = () => { _sheetIndex++; _renderPreview(); };
+  id('nupZoomIn').onclick = () => { _zoom = Math.min(3, _zoom + 0.5); _renderPreview(); };
+  id('nupZoomOut').onclick = () => { _zoom = Math.max(1, _zoom - 0.5); _renderPreview(); };
+  id('nupZoomClose').onclick = _closePreview;
+  const stage = dialog.querySelector('.nup-dialog__stage');
+  stage.scrollLeft = scroll[0]; stage.scrollTop = scroll[1];
+  if (focus && id(focus) && !id(focus).disabled) id(focus).focus({ preventScroll: true });
+  else id('nupZoomClose').focus({ preventScroll: true });
 }
 
 // Thumbnails of the pages the preview shows, drawn by pdf.js (the CMaps a
 // Chinese invoice's fonts need come with its loader), then the preview again.
 // A page that can't be drawn keeps its number.
 async function _drawThumbs(pages, px) {
-  if (!pages.length) return;
+  if (!pages.length || _drawing.size) return;
   const gen = _gen, drawing = _drawing;
   pages.forEach(p => drawing.add(p));
+  const docs = new Map();
   try {
     await loadPdfJs();
-    const docs = new Map();
     for (const p of pages) {
+      if (gen !== _gen) return;
+      try {
       const { file, index, image } = _refs[p];
       if (image) {   // a photo: drawn from its own pixels
-        if (_bufs[file]) _thumbs.set(p, _bitmapUrl(_bufs[file], px * 2));
+        if (_bufs[file]) { _thumbs.set(p, _bitmapUrl(_bufs[file], px)); _thumbSizes.set(p, px); }
+        else _failedThumbs.add(p);
         continue;
       }
       if (!docs.has(file)) {
@@ -289,16 +401,19 @@ async function _drawThumbs(pages, px) {
       }
       const page = await docs.get(file).getPage(index + 1);
       const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(3, (px * 2) / Math.max(base.width, base.height)) });
+      const viewport = page.getViewport({ scale: px / Math.max(base.width, base.height) });
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
       // annotations too: an e-invoice's red seal is often a signature's appearance
       await page.render({ canvasContext: canvas.getContext('2d'), viewport, annotationMode: window.pdfjsLib.AnnotationMode?.ENABLE }).promise;
       if (gen !== _gen) return;
-      _thumbs.set(p, canvas.toDataURL('image/jpeg', 0.85));
+      _thumbs.set(p, canvas.toDataURL('image/png'));
+      _thumbSizes.set(p, px);
+      canvas.width = 0; page.cleanup?.();
+      } catch { if (gen === _gen) _failedThumbs.add(p); }
     }
-    for (const doc of docs.values()) doc.destroy();
-  } catch { /* no thumbnail: the page number stays */ }
+  } catch { if (gen === _gen) pages.forEach(p => _failedThumbs.add(p)); }
+  finally { for (const doc of docs.values()) doc.destroy(); }
   pages.forEach(p => drawing.delete(p));
   if (gen === _gen) _renderPreview();
 }
@@ -342,24 +457,31 @@ async function _measureCrops() {
   const todo = _pages.map((_, i) => i).filter(i => !_refs[i].image && !_crops.has(i));
   if (!todo.length) return null;
   const gen = _gen, btn = id('mergeBtn');
+  const refs = _refs, bufs = _bufs, crops = _crops;
+  const docs = new Map();
   if (btn) btn.disabled = true;
   _measuring = (async () => {
     try {
       await loadPdfJs();
-      const docs = new Map();
       for (const i of todo) {
-        const { file, index } = _refs[i];
+        if (gen !== _gen) return;
+        const { file, index } = refs[i];
         if (!docs.has(file)) {
-          docs.set(file, await window.pdfjsLib.getDocument({ data: new Uint8Array(_bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }).promise);
+          docs.set(file, await window.pdfjsLib.getDocument({ data: new Uint8Array(bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }).promise);
         }
         if (gen !== _gen) return;
         try {
           const crop = await _cropOf(await docs.get(file).getPage(index + 1));
-          if (crop) _crops.set(i, crop);
+          if (gen !== _gen) return;
+          if (crop) crops.set(i, crop);
         } catch { /* this page stays whole */ }
       }
-      for (const doc of docs.values()) doc.destroy();
     } catch { /* no measuring: pages stay whole */ }
+    finally {
+      for (const doc of docs.values()) {
+        try { await doc.destroy(); } catch { /* cleanup must not leave the process button locked */ }
+      }
+    }
     if (gen !== _gen) return;
     _measuring = null;
     if (btn) btn.disabled = false;
@@ -411,7 +533,9 @@ function _bitmapUrl(bitmap, px) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * k)); canvas.height = Math.max(1, Math.round(bitmap.height * k));
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.85);
+  const url = canvas.toDataURL('image/png');
+  canvas.width = 0; canvas.height = 0;
+  return url;
 }
 
 function _sheetSvg(sheet, w, h, s, cuts = []) {
@@ -450,7 +574,16 @@ function _sheetSvg(sheet, w, h, s, cuts = []) {
 // Nothing is built behind it: a tap only thanks.
 document.addEventListener('pdfree:success', e => {
   id('nupLedgerAsk')?.remove();
-  const { tool, mode } = e.detail || {};
+  _clearResultPreview();
+  const { tool, mode, blob } = e.detail || {};
+  if (tool === 'nup' && blob instanceof Blob && id('successDesc')) {
+    _resultUrl = URL.createObjectURL(blob);
+    const open = document.createElement('a');
+    open.id = 'nupOpenResult'; open.className = 'nup-preview__link';
+    open.href = _resultUrl; open.target = '_blank'; open.rel = 'noopener';
+    open.textContent = t('nup_open_result');
+    id('successDesc').after(open);
+  }
   if (tool !== 'nup' || !/^(invoices|pack)/.test(mode || '')) return;
   const desc = id('successDesc');
   if (!desc) return;
@@ -469,3 +602,9 @@ document.addEventListener('pdfree:success', e => {
   }, { once: true });
   desc.after(ask);
 });
+
+function _clearResultPreview() {
+  id('nupOpenResult')?.remove();
+  if (_resultUrl) URL.revokeObjectURL(_resultUrl);
+  _resultUrl = null;
+}

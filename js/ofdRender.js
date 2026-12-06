@@ -14,7 +14,9 @@
 //  drawn here with the reader's own system fonts (every Chinese Windows and
 //  Mac has them), each glyph where the file puts it, so a substitute font
 //  changes the letters' shapes, never where they stand. The page becomes a
-//  300 dpi picture: printed, it is the invoice; its text can't be selected.
+//  300 dpi page image, with lossless native-detail patches for denser image
+//  resources. Its text can't be selected; unreadable required content blocks
+//  the export rather than silently disappearing.
 //
 //  What real invoice OFDs need, as found by the open-source readers before
 //  us (fapiao-print, MIT; ofdrw-viewer, MIT — their changelogs and design
@@ -32,6 +34,29 @@
 import { loadJSZip, loadPdfLib } from './lazyLibs.js';
 
 const DPI = 300;
+const MAX_PIXELS = 32_000_000;
+
+// Preserve an image's source detail without allocating an entire invoice at
+// the QR code's (often much higher) resolution. Coordinates are millimetres.
+// The least singular value also covers rotated/skewed image CTMs.
+export function imageDetailPatch(width, height, m, w, h, box) {
+  const a = m.a * w / width, b = m.b * w / width;
+  const c = m.c * h / height, d = m.d * h / height;
+  const sum = a * a + b * b + c * c + d * d;
+  const determinant = a * d - b * c;
+  const largest = (sum + Math.sqrt(Math.max(0, sum * sum - 4 * determinant * determinant))) / 2;
+  const smallest = largest > 0 ? determinant * determinant / largest : 0;
+  if (!(smallest > 0)) throw new Error('OFD_IMAGE_TRANSFORM');
+  const k = 1 / Math.sqrt(smallest);
+  if (k <= DPI / 25.4 * 1.01) return null;
+  const xs = [m.e, m.e + m.a * w, m.e + m.c * h, m.e + m.a * w + m.c * h];
+  const ys = [m.f, m.f + m.b * w, m.f + m.d * h, m.f + m.b * w + m.d * h];
+  const pad = 2 / (DPI / 25.4);
+  const x = Math.max(box.x, Math.min(...xs) - pad), y = Math.max(box.y, Math.min(...ys) - pad);
+  const right = Math.min(box.x + box.w, Math.max(...xs) + pad);
+  const bottom = Math.min(box.y + box.h, Math.max(...ys) + pad);
+  return right > x && bottom > y ? { x, y, w: right - x, h: bottom - y, k } : null;
+}
 
 // ── pure helpers ─────────────────────────────────────────────
 
@@ -233,6 +258,7 @@ class Ofd {
     if (annotsLoc) {
       const annotsPath = resolvePath(this.docPath, annotsLoc);
       const annots = await this.xml(annotsPath);
+      if (!annots) this.warnings.push('annotations');
       for (const p of kids(annots, 'Page')) {
         const loc = kid(p, 'FileLoc')?.textContent.trim();
         if (loc) this.annots.set(p.getAttribute('PageID'), resolvePath(annotsPath, loc));
@@ -246,7 +272,7 @@ class Ofd {
 
   async readRes(path) {
     const res = await this.xml(path);
-    if (!res) return;
+    if (!res) { this.warnings.push('resources'); return; }
     const base = res.getAttribute('BaseLoc');
     const dir = base ? resolvePath(path, base) + '/' : path;
     for (const f of kids(kid(res, 'Fonts'), 'Font')) {
@@ -270,15 +296,20 @@ class Ofd {
 
   async readSignatures(path) {
     const signs = await this.xml(path);
+    if (!signs) { this.warnings.push('seal'); return; }
     for (const s of kids(signs, 'Signature')) {
       try {
         const sigPath = resolvePath(path, s.getAttribute('BaseLoc'));
         const sig = await this.xml(sigPath);
+        if (!sig) { this.warnings.push('seal'); continue; }
         const info = kid(sig, 'SignedInfo');
         const valuePath = resolvePath(sigPath, kid(sig, 'SignedValue')?.textContent.trim());
         const value = await this.bytes(valuePath);
         const picture = value ? sesPicture(value) : null;
-        if (!picture) continue;
+        if (!picture) {
+          if (kids(info, 'StampAnnot').length) this.warnings.push('seal');
+          continue;
+        }
         for (const st of kids(info, 'StampAnnot')) {
           const page = st.getAttribute('PageRef');
           if (!this.stamps.has(page)) this.stamps.set(page, []);
@@ -303,9 +334,13 @@ class Ofd {
       this.media.set(id, (async () => {
         const m = this.multimedia.get(id);
         const bytes = m && await this.bytes(m.path);
-        if (!bytes) return null;
-        if (/jb2|jbig/.test(m.format) || (bytes[0] === 0x97 && bytes[1] === 0x4A)) return jbig2Bitmap(bytes);
-        try { return await createImageBitmap(new Blob([bytes])); } catch { this.warnings.push(`image:${m.format}`); return null; }
+        if (!bytes) { this.warnings.push('image:missing'); return null; }
+        try {
+          const bitmap = /jb2|jbig/.test(m.format) || (bytes[0] === 0x97 && bytes[1] === 0x4A)
+            ? await jbig2Bitmap(bytes) : await createImageBitmap(new Blob([bytes]));
+          if (!bitmap) this.warnings.push(`image:${m.format}`);
+          return bitmap;
+        } catch { this.warnings.push(`image:${m.format}`); return null; }
       })());
     }
     return this.media.get(id);
@@ -383,7 +418,7 @@ function arcTo(ctx, x1, y1, rx, ry, rotDeg, large, sweep, x2, y2) {
 }
 
 class Painter {
-  constructor(ofd, ctx) { this.ofd = ofd; this.ctx = ctx; }
+  constructor(ofd, ctx, details) { this.ofd = ofd; this.ctx = ctx; this.details = details; }
 
   async objects(parent, inherited = {}) {
     for (const el of [...parent.children]) {
@@ -506,12 +541,19 @@ class Painter {
   }
 
   async image(el) {
-    const bitmap = await this.ofd.image(el.getAttribute('ResourceID'));
+    // Some producers leave an empty image placeholder (no ResourceID). It
+    // declares no pixels. A declared resource that is missing is different:
+    // Ofd.image records that failure and the incomplete invoice is refused.
+    const resource = el.getAttribute('ResourceID');
+    if (!resource) return;
+    const bitmap = await this.ofd.image(resource);
     if (!bitmap) return;
     const { ctx } = this;
     const box = parseBox(el.getAttribute('Boundary'));
     const hasCtm = !!ctmOf(el);
     this.enter(el);
+    recordImageDetail(ctx, bitmap, hasCtm ? 1 : box.w, hasCtm ? 1 : box.h, this.details);
+    ctx.imageSmoothingEnabled = !!this.details;
     // the image fills the unit square its CTM maps onto the page; with no
     // CTM, its Boundary
     if (hasCtm) ctx.drawImage(bitmap, 0, 0, 1, 1);
@@ -521,7 +563,7 @@ class Painter {
 
   async composite(el) {
     const unit = this.ofd.units.get(el.getAttribute('ResourceID'));
-    if (!unit) return;
+    if (!unit) { this.ofd.warnings.push('composite'); return; }
     this.enter(el);
     await this.objects(kid(unit, 'Content') || unit);
     this.ctx.restore();
@@ -537,26 +579,40 @@ class Painter {
   }
 }
 
+function recordImageDetail(ctx, bitmap, w, h, details) {
+  if (!details) return;
+  const { k, box, patches } = details, m = ctx.getTransform();
+  const mm = { a: m.a / k, b: m.b / k, c: m.c / k, d: m.d / k, e: m.e / k + box.x, f: m.f / k + box.y };
+  const patch = imageDetailPatch(bitmap.width, bitmap.height, mm, w, h, box);
+  if (patch) patches.push(patch);
+}
+
 // One page drawn on a canvas at DPI. → { canvas, box (mm) }
-async function renderPage(ofd, index) {
+async function renderPage(ofd, index, detail = null, patches = null) {
   const pageRef = ofd.pages[index];
   const page = await ofd.xml(pageRef.path);
   const box = page && kid(kid(page, 'Area'), 'PhysicalBox') ? parseBox(kid(kid(page, 'Area'), 'PhysicalBox').textContent) : ofd.pageBox;
-  const k = DPI / 25.4;
+  if (!page) throw new Error('OFD_PAGE_MISSING');
+  const area = detail || box, k = detail?.k || DPI / 25.4;
+  if (!(area.w > 0 && area.h > 0 && Number.isFinite(k)) || Math.ceil(area.w * k) * Math.ceil(area.h * k) > MAX_PIXELS) throw new Error('OFD_PAGE_TOO_LARGE');
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(box.w * k));
-  canvas.height = Math.max(1, Math.round(box.h * k));
+  // Keep the original page raster unchanged; only detail patches need ceil
+  // and their exact pixel extent, so they never squeeze native image pixels.
+  canvas.width = Math.max(1, (detail ? Math.ceil : Math.round)(area.w * k));
+  canvas.height = Math.max(1, (detail ? Math.ceil : Math.round)(area.h * k));
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.scale(k, k);
-  ctx.translate(-box.x, -box.y);
-  const painter = new Painter(ofd, ctx);
+  ctx.translate(-area.x, -area.y);
+  const details = patches ? { k, box, patches } : null;
+  const painter = new Painter(ofd, ctx, details);
   await drawPageContent(ofd, painter, page);
   // annotations: their objects relative to their Appearance (else the seal
   // drew at the page's corner)
   const annotPath = ofd.annots.get(pageRef.id);
   const annots = annotPath ? await ofd.xml(annotPath) : null;
+  if (annotPath && !annots) ofd.warnings.push('annotations');
   for (const a of kids(annots, 'Annot')) {
     if (a.getAttribute('Visible') === 'false') continue;
     for (const ap of kids(a, 'Appearance')) {
@@ -567,8 +623,8 @@ async function renderPage(ofd, index) {
     }
   }
   // the seal (发票专用章), from the signature, on top
-  for (const stamp of ofd.stamps.get(pageRef.id) || []) await drawStamp(ofd, ctx, stamp);
-  return { canvas, box };
+  for (const stamp of ofd.stamps.get(pageRef.id) || []) await drawStamp(ofd, ctx, stamp, details);
+  return { canvas, box, area, k, detail: !!detail };
 }
 
 async function drawPageContent(ofd, painter, page) {
@@ -579,6 +635,7 @@ async function drawPageContent(ofd, painter, page) {
       if ((t.getAttribute('ZOrder') || 'Background') !== z) continue;
       const tpl = await ofd.xml(ofd.templates.get(t.getAttribute('TemplateID')) || '');
       if (tpl) await painter.layers(kid(tpl, 'Content'));
+      else ofd.warnings.push('template');
     }
   };
   await tplAt('Background');
@@ -586,25 +643,35 @@ async function drawPageContent(ofd, painter, page) {
   await tplAt('Foreground');
 }
 
-async function drawStamp(ofd, ctx, { boundary: b, picture }) {
+async function drawStamp(ofd, ctx, { boundary: b, picture }, details) {
   try {
     if (picture.kind === 'ofd') {
       // the seal is an OFD of its own: its first page, fitted to the stamp's box
       const seal = new Ofd(await (window.JSZip).loadAsync(picture.data));
       await seal.load();
-      if (!seal.pages.length) return;
+      if (!seal.pages.length) throw new Error('OFD_SEAL_EMPTY');
       const page = await seal.xml(seal.pages[0].path);
       const box = page && kid(kid(page, 'Area'), 'PhysicalBox') ? parseBox(kid(kid(page, 'Area'), 'PhysicalBox').textContent) : seal.pageBox;
       ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.scale(b.w / (box.w || b.w), b.h / (box.h || b.h));
-      ctx.translate(-box.x, -box.y);
-      await drawPageContent(seal, new Painter(seal, ctx), page);
-      ctx.restore();
+      try {
+        ctx.translate(b.x, b.y);
+        ctx.scale(b.w / (box.w || b.w), b.h / (box.h || b.h));
+        ctx.translate(-box.x, -box.y);
+        await drawPageContent(seal, new Painter(seal, ctx, details), page);
+        ofd.warnings.push(...seal.warnings);
+      } finally {
+        ctx.restore();
+        for (const promise of seal.media.values()) { try { (await promise)?.close?.(); } catch { /* failed resource */ } }
+      }
     } else {
       const bitmap = await createImageBitmap(new Blob([picture.data]));
-      ctx.drawImage(bitmap, b.x, b.y, b.w, b.h);
-      bitmap.close?.();
+      ctx.save();
+      try {
+        ctx.translate(b.x, b.y);
+        recordImageDetail(ctx, bitmap, b.w, b.h, details);
+        ctx.imageSmoothingEnabled = !!details;
+        ctx.drawImage(bitmap, 0, 0, b.w, b.h);
+      } finally { ctx.restore(); bitmap.close?.(); }
     }
   } catch { ofd.warnings.push('seal'); }
 }
@@ -612,8 +679,9 @@ async function drawStamp(ofd, ctx, { boundary: b, picture }) {
 // ── public ───────────────────────────────────────────────────
 
 /**
- * An OFD's pages as a PDF, one 300 dpi picture per page at the page's own
- * size. → { pdf: ArrayBuffer, pageCount, warnings }
+ * An OFD's pages as a PDF at their own size: a 300-dpi page image plus
+ * lossless patches retaining denser source images. Unreadable required
+ * resources throw. → { pdf: ArrayBuffer, pageCount, warnings }
  */
 export async function ofdToPdf(bytes) {
   await loadJSZip();
@@ -623,14 +691,32 @@ export async function ofdToPdf(bytes) {
   await loadPdfLib();
   const { PDFDocument } = window.PDFLib;
   const pdf = await PDFDocument.create();
-  for (let i = 0; i < ofd.pages.length; i++) {
-    const { canvas, box } = await renderPage(ofd, i);
-    const png = await new Promise(r => canvas.toBlob(r, 'image/png'));
-    canvas.width = 0; canvas.height = 0;
-    const image = await pdf.embedPng(await png.arrayBuffer());
-    const pt = 72 / 25.4;
-    const page = pdf.addPage([box.w * pt, box.h * pt]);
-    page.drawImage(image, { x: 0, y: 0, width: box.w * pt, height: box.h * pt });
+  try {
+    for (let i = 0; i < ofd.pages.length; i++) {
+      const patches = [];
+      const base = await renderPage(ofd, i, null, patches);
+      const pt = 72 / 25.4, box = base.box;
+      const page = pdf.addPage([box.w * pt, box.h * pt]);
+      const place = async ({ canvas, area, k, detail }) => {
+        try {
+          const png = await new Promise(r => canvas.toBlob(r, 'image/png'));
+          if (!png) throw new Error('OFD_IMAGE_ENCODE');
+          const image = await pdf.embedPng(await png.arrayBuffer());
+          // Use the actual pixel extent: ceil() must not squeeze the image.
+          const width = detail ? canvas.width / k : box.w, height = detail ? canvas.height / k : box.h;
+          page.drawImage(image, { x: (area.x - box.x) * pt, y: (box.y + box.h - area.y - height) * pt,
+            width: width * pt, height: height * pt });
+        } finally { canvas.width = 0; canvas.height = 0; }
+      };
+      await place(base);
+      if (patches.length > 64) throw new Error('OFD_TOO_MANY_IMAGES');
+      // Each patch re-renders the COMPLETE scene, including clipping and any
+      // overlaid seal/text. Sharpest patches last: an overlap never reduces detail.
+      for (const patch of patches.sort((a, b) => a.k - b.k)) await place(await renderPage(ofd, i, patch));
+      if (ofd.warnings.length) throw new Error('OFD_INCOMPLETE');
+    }
+  } finally {
+    for (const promise of ofd.media.values()) { try { (await promise)?.close?.(); } catch { /* already failed */ } }
   }
   const out = await pdf.save();
   return { pdf: out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength), pageCount: ofd.pages.length, warnings: ofd.warnings };

@@ -1105,7 +1105,9 @@ async function _runNup(filesSnapshot, options = {}) {
       buffers.push(f._decryptedBuffer ? f._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(f)));
       continue;
     }
-    const page = await photoToPdf(f);
+    // N-up already sizes the page on paper. Keep the source resolution and
+    // use the converter's direct-embedding fast path whenever possible.
+    const page = await photoToPdf(f, { compress: false });
     if (!page) {
       _handleError('nup', t('nup_photo_unreadable', { name: f.name }), 'image_unreadable');
       return;
@@ -1131,7 +1133,7 @@ async function _runNup(filesSnapshot, options = {}) {
       const filename = `${base}-${{ invoices: 'invoices', booklet: 'booklet' }[options.mode] || 'n-up'}.pdf`;
       // a booklet's PDF pages are the two sides of each sheet of paper
       const sheets = options.booklet ? data.sheetCount / 2 : data.sheetCount;
-      const desc = t('desc_nup', { pages: data.pageCount, sheets, size: fmtSize(blob.size) });
+      const desc = `${t('desc_nup', { pages: data.pageCount, sheets, size: fmtSize(blob.size) })} · ${t('nup_print_hint')}`;
       // what was used, for the analytics (privacy page): the layout, never the files —
       // "invoices-2-cut", "pages-4", "pack-cut", "booklet"; the page count as a range
       // "fit as many" has no per-sheet count: "pack", "pack-cut", "pack-order-cut"
