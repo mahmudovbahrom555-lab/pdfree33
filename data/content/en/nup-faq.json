@@ -12,7 +12,7 @@
     "name": "Does the text stay selectable?",
     "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. Each page is placed as vector content, not as an image — text stays sharp and can be selected and searched as in the original."
+      "text": "PDFs with a text layer keep their selectable, searchable text. OFD pages and photos are placed as images."
     }
   },
   {

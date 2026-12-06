@@ -1095,10 +1095,15 @@ async function _runNup(filesSnapshot, options = {}) {
   for (const f of filesSnapshot) {
     if (/\.ofd$/i.test(f.name)) {
       // an OFD e-invoice, as the preview drew it (ofdRender.js, loaded only for one)
-      const { ofdPdfOf } = await import('./ofdRender.js');
-      const pdf = await ofdPdfOf(f);
-      if (!pdf) { _handleError('nup', t('nup_ofd_unreadable', { name: f.name }), 'ofd_unreadable'); return; }
-      buffers.push(pdf.slice(0));
+      const { ofdResultOf, ofdIssueMessage } = await import('./ofdRender.js');
+      const result = await ofdResultOf(f);
+      const issue = ofdIssueMessage(f, result);
+      if (issue) {
+        _abortUI();
+        _handleError('nup', issue, result ? 'ofd_incomplete' : 'ofd_unreadable');
+        return;
+      }
+      buffers.push(result.pdf.slice(0));
       continue;
     }
     if (!isMergeImage(f)) {

@@ -30,6 +30,7 @@
 // ============================================================
 
 import { loadJSZip, loadPdfLib } from './lazyLibs.js';
+import { t } from './i18n.js';
 
 const DPI = 300;
 
@@ -233,6 +234,7 @@ class Ofd {
     if (annotsLoc) {
       const annotsPath = resolvePath(this.docPath, annotsLoc);
       const annots = await this.xml(annotsPath);
+      if (!annots) this.warnings.push('seal');
       for (const p of kids(annots, 'Page')) {
         const loc = kid(p, 'FileLoc')?.textContent.trim();
         if (loc) this.annots.set(p.getAttribute('PageID'), resolvePath(annotsPath, loc));
@@ -246,7 +248,7 @@ class Ofd {
 
   async readRes(path) {
     const res = await this.xml(path);
-    if (!res) return;
+    if (!res) { this.warnings.push('element'); return; }
     const base = res.getAttribute('BaseLoc');
     const dir = base ? resolvePath(path, base) + '/' : path;
     for (const f of kids(kid(res, 'Fonts'), 'Font')) {
@@ -270,16 +272,20 @@ class Ofd {
 
   async readSignatures(path) {
     const signs = await this.xml(path);
+    if (!signs) this.warnings.push('seal');
     for (const s of kids(signs, 'Signature')) {
       try {
         const sigPath = resolvePath(path, s.getAttribute('BaseLoc'));
         const sig = await this.xml(sigPath);
+        if (!sig) { this.warnings.push('seal'); continue; }
         const info = kid(sig, 'SignedInfo');
+        const stamps = kids(info, 'StampAnnot');
+        if (!stamps.length) continue;
         const valuePath = resolvePath(sigPath, kid(sig, 'SignedValue')?.textContent.trim());
         const value = await this.bytes(valuePath);
         const picture = value ? sesPicture(value) : null;
-        if (!picture) continue;
-        for (const st of kids(info, 'StampAnnot')) {
+        if (!picture) { this.warnings.push('seal'); continue; }
+        for (const st of stamps) {
           const page = st.getAttribute('PageRef');
           if (!this.stamps.has(page)) this.stamps.set(page, []);
           this.stamps.get(page).push({ boundary: parseBox(st.getAttribute('Boundary')), picture });
@@ -303,9 +309,14 @@ class Ofd {
       this.media.set(id, (async () => {
         const m = this.multimedia.get(id);
         const bytes = m && await this.bytes(m.path);
-        if (!bytes) return null;
-        if (/jb2|jbig/.test(m.format) || (bytes[0] === 0x97 && bytes[1] === 0x4A)) return jbig2Bitmap(bytes);
-        try { return await createImageBitmap(new Blob([bytes])); } catch { this.warnings.push(`image:${m.format}`); return null; }
+        if (!bytes) { this.warnings.push('image_missing'); return null; }
+        try {
+          const jbig = /jb2|jbig/.test(m.format) || (bytes[0] === 0x97 && bytes[1] === 0x4A);
+          const bitmap = jbig ? await jbig2Bitmap(bytes) : await createImageBitmap(new Blob([bytes]));
+          if (bitmap) return bitmap;
+        } catch { /* recorded below */ }
+        this.warnings.push('image');
+        return null;
       })());
     }
     return this.media.get(id);
@@ -394,7 +405,8 @@ class Painter {
         else if (name === 'ImageObject') await this.image(el);
         else if (name === 'PageBlock') await this.objects(el, inherited);
         else if (name === 'CompositeObject') await this.composite(el);
-      } catch { this.ofd.warnings.push(name); }
+        else if (name !== 'Clips' && name !== 'Actions') this.ofd.warnings.push('element');
+      } catch { this.ofd.warnings.push(name === 'ImageObject' ? 'image' : 'element'); }
     }
   }
 
@@ -521,7 +533,7 @@ class Painter {
 
   async composite(el) {
     const unit = this.ofd.units.get(el.getAttribute('ResourceID'));
-    if (!unit) return;
+    if (!unit) { this.ofd.warnings.push('element'); return; }
     this.enter(el);
     await this.objects(kid(unit, 'Content') || unit);
     this.ctx.restore();
@@ -541,6 +553,7 @@ class Painter {
 async function renderPage(ofd, index) {
   const pageRef = ofd.pages[index];
   const page = await ofd.xml(pageRef.path);
+  if (!page) ofd.warnings.push('page');
   const box = page && kid(kid(page, 'Area'), 'PhysicalBox') ? parseBox(kid(kid(page, 'Area'), 'PhysicalBox').textContent) : ofd.pageBox;
   const k = DPI / 25.4;
   const canvas = document.createElement('canvas');
@@ -557,6 +570,7 @@ async function renderPage(ofd, index) {
   // drew at the page's corner)
   const annotPath = ofd.annots.get(pageRef.id);
   const annots = annotPath ? await ofd.xml(annotPath) : null;
+  if (annotPath && !annots) ofd.warnings.push('seal');
   for (const a of kids(annots, 'Annot')) {
     if (a.getAttribute('Visible') === 'false') continue;
     for (const ap of kids(a, 'Appearance')) {
@@ -579,6 +593,7 @@ async function drawPageContent(ofd, painter, page) {
       if ((t.getAttribute('ZOrder') || 'Background') !== z) continue;
       const tpl = await ofd.xml(ofd.templates.get(t.getAttribute('TemplateID')) || '');
       if (tpl) await painter.layers(kid(tpl, 'Content'));
+      else ofd.warnings.push('element');
     }
   };
   await tplAt('Background');
@@ -592,15 +607,17 @@ async function drawStamp(ofd, ctx, { boundary: b, picture }) {
       // the seal is an OFD of its own: its first page, fitted to the stamp's box
       const seal = new Ofd(await (window.JSZip).loadAsync(picture.data));
       await seal.load();
-      if (!seal.pages.length) return;
-      const page = await seal.xml(seal.pages[0].path);
+      const page = seal.pages.length && await seal.xml(seal.pages[0].path);
+      if (!page) throw new Error('OFD_SEAL_PAGE');
       const box = page && kid(kid(page, 'Area'), 'PhysicalBox') ? parseBox(kid(kid(page, 'Area'), 'PhysicalBox').textContent) : seal.pageBox;
       ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.scale(b.w / (box.w || b.w), b.h / (box.h || b.h));
-      ctx.translate(-box.x, -box.y);
-      await drawPageContent(seal, new Painter(seal, ctx), page);
-      ctx.restore();
+      try {
+        ctx.translate(b.x, b.y);
+        ctx.scale(b.w / (box.w || b.w), b.h / (box.h || b.h));
+        ctx.translate(-box.x, -box.y);
+        await drawPageContent(seal, new Painter(seal, ctx), page);
+        if (seal.warnings.length) ofd.warnings.push('seal');
+      } finally { ctx.restore(); }
     } else {
       const bitmap = await createImageBitmap(new Blob([picture.data]));
       ctx.drawImage(bitmap, b.x, b.y, b.w, b.h);
@@ -638,8 +655,22 @@ export async function ofdToPdf(bytes) {
 
 export const isOfdFile = f => /\.ofd$/i.test(f?.name || '');
 
-// The OFD's PDF, made once per file: the preview and the run share it.
-export function ofdPdfOf(file) {
-  file._ofdPdf ??= file.arrayBuffer().then(ofdToPdf).then(r => r.pdf).catch(() => null);
-  return file._ofdPdf;
+// Preview and export share the conversion and its diagnostics.
+const conversions = new WeakMap();
+export function ofdResultOf(file) {
+  if (!conversions.has(file)) {
+    conversions.set(file, file.arrayBuffer().then(ofdToPdf).catch(() => null));
+  }
+  return conversions.get(file);
+}
+
+export async function ofdPdfOf(file) {
+  return (await ofdResultOf(file))?.pdf ?? null;
+}
+
+export function ofdIssueMessage(file, result) {
+  if (!result) return t('nup_ofd_unreadable', { name: file.name });
+  if (!result.warnings.length) return '';
+  const reasons = [...new Set(result.warnings)].map(code => t(`nup_ofd_issue_${code}`));
+  return t('nup_ofd_incomplete', { name: file.name, reasons: reasons.join(' / ') });
 }

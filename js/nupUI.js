@@ -13,12 +13,10 @@
 //               middle (Search Miss: "Booklet", "Make into a book")
 //  Several PDFs make one stack, in list order (multiFile).
 //
-//  The preview draws the first sheet with the same layout() the worker
-//  uses — the pages themselves in their real cells (pdf.js thumbnails; the
-//  page number until a thumbnail is ready), the real sheet orientation.
+//  The preview uses the worker’s layout and renders thumbnails on demand.
 // ============================================================
 
-import { id, isMergeImage } from './utils.js';
+import { id, esc, isMergeImage } from './utils.js';
 import { isHeicFile, decodeHeicToJpegBlob } from './heicDecode.js';
 import { showToast }        from './ui.js';
 import { wasRejectedAsNotPdf } from './files.js';
@@ -29,7 +27,7 @@ import { preprocessPdfBuffer } from './decryptPdf.js';
 import { t }                from './i18n.js';
 import { getLang }          from './config.js';
 import { trackToolNotice }  from './analytics.js';
-import { isOfdFile, ofdPdfOf } from './ofdRender.js';
+import { isOfdFile, ofdResultOf, ofdIssueMessage } from './ofdRender.js';
 import './nupLayout.js';
 
 const MM = 2.83465;
@@ -55,7 +53,15 @@ let _crops = new Map();  // page → the part printed on it, PDF units ("fit as 
 let _measuring = null;   // the running crop measurement
 let _bufs = [];         // each file's bytes, for the preview's thumbnails
 let _thumbs = new Map(); // page → data URL of its thumbnail
-let _drawing = new Set(); // pages whose thumbnail is being drawn
+const MAX_CACHED_THUMBNAILS = 32;
+const THUMBNAIL_PIXELS = 1200;
+let _drawing = false;
+let _sheetIndex = 0;
+let _zoomed = false;
+let _ofdIssues = [];
+const ofdNotice = () => _ofdIssues.length
+  ? `<div id="nupOfdNotice">${_ofdIssues.map(issue => infoBanner(esc(issue), 'warn')).join('')}</div>`
+  : '';
 let _signed = false;     // a file is digitally signed (nup_signed_note)
 let _gen = 0;
 
@@ -99,29 +105,30 @@ export async function initNupOptions(files) {
     _applyLinkParams();
   }
 
+  const pages = [], refs = [], bufs = [], ofdIssues = [];
   try {
     await loadPdfLib();
     const { PDFDocument } = window.PDFLib;
-    const pages = [], refs = [], bufs = [];
     for (const [f, file] of files.entries()) {
       if (isNupImage(file)) {
         // a photo: its size in pixels, as Images → PDF lays it on its page
         const bitmap = await _imageBitmap(file);
-        if (gen !== _gen) { bitmap?.close(); return; }
         bufs.push(bitmap);
+        if (gen !== _gen) return;
         pages.push({ width: bitmap ? bitmap.width : 1000, height: bitmap ? bitmap.height : 1000, rotate: 0 });
         refs.push({ file: f, index: 0, image: true });
         continue;
       }
-      // an OFD e-invoice: drawn into a PDF first (ofdRender.js), then as any PDF
-      if (isOfdFile(file)) {
-        const ofdPdf = await ofdPdfOf(file);
-        if (gen !== _gen) return;
-        if (!ofdPdf) { container.style.display = 'none'; showToast(t('nup_ofd_unreadable', { name: file.name }), 6000); return; }
+      const ofd = isOfdFile(file);
+      const converted = ofd ? await ofdResultOf(file) : null;
+      if (gen !== _gen) return;
+      if (ofd) {
+        const issue = ofdIssueMessage(file, converted);
+        if (issue) ofdIssues.push(issue);
+        if (!converted) { bufs.push(null); continue; }
       }
-      // the decrypted bytes when there are some (an owner-password PDF):
-      // pdf-lib reads ciphertext otherwise and the panel never appeared
-      const buf = isOfdFile(file) ? (await ofdPdfOf(file)).slice(0)
+      // Use decrypted bytes for owner-password PDFs.
+      const buf = converted ? converted.pdf.slice(0)
         : file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await file.arrayBuffer());
       bufs.push(buf.slice(0));   // pdf-lib keeps its own; pdf.js may detach what it is given
       const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
@@ -134,8 +141,11 @@ export async function initNupOptions(files) {
       });
     }
     if (gen !== _gen) return;
-    if (!pages.length) { showToast(t('no_pages_pdf')); container.style.display = 'none'; return; }
-    _pages = pages; _refs = refs; _bufs = bufs; _thumbs = new Map(); _drawing = new Set(); _crops = new Map();
+    _ofdIssues = ofdIssues;
+    if (!pages.length && !ofdIssues.length) { showToast(t('no_pages_pdf')); container.style.display = 'none'; return; }
+    _bufs.forEach(buf => buf?.close?.());
+    _pages = pages; _refs = refs; _bufs = bufs; _thumbs = new Map(); _drawing = false;
+    _sheetIndex = 0; _zoomed = false; _crops = new Map(); _measuring = null;
     _signed = files.some(f => f._signed);
     _render(container);
     // the signature check runs while files are added (files.js): say so once it's known
@@ -149,6 +159,8 @@ export async function initNupOptions(files) {
     container.style.display = 'none';
     if (await wasRejectedAsNotPdf(files)) return;   // already told: not a PDF
     showToast(t('err_encrypted_pdf'), 6000);         // damaged — never the parser's raw text
+  } finally {
+    if (bufs !== _bufs) bufs.forEach(buf => buf?.close?.());
   }
 }
 
@@ -167,7 +179,9 @@ export function hideNupOptions() {
   _gen++;
   const container = id('nupOptions');
   if (container) { container.style.display = 'none'; container.innerHTML = ''; }
-  _pages = []; _refs = []; _bufs = []; _thumbs = new Map(); _drawing = new Set(); _crops = new Map(); _measuring = null;
+  _bufs.forEach(buf => buf?.close?.());
+  _pages = []; _refs = []; _bufs = []; _thumbs = new Map(); _drawing = false;
+  _sheetIndex = 0; _zoomed = false; _ofdIssues = []; _crops = new Map(); _measuring = null;
   _mode = 'pages'; _perSheet = 2; _paper = 'a4'; _orientation = 'auto'; _order = 'row';
   _border = false; _binding = false; _cut = true; _keepOrder = false; _photoMm = 80; _numbers = false;
 }
@@ -178,6 +192,7 @@ function _render(container) {
   const photos = _refs.some(r => r.image);
   if (counts.length && !counts.includes(_perSheet)) _perSheet = counts[0];
   container.innerHTML = `
+    ${ofdNotice()}
     ${group(t('nup_mode'), chipGroup('nupMode', [
       { value: 'pages', label: t('nup_mode_pages') },
       { value: 'invoices', label: t('nup_mode_invoices') },
@@ -208,13 +223,14 @@ function _render(container) {
     ${_mode === 'invoices' || packing ? checkbox({ id: 'nupCut', checked: _cut, title: t('nup_cut'), subtitle: t('nup_cut_sub') }) : ''}
     ${_mode === 'invoices' ? checkbox({ id: 'nupBinding', checked: _binding, title: t('nup_binding'), subtitle: t('nup_binding_sub') }) : ''}
     ${_mode === 'invoices' ? checkbox({ id: 'nupNumbers', checked: _numbers, title: t('nup_numbers'), subtitle: t('nup_numbers_sub') }) : ''}
-    <div id="nupPreview" style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:14px;"></div>
+    <div id="nupPreview" class="nup-preview"></div>
     ${infoBanner(t('rsz_banner'))}`;
 
   container.querySelectorAll('input[type=radio]').forEach(input => input.addEventListener('change', () => {
     const v = input.value;
     if (input.name === 'nupMode') {
       _mode = v;
+      _sheetIndex = 0;
       _perSheet = PRESETS[v].counts[0] ?? _perSheet;
       // a booklet is always side by side on its sheet
       if (v === 'booklet') _orientation = 'auto';
@@ -241,66 +257,135 @@ function _render(container) {
   _renderPreview();
 }
 
-// The first sheet as the worker will lay it out, the pages themselves in
-// their cells — for a booklet both sides of the first sheet of paper (the
-// cover spread and its back), since that is what the fold depends on. Page
-// numbers stood in the cells until 2026-12-03: a Chinese user put in a PDF
-// of e-invoices, saw two empty boxes "1" and "2", and reported 每一页都有一张
-// 发票，无法显示 ("every page has an invoice — it can't be shown").
+// Booklets show the front and back of the selected physical sheet.
 function _renderPreview() {
   const el = id('nupPreview');
   if (!el || !_pages.length) return;
-  let l;
   const params = getNupParams();
-  try { l = params.pack ? self.NupLayout.packLayout(_packPages(params), params) : self.NupLayout.layout(_pages, params); } catch { el.innerHTML = ''; return; }
+  let layout;
+  try {
+    layout = params.pack ? self.NupLayout.packLayout(_packPages(params), params) : self.NupLayout.layout(_pages, params);
+  } catch {
+    el.textContent = t('nup_preview_failed');
+    return;
+  }
   const booklet = _mode === 'booklet';
-  const W = booklet ? 160 : _mode === 'invoices' || params.pack ? 300 : 220, s = W / Math.max(l.width, l.height);
-  const w = l.width * s, h = l.height * s;
-  const cuts = params.cutLines ? (params.pack ? l.sheetCuts[0] : l.cuts) : [];
-  const sides = l.sheets.slice(0, booklet ? 2 : 1).map(sheet => _sheetSvg(sheet, w, h, s, cuts)).join('');
-  const summary = booklet
-    ? t('nup_booklet_summary', { pages: _pages.length, sheets: l.sheets.length / 2 })
-    : t('nup_summary', { pages: _pages.length, sheets: l.sheets.length });
-  el.innerHTML = `
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">${sides}</div>
-    <div style="font-size:13px;color:var(--text2);">${summary}</div>`;
-  const shown = [...new Set(l.sheets.slice(0, booklet ? 2 : 1).flat().map(({ page }) => page))];
-  _drawThumbs(shown.filter(p => !_thumbs.has(p) && !_drawing.has(p)), Math.max(w, h));
+  const sidesPerSheet = booklet ? 2 : 1;
+  const total = layout.sheets.length / sidesPerSheet;
+  _sheetIndex = Math.max(0, Math.min(_sheetIndex, total - 1));
+  const first = _sheetIndex * sidesPerSheet;
+  const selected = layout.sheets.slice(first, first + sidesPerSheet);
+  const shown = [...new Set(selected.flat().map(({ page }) => page))];
+  // Keep active pages, even when a tightly packed sheet has many pieces.
+  const active = new Set(shown);
+  for (const page of _thumbs.keys()) {
+    if (_thumbs.size <= MAX_CACHED_THUMBNAILS + active.size) break;
+    if (!active.has(page)) _thumbs.delete(page);
+  }
+  for (const page of shown) {
+    if (!_thumbs.has(page)) continue;
+    const cached = _thumbs.get(page);
+    _thumbs.delete(page);
+    _thumbs.set(page, cached);
+  }
+
+  const maxSize = _zoomed ? 960 : booklet ? 160 : _mode === 'invoices' || params.pack ? 300 : 220;
+  const scale = maxSize / Math.max(layout.width, layout.height);
+  const w = layout.width * scale, h = layout.height * scale;
+  const sheets = selected.map((sheet, offset) => {
+    const cuts = params.cutLines ? (params.pack ? layout.sheetCuts[first + offset] : layout.cuts) : [];
+    return _sheetSvg(sheet, w, h, scale, cuts);
+  }).join('');
+  const summary = t(booklet ? 'nup_booklet_summary' : 'nup_summary', { pages: _pages.length, sheets: total });
+  const position = t('nup_sheet_position', { sheet: _sheetIndex + 1, total });
+  const failed = shown.filter(page => _thumbs.get(page) === null);
+  if (!id('nupSheets')) {
+    el.innerHTML = `
+      <div class="nup-preview-controls">
+        <button type="button" id="nupPrev">${t('nup_prev_sheet')}</button>
+        <span id="nupSheetPosition" role="status"></span>
+        <button type="button" id="nupNext">${t('nup_next_sheet')}</button>
+        <button type="button" id="nupZoom">${t('nup_zoom')}</button>
+      </div>
+      <div id="nupSheets" class="nup-sheet"></div>
+      <div id="nupThumbnailError" hidden>
+        <span id="nupFailedPages" role="status"></span>
+        <button type="button" id="nupRetry">${t('nup_retry_preview')}</button>
+      </div>
+      <div id="nupSummary" style="font-size:13px;color:var(--text2);"></div>`;
+    id('nupPrev').onclick = () => { _sheetIndex--; _renderPreview(); };
+    id('nupNext').onclick = () => { _sheetIndex++; _renderPreview(); };
+    id('nupZoom').onclick = () => { _zoomed = !_zoomed; _renderPreview(); };
+  }
+
+  const prev = id('nupPrev'), next = id('nupNext'), zoom = id('nupZoom');
+  const positionLabel = id('nupSheetPosition');
+  prev.disabled = _sheetIndex === 0;
+  next.disabled = _sheetIndex + 1 === total;
+  zoom.setAttribute('aria-pressed', String(_zoomed));
+  if (positionLabel.textContent !== position) positionLabel.textContent = position;
+  const sheetView = id('nupSheets');
+  sheetView.classList.toggle('nup-sheet--zoomed', _zoomed);
+  if (_zoomed) sheetView.tabIndex = 0;
+  else sheetView.removeAttribute('tabindex');
+  sheetView.innerHTML = sheets;
+  id('nupThumbnailError').hidden = !failed.length;
+  id('nupFailedPages').textContent = failed.length
+    ? t('nup_preview_failed_pages', { pages: failed.map(p => p + 1).join(', ') })
+    : '';
+  id('nupSummary').textContent = summary;
+  id('nupRetry').onclick = () => {
+    failed.forEach(page => _thumbs.delete(page));
+    zoom.focus({ preventScroll: true });
+    _renderPreview();
+  };
+  const adjacent = layout.sheets.slice(first + sidesPerSheet, first + 2 * sidesPerSheet);
+  const candidates = shown.some(page => !_thumbs.has(page)) ? shown
+    : [...new Set(adjacent.flat().map(({ page }) => page))];
+  _drawThumbs(candidates.filter(page => !_thumbs.has(page)).slice(0, 16));
 }
 
-// Thumbnails of the pages the preview shows, drawn by pdf.js (the CMaps a
-// Chinese invoice's fonts need come with its loader), then the preview again.
-// A page that can't be drawn keeps its number.
-async function _drawThumbs(pages, px) {
-  if (!pages.length) return;
-  const gen = _gen, drawing = _drawing;
-  pages.forEach(p => drawing.add(p));
+// A single batch keeps document and canvas memory bounded during rapid navigation.
+async function _drawThumbs(pages) {
+  if (_drawing || !pages.length) return;
+  _drawing = true;
+  const gen = _gen;
+  const docs = new Map();
   try {
     await loadPdfJs();
-    const docs = new Map();
     for (const p of pages) {
-      const { file, index, image } = _refs[p];
-      if (image) {   // a photo: drawn from its own pixels
-        if (_bufs[file]) _thumbs.set(p, _bitmapUrl(_bufs[file], px * 2));
-        continue;
-      }
-      if (!docs.has(file)) {
-        docs.set(file, await window.pdfjsLib.getDocument({ data: new Uint8Array(_bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }).promise);
-      }
-      const page = await docs.get(file).getPage(index + 1);
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(3, (px * 2) / Math.max(base.width, base.height)) });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
-      // annotations too: an e-invoice's red seal is often a signature's appearance
-      await page.render({ canvasContext: canvas.getContext('2d'), viewport, annotationMode: window.pdfjsLib.AnnotationMode?.ENABLE }).promise;
       if (gen !== _gen) return;
-      _thumbs.set(p, canvas.toDataURL('image/jpeg', 0.85));
+      const { file, index, image } = _refs[p];
+      let thumbnail = null;
+      try {
+        if (image) {
+          if (_bufs[file]) thumbnail = _bitmapUrl(_bufs[file], THUMBNAIL_PIXELS);
+        } else {
+          if (!docs.has(file)) {
+            docs.set(file, window.pdfjsLib.getDocument({ data: new Uint8Array(_bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }));
+          }
+          const page = await (await docs.get(file).promise).getPage(index + 1);
+          const base = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: Math.min(4, THUMBNAIL_PIXELS / Math.max(base.width, base.height)) });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport, annotationMode: window.pdfjsLib.AnnotationMode?.ENABLE }).promise;
+          thumbnail = canvas.toDataURL('image/jpeg', 0.9);
+        }
+      } catch { /* null is shown as a retryable preview failure */ }
+      if (gen !== _gen) return;
+      _thumbs.set(p, thumbnail);
     }
-    for (const doc of docs.values()) doc.destroy();
-  } catch { /* no thumbnail: the page number stays */ }
-  pages.forEach(p => drawing.delete(p));
-  if (gen === _gen) _renderPreview();
+  } catch {
+    if (gen === _gen) pages.forEach(page => _thumbs.set(page, null));
+  } finally {
+    await Promise.allSettled([...docs.values()].map(task => task.destroy()));
+    if (gen === _gen) {
+      _drawing = false;
+      _renderPreview();
+    }
+  }
 }
 
 // The pages as "fit as many" lays them: cut down to their printed part and at
@@ -344,22 +429,24 @@ async function _measureCrops() {
   const gen = _gen, btn = id('mergeBtn');
   if (btn) btn.disabled = true;
   _measuring = (async () => {
+    const docs = new Map();
     try {
       await loadPdfJs();
-      const docs = new Map();
       for (const i of todo) {
+        if (gen !== _gen) return;
         const { file, index } = _refs[i];
         if (!docs.has(file)) {
-          docs.set(file, await window.pdfjsLib.getDocument({ data: new Uint8Array(_bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }).promise);
+          docs.set(file, window.pdfjsLib.getDocument({ data: new Uint8Array(_bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }));
         }
         if (gen !== _gen) return;
         try {
-          const crop = await _cropOf(await docs.get(file).getPage(index + 1));
+          const crop = await _cropOf(await (await docs.get(file).promise).getPage(index + 1));
+          if (gen !== _gen) return;
           if (crop) _crops.set(i, crop);
         } catch { /* this page stays whole */ }
       }
-      for (const doc of docs.values()) doc.destroy();
     } catch { /* no measuring: pages stay whole */ }
+    finally { await Promise.allSettled([...docs.values()].map(task => task.destroy())); }
     if (gen !== _gen) return;
     _measuring = null;
     if (btn) btn.disabled = false;
