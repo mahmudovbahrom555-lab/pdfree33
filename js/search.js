@@ -182,7 +182,7 @@ const NO_FUZZY_RE = /\d/;
 
 export function search(query, index) {
   // NFKC: full-width letters a Japanese keyboard types ("ｐｐｔｘ") read as "pptx"
-  const q = foldDiacritics(query.normalize('NFKC').toLowerCase().trim());
+  const q = foldDiacritics(query.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' '));
   // Below the minimum only a whole name or tag counts: "md" is PDF to
   // Markdown, but "pd" or "cl" (a word still being typed) finds nothing.
   const short = q.length < minQueryLength(q);

@@ -166,10 +166,10 @@ function _bindCompareBtn() {
     try {
       await _runCompare();
       if (!_cancelled && _pageData.length) trackToolSuccess('compare', { pages: _pageData.length });
-    } catch (err) {
+    } catch {
       if (!_cancelled) {
         trackToolError('compare', 'compare_failed');
-        showToast(t('cmpx_error', { msg: err.message }));
+        showToast(t('cmpx_error'));
       }
     } finally {
       _running = false;

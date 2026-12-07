@@ -581,9 +581,10 @@ export function renderList(keepSuccess = false) {
       </div>
       <span class="file-item-size">${fmtSize(f.size)}${pages}</span>
       ${_batchStatusBadge(f._batchStatus)}
-      <button class="file-item-del" data-i="${i}" aria-label="Remove ${esc(f.name)}" ${_locked ? 'disabled aria-disabled="true"' : ''}>×</button>
+      <button class="file-item-del" data-i="${i}" ${_locked ? 'disabled aria-disabled="true"' : ''}>×</button>
     `;
 
+    el.querySelector('.file-item-del').setAttribute('aria-label', t('j2p_remove_image', { name: f.name }));
     list.appendChild(el);
   });
 

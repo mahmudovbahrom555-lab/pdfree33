@@ -19,8 +19,8 @@ async function invoice(total, { insert = false, offset = 0, blank = false } = {}
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ serviceWorkers: 'block' });
-async function compare(left, right, textOnly = false) {
-  await page.goto(`${baseURL}/compare-pdf/`, { waitUntil: 'domcontentloaded' });
+async function compare(left, right, textOnly = false, route = '/compare-pdf/') {
+  await page.goto(`${baseURL}${route}`, { waitUntil: 'domcontentloaded' });
   await page.locator('#fileInput').setInputFiles([
     { name: 'original.pdf', mimeType: 'application/pdf', buffer: left },
     { name: 'revised.pdf', mimeType: 'application/pdf', buffer: right },
@@ -62,6 +62,24 @@ try {
   assert.match(await compare(original, inserted, true), /2 identical.*1 only in revised\.pdf/s);
   assert.match(await compare(original, await invoice(100, { blank: true }), true), /2 without comparable text/);
   console.log('Text mode ignores position, highlights changed text, and flags unavailable text.');
+
+  assert.match(await compare(original, revised, false, '/zh/duibi-pdf/'), /已对比 2 页.*1 页有变化/s);
+  assert.equal(await page.locator('#compareOptions').getAttribute('aria-label'), 'PDF 对比选项');
+  assert.equal(await page.getByRole('button', { name: '移除 original.pdf' }).count(), 1);
+  const theme = page.locator('#themeToggle');
+  const darkLabel = await theme.getAttribute('aria-label');
+  assert.match(darkLabel, /^切换[深浅]色主题$/);
+  await theme.click();
+  assert.notEqual(await theme.getAttribute('aria-label'), darkLabel);
+  await page.route('**/js/vendor/pdfjs-4.10.38/pdf.min.js*', route => route.abort());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('#fileInput').setInputFiles([
+    { name: 'original.pdf', mimeType: 'application/pdf', buffer: original },
+    { name: 'revised.pdf', mimeType: 'application/pdf', buffer: revised },
+  ]);
+  await page.locator('#mergeBtn').click();
+  await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('无法对比这两个 PDF'));
+  console.log('Chinese Compare localizes its controls, results, and error message.');
 } finally {
   await browser.close();
 }

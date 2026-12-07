@@ -3806,10 +3806,10 @@ async function _runPdf2Word(filesSnapshot, { mode = 'text', dpi = 150, stripMeta
 
   const baseName = file.name.replace(/\.pdf$/i, '');
   const filename = `${baseName}.docx`;
-  const modeTag  = mode === 'text' ? 'editable text' : 'page images';
+  const modeTag  = t(mode === 'text' ? 'p2w_result_text' : 'p2w_result_images');
   const pageNote = effectivePages < totalPages
-    ? `${effectivePages} of ${totalPages} pages`
-    : `${effectivePages} page${effectivePages !== 1 ? 's' : ''}`;
+    ? t('p2w_result_partial', { n: effectivePages, total: totalPages })
+    : tp(effectivePages, 'page_count_one', 'page_count_many');
   const desc = `${pageNote} · ${modeTag} · ${fmtSize(blob.size)}`;
 
   isProcessing = false;
@@ -6951,9 +6951,9 @@ export function _p2wConfidence(cs, medianFontSize) {
   const warnings = [];
 
   // Positive findings (shown regardless of score)
-  detected.push(`${cs.totalPages} page${cs.totalPages !== 1 ? 's' : ''}`);
+  detected.push(tp(cs.totalPages, 'page_count_one', 'page_count_many'));
   if (cs.totalTables > 0)
-    detected.push(`${cs.totalTables} table${cs.totalTables !== 1 ? 's' : ''}`);
+    detected.push(tp(cs.totalTables, 'p2e_table_count_one', 'p2e_table_count_many'));
   const totalVisuals = cs.totalGapVisuals + cs.totalInlineVisuals;
   if (totalVisuals > 0)
     detected.push(`${totalVisuals} diagram${totalVisuals !== 1 ? 's' : ''}/image${totalVisuals !== 1 ? 's' : ''}`);

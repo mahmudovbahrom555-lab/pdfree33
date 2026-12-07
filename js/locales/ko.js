@@ -1162,6 +1162,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'PDF를 읽을 수 없습니다: {msg}',
   p2w_output_mode:           '출력 모드',
+  p2w_result_text: "편집 가능한 텍스트",
+  p2w_result_images: "페이지 이미지",
+  p2w_result_partial: "전체 {total}페이지 중 {n}페이지",
   p2w_mode_text:             '📄 텍스트(편집 가능)',
   p2w_mode_image:            '🖼️ 정확한 복사본(이미지)',
   p2w_layout_offer: "레이아웃이 깨졌나요? '{mode}'(으)로 다시 변환 — 페이지는 원본과 똑같이 보이지만 텍스트는 편집할 수 없습니다.",
@@ -1440,7 +1443,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "텍스트 동일",
   cmpx_ready: '비교 준비 완료:',
   cmpx_need_two: '비교할 PDF 파일 두 개를 선택하세요.',
-  cmpx_error: '오류: {msg}',
+  cmpx_error: "PDF를 비교할 수 없습니다. 파일을 다시 추가한 뒤 재시도하세요.",
   cmpx_cancelled: '비교가 취소되었습니다.',
   cmpx_cancelled_so_far: '비교가 취소되었습니다 — 지금까지 비교한 페이지를 표시합니다.',
   cmpx_opening: 'PDF 여는 중…',

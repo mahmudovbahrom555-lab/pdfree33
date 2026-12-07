@@ -34,6 +34,18 @@ const { TOOLS } = await import('../js/config.js');
 
 const index = buildIndex(TOOLS, 'en');
 
+test('fillable form queries rank Fill above drawing and field creation', () => {
+  for (const lang of ['en', 'zh-CN']) {
+    const tools = buildIndex(TOOLS, lang);
+    for (const query of ['Fill PDF Form', 'Fill  PDF Form', 'Fill out a PDF form', 'Fill PDF Forms']) {
+      const [first] = search(query, tools);
+      expect(first.key).toBe('fill');
+      expect(first.score >= 90).toBeTruthy();
+    }
+  }
+});
+
+
 function topKey(query, idx = index) {
   const results = search(query, idx);
   return results.length ? results[0].key : null;

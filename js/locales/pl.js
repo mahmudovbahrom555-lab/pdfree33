@@ -1160,6 +1160,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'Nie można odczytać pliku PDF: {msg}',
   p2w_output_mode:           'Tryb wyjściowy',
+  p2w_result_text: "edytowalny tekst",
+  p2w_result_images: "obrazy stron",
+  p2w_result_partial: "{n} z {total} str.",
   p2w_mode_text:             '📄 Tekst (edytowalny)',
   p2w_mode_image:            '🖼️ Dokładna kopia (obraz)',
   p2w_layout_offer: "Układ się rozjechał? Przekonwertuj ponownie jako „{mode}” — strony wyglądają tak samo, ale tekstu nie da się edytować.",
@@ -1438,7 +1441,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "Tekst identyczny",
   cmpx_ready: 'Gotowe do porównania:',
   cmpx_need_two: 'Wybierz dwa pliki PDF do porównania.',
-  cmpx_error: 'Błąd: {msg}',
+  cmpx_error: "Nie udało się porównać plików PDF. Dodaj je ponownie i spróbuj jeszcze raz.",
   cmpx_cancelled: 'Porównanie anulowane.',
   cmpx_cancelled_so_far: 'Porównanie anulowane — pokazano dotąd porównane strony.',
   cmpx_opening: 'Otwieranie plików PDF…',

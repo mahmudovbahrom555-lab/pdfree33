@@ -75,6 +75,23 @@ try {
     if (!all.includes('Leave the parcel at the back door')) throw new Error(`missing the note: ${all}`);
     if (all.indexOf('Delivery instructions') > all.indexOf('Leave the parcel')) throw new Error('note before the heading');
   });
+
+  for (const [mode, label] of [['text', '可编辑文本'], ['image', '页面图片']]) {
+    await test(`Chinese PDF to Word localizes the ${mode} result summary`, async () => {
+      const page = await browser.newPage({ serviceWorkers: 'block' });
+      try {
+        await page.goto(BASE_URL + '/zh/pdf-zhuan-word/');
+        await page.setInputFiles('#fileInput', path.join(__dirname, '..', 'fixtures', 'nup', 'invoice-1.pdf'));
+        await page.locator(`label[data-name="p2wMode"][data-value="${mode}"]`).click();
+        await page.locator('#mergeBtn').click();
+        await page.locator('#successCard').waitFor();
+        const desc = await page.locator('#successDesc').textContent();
+        if (!desc.startsWith(`1 页 · ${label} · `)) throw new Error(desc);
+      } finally {
+        await page.close();
+      }
+    });
+  }
 } finally {
   await browser.close();
 }

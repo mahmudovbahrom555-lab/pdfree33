@@ -1163,6 +1163,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'PDF kann nicht gelesen werden: {msg}',
   p2w_output_mode:           'Ausgabemodus',
+  p2w_result_text: "bearbeitbarer Text",
+  p2w_result_images: "Seitenbilder",
+  p2w_result_partial: "{n} von {total} Seiten",
   p2w_mode_text:             '📄 Text (bearbeitbar)',
   p2w_mode_image:            '🖼️ Exakte Kopie (Bild)',
   p2w_layout_offer: "Layout stimmt nicht? Erneut umwandeln als „{mode}“ – die Seiten sehen genau gleich aus, ihr Text ist aber nicht bearbeitbar.",
@@ -1441,7 +1444,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "Text identisch",
   cmpx_ready: 'Bereit zum Vergleichen:',
   cmpx_need_two: 'Bitte wähle zwei PDF-Dateien zum Vergleichen aus.',
-  cmpx_error: 'Fehler: {msg}',
+  cmpx_error: "Diese PDFs konnten nicht verglichen werden. Füge die Dateien erneut hinzu und versuche es noch einmal.",
   cmpx_cancelled: 'Vergleich abgebrochen.',
   cmpx_cancelled_so_far: 'Vergleich abgebrochen — bisher verglichene Seiten werden angezeigt.',
   cmpx_opening: 'PDFs werden geöffnet…',

@@ -1160,6 +1160,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'Impossibile leggere il PDF: {msg}',
   p2w_output_mode:           'Modalità di output',
+  p2w_result_text: "testo modificabile",
+  p2w_result_images: "immagini delle pagine",
+  p2w_result_partial: "{n} di {total} pagine",
   p2w_mode_text:             '📄 Testo (modificabile)',
   p2w_mode_image:            '🖼️ Copia esatta (immagine)',
   p2w_layout_offer: "Impaginazione sbagliata? Converti di nuovo come «{mode}»: le pagine restano identiche, ma il testo non è modificabile.",
@@ -1438,7 +1441,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "Testo identico",
   cmpx_ready: 'Pronti per il confronto:',
   cmpx_need_two: 'Seleziona due file PDF da confrontare.',
-  cmpx_error: 'Errore: {msg}',
+  cmpx_error: "Impossibile confrontare questi PDF. Aggiungi di nuovo i file e riprova.",
   cmpx_cancelled: 'Confronto annullato.',
   cmpx_cancelled_so_far: 'Confronto annullato — vengono mostrate le pagine già confrontate.',
   cmpx_opening: 'Apertura dei PDF…',

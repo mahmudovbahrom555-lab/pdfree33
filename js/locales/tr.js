@@ -1160,6 +1160,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'PDF okunamıyor: {msg}',
   p2w_output_mode:           'Çıktı modu',
+  p2w_result_text: "düzenlenebilir metin",
+  p2w_result_images: "sayfa görüntüleri",
+  p2w_result_partial: "{total} sayfadan {n} sayfa",
   p2w_mode_text:             '📄 Metin (düzenlenebilir)',
   p2w_mode_image:            '🖼️ Birebir kopya (görüntü)',
   p2w_layout_offer: "Düzen bozuk mu? “{mode}” olarak yeniden dönüştür — sayfalar birebir aynı görünür, ancak metin düzenlenemez.",
@@ -1438,7 +1441,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "Metin aynı",
   cmpx_ready: 'Karşılaştırmaya hazır:',
   cmpx_need_two: 'Karşılaştırmak için iki PDF dosyası seçin.',
-  cmpx_error: 'Hata: {msg}',
+  cmpx_error: "Bu PDF’ler karşılaştırılamadı. Dosyaları yeniden ekleyip tekrar deneyin.",
   cmpx_cancelled: 'Karşılaştırma iptal edildi.',
   cmpx_cancelled_so_far: 'Karşılaştırma iptal edildi — şimdiye kadar karşılaştırılan sayfalar gösteriliyor.',
   cmpx_opening: 'PDF’ler açılıyor…',

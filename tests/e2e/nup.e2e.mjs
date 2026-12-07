@@ -150,7 +150,7 @@ try {
       await page.waitForFunction(() => /damaged\.ofd/.test(document.querySelector('#toast')?.textContent || ''), null, { timeout: 5000 });
       if (await page.evaluate(() => !!window.__pdf)) throw new Error('incomplete export');
       if (name === 'corrupt image') {
-        await page.locator('#fileList').getByRole('button', { name: 'Remove damaged.ofd' }).click();
+        await page.locator('#fileList').getByRole('button', { name: '移除 damaged.ofd' }).click();
         await notice.waitFor({ state: 'hidden' });
         await page.waitForSelector('#nupPreview image');
         await page.locator('#mergeBtn').click();

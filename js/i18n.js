@@ -1179,6 +1179,9 @@ export const EN = {
   // ── pdf2wordUI.js ──────────────────────────────────────────────
   p2w_cannot_read:          'Cannot read PDF: {msg}',
   p2w_output_mode:          'Output mode',
+  p2w_result_text: "editable text",
+  p2w_result_images: "page images",
+  p2w_result_partial: "{n} of {total} pages",
   p2w_mode_text:            '📄 Text (editable)',
   p2w_mode_image:           "🖼️ Exact copy (image)",
   p2w_layout_offer: "Layout came out wrong? Convert again as {mode} — the pages look exactly the same, but their text can't be edited.",
@@ -1464,7 +1467,7 @@ export const EN = {
   cmpx_text_identical: "Identical text",
   cmpx_ready: 'Ready to compare:',
   cmpx_need_two: 'Please select two PDF files to compare.',
-  cmpx_error: 'Error: {msg}',
+  cmpx_error: "Could not compare these PDFs. Add the files again and retry.",
   cmpx_cancelled: 'Comparison cancelled.',
   cmpx_cancelled_so_far: 'Comparison cancelled — showing pages compared so far.',
   cmpx_opening: 'Opening PDFs…',

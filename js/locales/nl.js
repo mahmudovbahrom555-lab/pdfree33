@@ -1160,6 +1160,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'Kan PDF niet lezen: {msg}',
   p2w_output_mode:           'Uitvoermodus',
+  p2w_result_text: "bewerkbare tekst",
+  p2w_result_images: "pagina-afbeeldingen",
+  p2w_result_partial: "{n} van {total} pagina’s",
   p2w_mode_text:             '📄 Tekst (bewerkbaar)',
   p2w_mode_image:            '🖼️ Exacte kopie (afbeelding)',
   p2w_layout_offer: "Opmaak klopt niet? Opnieuw omzetten als ‘{mode}’ — de pagina's zien er precies hetzelfde uit, maar de tekst is niet bewerkbaar.",
@@ -1438,7 +1441,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "Tekst identiek",
   cmpx_ready: 'Klaar om te vergelijken:',
   cmpx_need_two: 'Kies twee PDF-bestanden om te vergelijken.',
-  cmpx_error: 'Fout: {msg}',
+  cmpx_error: "Deze pdf’s konden niet worden vergeleken. Voeg de bestanden opnieuw toe en probeer het nog eens.",
   cmpx_cancelled: 'Vergelijking geannuleerd.',
   cmpx_cancelled_so_far: 'Vergelijking geannuleerd — de al vergeleken pagina’s worden getoond.',
   cmpx_opening: 'PDF’s openen…',

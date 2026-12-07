@@ -103,6 +103,7 @@ const _PATH_TO_TOOL = Object.fromEntries(
 // A tool with no page of its own (Read PDF) opens on its homepage by
 // ?tool= — "/read-pdf/" made from its key was a 404 (2026-11-28).
 function _toolHref(tool) {
+  if (tool === 'compare' && document.documentElement.lang === 'zh-CN') return '/zh/duibi-pdf/';
   const link = document.querySelector(`a.nav-link[data-tool="${tool}"], .tools-grid a[data-tool="${tool}"], a[data-tool="${tool}"][href^="/"]`);
   if (link) return new URL(link.getAttribute('href'), location.href).pathname;
   return TOOL_SLUGS[tool] || `${_HOME_PATH}?tool=${encodeURIComponent(tool)}`;
