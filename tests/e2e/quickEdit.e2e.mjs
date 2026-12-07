@@ -912,6 +912,106 @@ async function editLine(page, from, to) {
   await page.keyboard.press('Enter');
 }
 
+async function coloredPage() {
+  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+  const doc = await PDFDocument.create();
+  const sheet = doc.addPage([420, 595]);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  sheet.drawRectangle({ x: 30, y: 460, width: 360, height: 90, color: rgb(0.12, 0.27, 0.56) });
+  sheet.drawText('REMOVE', { x: 60, y: 500, size: 18, font, color: rgb(1, 1, 1) });
+  sheet.drawText('Keep this text.', { x: 60, y: 400, size: 14, font });
+  return Buffer.from(await doc.save());
+}
+
+for (const action of ['replace', 'delete']) {
+  await test(`in place: ${action} on a colored block preserves the background and downloads`, async () => {
+    const page = await browser.newPage({ serviceWorkers: 'block', acceptDownloads: true });
+    try {
+      const { readFile } = await import('node:fs/promises');
+      await page.goto(`${BASE_URL}/quick-edit-pdf/`);
+      await page.setInputFiles('#fileInput', {
+        name: 'colored-block.pdf', mimeType: 'application/pdf', buffer: await coloredPage(),
+      });
+      const line = page.locator('.qe-page-line').filter({ hasText: 'REMOVE' });
+      await line.click();
+      const paint = await line.evaluate(el => {
+        const canvas = el.parentElement.querySelector('canvas');
+        const scale = canvas.width / 420;
+        const pixel = canvas.getContext('2d').getImageData(Math.floor(64 * scale), Math.floor(78 * scale), 1, 1).data;
+        return { original: `rgb(${[...pixel].slice(0, 3).join(', ')})`, edit: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el).color };
+      });
+      if (action === 'replace') {
+        expect(paint.edit).toBe(paint.original);
+        expect(paint.ink).toBe('rgb(255, 255, 255)');
+      }
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.press('Backspace');
+      if (action === 'replace') await page.keyboard.type('UPDATED');
+      if (action === 'delete') {
+        await page.keyboard.press('Enter');
+        await page.locator('.qe-page-line--removed').waitFor({ timeout: 5000 });
+        await line.click();
+        expect(await page.locator('.qe-page-line--active').textContent()).toBe('');
+        await page.keyboard.type('Discard this');
+        await page.keyboard.press('Escape');
+        await page.locator('.qe-page-line--removed').waitFor({ timeout: 5000 });
+        await line.click();
+      }
+      const [download] = await Promise.all([
+        page.waitForEvent('download', { timeout: 30000 }),
+        page.locator('#qeModalSaveBtn').click(),
+      ]);
+      const bytes = await readFile(await download.path());
+      const texts = await pagesText(page, bytes);
+      expect(texts.length).toBe(1);
+      const expected = action === 'replace' ? 'Keep this text. UPDATED' : 'Keep this text.';
+      const sortedWords = text => text.split(/\s+/).sort().join(' ');
+      expect(sortedWords(texts[0])).toBe(sortedWords(expected));
+      const savedPaint = await page.evaluate(async (data) => {
+        const pdf = await window.pdfjsLib.getDocument({ data: Uint8Array.from(atob(data), c => c.charCodeAt(0)) }).promise;
+        try {
+          const sheet = await pdf.getPage(1);
+          const viewport = sheet.getViewport({ scale: 1 });
+          const canvas = document.createElement('canvas');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const context = canvas.getContext('2d');
+          await sheet.render({ canvasContext: context, viewport }).promise;
+          const pixel = context.getImageData(64, 78, 1, 1).data;
+          return `rgb(${[...pixel].slice(0, 3).join(', ')})`;
+        } finally {
+          await pdf.destroy();
+        }
+      }, bytes.toString('base64'));
+      expect(savedPaint).toBe(paint.original);
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+await test('rebuild: deleting a text run also downloads a PDF without that text', async () => {
+  const page = await browser.newPage({ serviceWorkers: 'block', acceptDownloads: true });
+  try {
+    const { readFile } = await import('node:fs/promises');
+    await page.goto(`${BASE_URL}/quick-edit-pdf/`);
+    await page.setInputFiles('#fileInput', EXTRACTABLE_PDF);
+    await useRebuildEditor(page);
+    await page.locator('.qe-editable-run').filter({ hasText: 'typo that needs fixing' }).click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.press('Backspace');
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000 }),
+      page.locator('#qeModalSaveBtn').click(),
+    ]);
+    const text = (await pagesText(page, await readFile(await download.path()))).join(' ');
+    expect(text.includes('typo that needs fixing')).toBeFalsy();
+    expect(text.includes('A second independent paragraph for testing purposes.')).toBeTruthy();
+  } finally {
+    await page.close();
+  }
+});
+
 await test('in place: a file with text opens the page editor; only the edited line changes, pages and other text kept', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const getDownload = await captureDownload(page);
