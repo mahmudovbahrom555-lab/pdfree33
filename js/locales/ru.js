@@ -1161,6 +1161,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'Не удалось прочитать PDF: {msg}',
   p2w_output_mode:           'Режим вывода',
+  p2w_result_text: "редактируемый текст",
+  p2w_result_images: "изображения страниц",
+  p2w_result_partial: "{n} из {total} стр.",
   p2w_mode_text:             '📄 Текст (редактируемый)',
   p2w_mode_image:            '🖼️ Точная копия (изображение)',
   p2w_layout_offer: "Вёрстка поехала? Конвертировать заново как «{mode}» — страницы будут выглядеть точно так же, но текст нельзя будет править.",
@@ -1439,7 +1442,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "Текст совпадает",
   cmpx_ready: 'Готово к сравнению:',
   cmpx_need_two: 'Выберите два PDF-файла для сравнения.',
-  cmpx_error: 'Ошибка: {msg}',
+  cmpx_error: "Не удалось сравнить эти PDF. Добавьте файлы заново и повторите попытку.",
   cmpx_cancelled: 'Сравнение отменено.',
   cmpx_cancelled_so_far: 'Сравнение отменено — показаны уже сравнённые страницы.',
   cmpx_opening: 'Открываем PDF…',

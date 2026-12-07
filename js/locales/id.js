@@ -1161,6 +1161,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'Tidak dapat membaca PDF: {msg}',
   p2w_output_mode:           'Mode output',
+  p2w_result_text: "teks yang bisa diedit",
+  p2w_result_images: "gambar halaman",
+  p2w_result_partial: "{n} dari {total} halaman",
   p2w_mode_text:             '📄 Teks (dapat diedit)',
   p2w_mode_image:            '🖼️ Salinan persis (gambar)',
   p2w_layout_offer: "Tata letak berantakan? Konversi ulang sebagai “{mode}” — halaman terlihat persis sama, tetapi teksnya tidak bisa diedit.",
@@ -1439,7 +1442,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "Teks identik",
   cmpx_ready: 'Siap dibandingkan:',
   cmpx_need_two: 'Pilih dua file PDF untuk dibandingkan.',
-  cmpx_error: 'Kesalahan: {msg}',
+  cmpx_error: "PDF tidak dapat dibandingkan. Tambahkan lagi kedua file dan coba lagi.",
   cmpx_cancelled: 'Perbandingan dibatalkan.',
   cmpx_cancelled_so_far: 'Perbandingan dibatalkan — menampilkan halaman yang sudah dibandingkan.',
   cmpx_opening: 'Membuka PDF…',

@@ -1207,6 +1207,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ──────────────────────────────────────────────
   p2w_cannot_read:          'تعذّر قراءة ملف PDF: {msg}',
   p2w_output_mode:          'نمط المخرجات',
+  p2w_result_text: "نص قابل للتحرير",
+  p2w_result_images: "صور الصفحات",
+  p2w_result_partial: "{n} من أصل {total} صفحة",
   p2w_mode_text:            '📄 نص (قابل للتعديل)',
   p2w_mode_image:           '🖼️ نسخة طبق الأصل (صورة)',
   p2w_layout_offer: "التنسيق غير صحيح؟ أعد التحويل بوضع «{mode}» — تبدو الصفحات كما هي تمامًا، لكن لا يمكن تعديل نصها.",
@@ -1489,7 +1492,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "النص متطابق",
   cmpx_ready: 'جاهز للمقارنة:',
   cmpx_need_two: 'اختر ملفي PDF للمقارنة.',
-  cmpx_error: 'خطأ: {msg}',
+  cmpx_error: "تعذرت مقارنة ملفي PDF. أضف الملفين مرة أخرى وحاول مجددًا.",
   cmpx_cancelled: 'أُلغيت المقارنة.',
   cmpx_cancelled_so_far: 'أُلغيت المقارنة — تُعرض الصفحات التي قورنت حتى الآن.',
   cmpx_opening: 'جارٍ فتح ملفات PDF…',

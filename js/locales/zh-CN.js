@@ -1205,6 +1205,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ──────────────────────────────────────────────
   p2w_cannot_read:          '无法读取 PDF：{msg}',
   p2w_output_mode:          '输出模式',
+  p2w_result_text: "可编辑文本",
+  p2w_result_images: "页面图片",
+  p2w_result_partial: "共 {total} 页，已转换 {n} 页",
   p2w_mode_text:            '📄 文本（可编辑）',
   p2w_mode_image:           '🖼️ 精确复制（图片）',
   p2w_layout_offer: "格式乱了？改用「{mode}」重新转换——页面与原文件完全一致，但其中的文字无法编辑。",
@@ -1487,7 +1490,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "文字相同",
   cmpx_ready: '准备对比：',
   cmpx_need_two: '请选择两个 PDF 文件进行对比。',
-  cmpx_error: '出错：{msg}',
+  cmpx_error: "无法对比这两个 PDF。请重新添加文件后再试。",
   cmpx_cancelled: '已取消对比。',
   cmpx_cancelled_so_far: '已取消对比 — 显示已对比的页面。',
   cmpx_opening: '正在打开 PDF…',

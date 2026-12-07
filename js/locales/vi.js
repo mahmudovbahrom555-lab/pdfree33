@@ -1161,6 +1161,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'Không thể đọc PDF: {msg}',
   p2w_output_mode:           'Chế độ đầu ra',
+  p2w_result_text: "văn bản có thể chỉnh sửa",
+  p2w_result_images: "ảnh trang",
+  p2w_result_partial: "{n} trong tổng số {total} trang",
   p2w_mode_text:             '📄 Văn bản (có thể chỉnh sửa)',
   p2w_mode_image:            '🖼️ Bản sao chính xác (hình ảnh)',
   p2w_layout_offer: "Bố cục bị lỗi? Chuyển đổi lại bằng “{mode}” — các trang trông giống hệt bản gốc, nhưng không sửa được chữ.",
@@ -1439,7 +1442,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "Văn bản giống nhau",
   cmpx_ready: 'Sẵn sàng so sánh:',
   cmpx_need_two: 'Hãy chọn hai tệp PDF để so sánh.',
-  cmpx_error: 'Lỗi: {msg}',
+  cmpx_error: "Không thể so sánh hai tệp PDF. Hãy thêm lại tệp rồi thử lại.",
   cmpx_cancelled: 'Đã hủy so sánh.',
   cmpx_cancelled_so_far: 'Đã hủy so sánh — hiển thị các trang đã so sánh.',
   cmpx_opening: 'Đang mở PDF…',

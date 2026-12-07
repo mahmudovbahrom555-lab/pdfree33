@@ -1163,6 +1163,9 @@ window.PDFREE_LOCALE = {
   // ── pdf2wordUI.js ────────────────────────────────────────
   p2w_cannot_read:           'PDFを読み込めません: {msg}',
   p2w_output_mode:           '出力モード',
+  p2w_result_text: "編集可能なテキスト",
+  p2w_result_images: "ページ画像",
+  p2w_result_partial: "全{total}ページ中{n}ページ",
   p2w_mode_text:             '📄 テキスト（編集可能）',
   p2w_mode_image:            '🖼️ 完全コピー（画像）',
   p2w_layout_offer: "レイアウトが崩れましたか？「{mode}」で変換し直す — ページは元どおりの見た目になりますが、文字は編集できません。",
@@ -1441,7 +1444,7 @@ window.PDFREE_LOCALE = {
   cmpx_text_identical: "テキストは同一",
   cmpx_ready: '比較の準備ができました:',
   cmpx_need_two: '比較する PDF ファイルを 2 つ選んでください。',
-  cmpx_error: 'エラー: {msg}',
+  cmpx_error: "PDF を比較できませんでした。ファイルを追加し直して、もう一度お試しください。",
   cmpx_cancelled: '比較をキャンセルしました。',
   cmpx_cancelled_so_far: '比較をキャンセルしました — ここまでに比較したページを表示しています。',
   cmpx_opening: 'PDF を開いています…',

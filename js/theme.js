@@ -20,8 +20,11 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   }
 
   function _updateBtn(btn) {
-    btn.innerHTML = _isDark() ? SUN : MOON;
-    btn.setAttribute('aria-label', _isDark() ? 'Switch to light mode' : 'Switch to dark mode');
+    const dark = _isDark();
+    btn.innerHTML = dark ? SUN : MOON;
+    const localized = dark ? btn.dataset.lightLabel : btn.dataset.darkLabel;
+    btn.setAttribute('aria-label', localized || (dark ? 'Switch to light mode' : 'Switch to dark mode'));
+    if (localized) btn.title = localized;
   }
 
   document.addEventListener('DOMContentLoaded', function () {

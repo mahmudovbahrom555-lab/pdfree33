@@ -42,7 +42,7 @@ try {
   console.log('\nEnglish homepage:');
   const en = await home('/');
   for (const [q, want] of [['漂白', /Clean Scan/], ['编辑', /Quick Edit/], ['背景の黒い部分を白くしたい', /Clean Scan/],
-    ['md', /Markdown/], ['unprotect', /Unlock/], ['edit', /Quick Edit/], ['whiten scan', /Clean Scan/], ['pdf', /./]]) {
+    ['md', /Markdown/], ['unprotect', /Unlock/], ['edit', /Quick Edit/], ['whiten scan', /Clean Scan/], ['Fill PDF Form', /^Fill PDF Form$/], ['pdf', /./]]) {
     await test(`"${q}" → ${want.source}`, async () => {
       const name = await en.find(q);
       if (!want.test(name)) throw new Error(`got "${name}"`);
@@ -78,7 +78,7 @@ try {
 
   console.log('\nChinese homepage:');
   const zh = await home('/zh/');
-  for (const [q, want] of [['去水印', /涂黑|Redact/], ['插入空白', /合并/], ['漂白', /清理扫描/]]) {
+  for (const [q, want] of [['去水印', /涂黑|Redact/], ['插入空白', /合并/], ['漂白', /清理扫描/], ['Fill  PDF Form', /^填写 PDF 表单$/], ['Fill out a PDF form', /^填写 PDF 表单$/]]) {
     await test(`"${q}" → ${want.source}`, async () => {
       const name = await zh.find(q);
       if (!want.test(name)) throw new Error(`got "${name}"`);
