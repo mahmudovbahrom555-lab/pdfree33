@@ -1817,11 +1817,33 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
   box-shadow: 0 2px 12px rgba(0,0,0,.08);
 }
 
-.wm-preview__header { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; min-width: 0; }
-.wm-preview__replace { width: auto; min-height: 36px; padding-inline: 8px; font-size: 13px; }
-.wm-preview__file {
+.wm-preview__header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
   max-width: 100%;
-  overflow-wrap: anywhere;
+}
+.wm-preview__replace {
+  flex: none;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wm-preview__replace:hover { background: var(--border); }
+.wm-preview__file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
   color: var(--text2);
 }

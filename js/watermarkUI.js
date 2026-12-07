@@ -270,7 +270,7 @@ function _render() {
       <div class="wm-preview-wrap" aria-label="${_escAttr(t('wm_preview_aria'))}">
         <div class="wm-preview__header">
           <span id="wmPreviewFile" class="wm-preview__file"></span>
-          <button type="button" class="wm-pr-stepper wm-preview__replace" id="wmReplaceFile">${t('wm_replace_file')}</button>
+          <button type="button" class="wm-preview__replace" id="wmReplaceFile">${t('wm_replace_file')}</button>
           <input hidden type="file" accept=".pdf,application/pdf" id="wmReplaceInput">
         </div>
         <canvas id="wmPreview" class="wm-preview" role="img"
@@ -761,7 +761,9 @@ function _updatePreviewChrome() {
   if (!id('wmPreviewPage')) return;
   const { doc, name, number, failed } = _preview ?? {};
   const total = doc?.numPages ?? 0;
-  id('wmPreviewFile').textContent = name ?? '';
+  const filename = id('wmPreviewFile');
+  filename.textContent = name ?? '';
+  filename.title = filename.textContent;
   id('wmPreviewPage').textContent = total ? t('rdct_page_of', { cur: number, total }) : t('wm_preview_label');
   id('wmPreviewPrev').disabled = !total || number <= 1;
   id('wmPreviewNext').disabled = !total || number >= total;

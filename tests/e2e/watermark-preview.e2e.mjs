@@ -16,17 +16,42 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' });
   await page.goto(baseURL + '/watermark-pdf/');
-  await page.setInputFiles('#fileInput', { name: 'range-check.pdf', mimeType: 'application/pdf', buffer: input });
+  const originalName = 'range-check-' + 'long-document-name-'.repeat(4) + '.pdf';
+  await page.setInputFiles('#fileInput', { name: originalName, mimeType: 'application/pdf', buffer: input });
   await page.getByText('Page 1 of 6', { exact: true }).waitFor();
-  assert.equal(await page.locator('#wmPreviewFile').innerText(), 'range-check.pdf');
+  assert.equal(await page.locator('#wmPreviewFile').innerText(), originalName);
   assert.ok((await page.locator('#dropZone').boundingBox()).height < 100, 'file picker shrinks after upload');
   assert.equal(await page.locator('#mergeBtn').evaluate(el => getComputedStyle(el).position), 'static');
 
+  const replace = page.getByRole('button', { name: 'Replace PDF' });
+  const checkPreviewHeader = () => replace.evaluate(button => {
+    const file = document.querySelector('#wmPreviewFile');
+    const header = button.parentElement.getBoundingClientRect();
+    const buttonBox = button.getBoundingClientRect();
+    const fileBox = file.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(button);
+    return {
+      oneLine: text.getClientRects().length === 1,
+      textFits: text.getBoundingClientRect().width < buttonBox.width,
+      separated: fileBox.right < buttonBox.left,
+      fitsHeader: buttonBox.right <= header.right + 1,
+      fullName: file.title,
+    };
+  });
+  for (const width of [390, 794]) {
+    await page.setViewportSize({ width, height: 664 });
+    assert.deepEqual(await checkPreviewHeader(), {
+      oneLine: true, textFits: true, separated: true, fitsHeader: true, fullName: originalName,
+    });
+  }
+  await page.setViewportSize({ width: 390, height: 664 });
+
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Replace PDF' }).click();
+  await replace.click();
   await (await chooser).setFiles({ name: 'replacement.pdf', mimeType: 'application/pdf', buffer: input });
   await page.locator('#wmPreviewFile').getByText('replacement.pdf', { exact: true }).waitFor();
-  assert.ok(!(await page.locator('#fileList').innerText()).includes('range-check.pdf'));
+  assert.ok(!(await page.locator('#fileList').innerText()).includes(originalName));
 
   assert.equal(await page.locator('#wmAdvanced').evaluate(el => el.open), false);
   await page.getByText('Advanced settings', { exact: true }).click();
