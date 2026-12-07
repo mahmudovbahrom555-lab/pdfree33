@@ -774,6 +774,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'この値を下げると、ロゴの塗りつぶし部分の下でも文書のテキストが読みやすくなります。',
   wm_size_label:         'サイズ',
   wm_preview_outside_range: "このページは選択範囲外です。",
+  wm_advanced: "詳細設定",
   wm_replace_file: "PDFを差し替え",
   wm_preview_failed: "ページのプレビューを読み込めませんでした。",
   wm_preview_label:      'プレビュー',

@@ -1789,6 +1789,10 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
 }
 
 /* Keep the preview in view while adjusting a long settings panel. */
+.wm-advanced { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.wm-advanced summary { padding-block: 6px; cursor: pointer; font-weight: 600; }
+.wm-advanced[open] summary { margin-bottom: 12px; }
+
 .wm-preview-wrap {
   position: sticky;
   top: 76px;

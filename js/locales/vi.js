@@ -772,6 +772,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'Giá trị thấp hơn ở đây giúp văn bản tài liệu vẫn đọc được dưới các phần đặc của logo.',
   wm_size_label:         'Kích thước',
   wm_preview_outside_range: "Trang này nằm ngoài phạm vi đã chọn.",
+  wm_advanced: "Cài đặt nâng cao",
   wm_replace_file: "Thay PDF",
   wm_preview_failed: "Không thể tải bản xem trước của trang.",
   wm_preview_label:      'Xem trước',

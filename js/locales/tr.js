@@ -771,6 +771,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'Buradaki daha düşük bir değer, logonun dolu kısımlarının altındaki belge metnini okunabilir tutar.',
   wm_size_label:         'Boyut',
   wm_preview_outside_range: "Bu sayfa seçilen aralığın dışında.",
+  wm_advanced: "Gelişmiş ayarlar",
   wm_replace_file: "PDF’yi değiştir",
   wm_preview_failed: "Sayfa önizlemesi yüklenemedi.",
   wm_preview_label:      'Önizleme',

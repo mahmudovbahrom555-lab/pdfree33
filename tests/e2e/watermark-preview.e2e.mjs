@@ -27,6 +27,19 @@ try {
   await page.locator('#wmPreviewFile').getByText('replacement.pdf', { exact: true }).waitFor();
   assert.ok(!(await page.locator('#fileList').innerText()).includes('range-check.pdf'));
 
+  assert.equal(await page.locator('#wmAdvanced').evaluate(el => el.open), false);
+  await page.getByText('Advanced settings', { exact: true }).click();
+  assert.equal(await page.locator('#wmAdvanced').evaluate(el => el.open), true);
+  await page.getByText('Advanced settings', { exact: true }).click();
+  assert.equal(await page.locator('#wmUpload').isVisible(), false);
+  await page.locator('#wmText').fill('X'.repeat(60));
+  await page.locator('#wmCopies').check();
+  assert.equal(await page.locator('#wmUpload').isVisible(), true);
+  assert.match(await page.locator('#wmText').inputValue(), /\{name\}$/);
+  await page.locator('#wmNames').fill('Anna\nBoris');
+  assert.equal(await page.locator('#wmNamesCount').innerText(), '2 copies');
+  await page.locator('#wmCopies').uncheck();
+
   await page.locator('#wmText').fill('DRAFT');
   await page.locator('label.wm-color[data-value="red"]').click();
   await page.locator('#wmFromInput').fill('2');

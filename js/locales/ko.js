@@ -773,6 +773,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       '이 값을 낮추면 로고의 불투명한 부분 아래에서도 문서 텍스트를 읽을 수 있습니다.',
   wm_size_label:         '크기',
   wm_preview_outside_range: "이 페이지는 선택한 범위 밖에 있습니다.",
+  wm_advanced: "고급 설정",
   wm_replace_file: "PDF 교체",
   wm_preview_failed: "페이지 미리보기를 불러올 수 없습니다.",
   wm_preview_label:      '미리보기',

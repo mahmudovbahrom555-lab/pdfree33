@@ -810,6 +810,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'القيمة الأقل هنا تُبقي نص المستند مقروءًا تحت الأجزاء الصلبة من الشعار.',
   wm_size_label:         'الحجم',
   wm_preview_outside_range: "هذه الصفحة خارج النطاق المحدد.",
+  wm_advanced: "إعدادات متقدمة",
   wm_replace_file: "استبدال PDF",
   wm_preview_failed: "تعذر تحميل معاينة الصفحة.",
   wm_preview_label:      'معاينة',

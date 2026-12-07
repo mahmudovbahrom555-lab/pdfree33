@@ -160,6 +160,7 @@ export function hideWatermarkOptions() {
 // ── Render ─────────────────────────────────────────────────────
 
 function _render() {
+  const advancedOpen = id('wmAdvanced')?.open;
   const container = id('watermarkOptions');
   if (!container) return;
 
@@ -201,15 +202,6 @@ function _render() {
           { value: 'tile',   label: `⠿ ${t('wm_pos_tile')}`   },
         ], _position, t('wm_position_label')))}
 
-        ${!isImage ? group(t('wm_rotation_label'), chipGroup('wmRotation', [
-          { value: 'auto', label: t('wm_rotation_auto') },
-          { value: '0',    label: '0°'   },
-          { value: '45',   label: '45°'  },
-          { value: '90',   label: '90°'  },
-          { value: '180',  label: '180°' },
-          { value: '270',  label: '270°' },
-        ], _rotation, t('wm_rotation_label'))) : ''}
-
         ${!isImage ? group(t('wm_color_label'), `
           <div class="wm-colors" role="group" aria-label="${_escAttr(t('wm_color_label'))}">
             ${[
@@ -245,21 +237,33 @@ function _render() {
 
         ${group(t('wm_pagerange_label'), _pageRangeControl())}
 
-        ${group(t('wm_layer_label'), `
-          ${chipGroup('wmLayer', [
-            { value: 'front',  label: t('wm_layer_front')  },
-            { value: 'behind', label: t('wm_layer_behind') },
-          ], _layer, t('wm_layer_label'))}
-          ${_layer === 'behind' ? `<p class="wm-hint">${t('wm_layer_behind_hint')}</p>` : ''}
-        `)}
+        <details id="wmAdvanced" class="wm-advanced" ${advancedOpen ? 'open' : ''}>
+          <summary>${t('wm_advanced')}</summary>
+          ${!isImage ? group(t('wm_rotation_label'), chipGroup('wmRotation', [
+            { value: 'auto', label: t('wm_rotation_auto') },
+            { value: '0',    label: '0°'   },
+            { value: '45',   label: '45°'  },
+            { value: '90',   label: '90°'  },
+            { value: '180',  label: '180°' },
+            { value: '270',  label: '270°' },
+          ], _rotation, t('wm_rotation_label'))) : ''}
 
-        ${!isImage ? presetRememberCard({
-          id:       'watermarkRememberCheck',
-          checked:  loadPreset('watermark') !== null,
-          title:    '💾 ' + t('preset_remember_title'),
-          subtitle: t('preset_remember_sub'),
-          ariaLabel: t('preset_remember_title'),
-        }) : ''}
+          ${group(t('wm_layer_label'), `
+            ${chipGroup('wmLayer', [
+              { value: 'front',  label: t('wm_layer_front')  },
+              { value: 'behind', label: t('wm_layer_behind') },
+            ], _layer, t('wm_layer_label'))}
+            ${_layer === 'behind' ? `<p class="wm-hint">${t('wm_layer_behind_hint')}</p>` : ''}
+          `)}
+
+          ${!isImage ? presetRememberCard({
+            id:       'watermarkRememberCheck',
+            checked:  loadPreset('watermark') !== null,
+            title:    '💾 ' + t('preset_remember_title'),
+            subtitle: t('preset_remember_sub'),
+            ariaLabel: t('preset_remember_title'),
+          }) : ''}
+        </details>
 
       </div>
 
@@ -599,17 +603,15 @@ function _namesCountText() {
     : tp(n, 'wmc_count_one', 'wmc_count_many', { n });
 }
 
-// The list upload sits right under the text (owner, 2026-11-24): one button
-// opens the file picker and turns personalized copies on.
 function _copiesSection() {
   return `<div class="wm-copies" id="wmCopiesPanel">
-    <input type="file" id="wmRecipientFile" class="sr-only" data-recipient-file accept=".xlsx,.csv,.tsv">
-    <label for="wmRecipientFile" class="wm-copies__upload" id="wmUpload">📄 ${t('wmc_upload')}</label>
     <label class="wm-copies__toggle">
       <input type="checkbox" id="wmCopies" ${_copies ? 'checked' : ''}>
       <span>${t('wmc_toggle')}</span>
     </label>
     <div id="wmCopiesBody" class="wm-copies__body" ${_copies ? '' : 'hidden'}>
+      <input type="file" id="wmRecipientFile" class="sr-only" data-recipient-file accept=".xlsx,.csv,.tsv">
+      <label for="wmRecipientFile" class="wm-copies__upload" id="wmUpload">📄 ${t('wmc_upload')}</label>
       <p id="wmImportStatus" class="wm-hint" role="status"></p>
       <div data-import-options hidden class="wm-copies__import">
         <label for="wmRecipientSheet">${t('rc_sheet')}</label>
@@ -628,7 +630,7 @@ function _copiesSection() {
       <label for="wmNames" class="wm-copies__label">${t('wmc_names_label')}</label>
       <textarea id="wmNames" class="wm-copies__names" rows="4" spellcheck="false" aria-describedby="wmNamesHint"
         placeholder="${_escAttr(t('wmc_names_placeholder'))}">${_escAttr(_namesText)}</textarea>
-      <p id="wmNamesCount" class="wm-hint">${_namesCountText()}</p>
+      <p id="wmNamesCount" class="wm-hint" role="status">${_namesCountText()}</p>
     </div>
   </div>`;
 }
@@ -637,24 +639,23 @@ function _bindCopies() {
   const toggle = id('wmCopies');
   if (!toggle) return;
   const body = id('wmCopiesBody'), names = id('wmNames'), text = id('wmText');
-  // the upload button: copies on, then the browser opens the picker (label for=)
-  id('wmUpload').addEventListener('click', () => {
-    if (!toggle.checked) { toggle.checked = true; toggle.dispatchEvent(new Event('change')); }
-  });
   toggle.addEventListener('change', () => {
     _copies = toggle.checked;
     body.hidden = !_copies;
     if (_copies && !_text.includes(NAME_TOKEN)) {   // a ready template the user can edit
-      _text = `${_text || t('wm_default_text')} — ${NAME_TOKEN}`.slice(0, 60);
+      const suffix = ` — ${NAME_TOKEN}`;
+      _text = (_text || t('wm_default_text')).slice(0, 60 - suffix.length) + suffix;
       text.value = _text;
     }
     _schedulePreview();
   });
   id('wmInsertName').addEventListener('click', () => {
     const at = text.selectionStart ?? _text.length, end = text.selectionEnd ?? at;
-    _text = (_text.slice(0, at) + NAME_TOKEN + _text.slice(end)).slice(0, 60);
+    const start = Math.min(at, 60 - NAME_TOKEN.length);
+    _text = (_text.slice(0, start) + NAME_TOKEN + _text.slice(end)).slice(0, 60);
     text.value = _text;
     text.focus();
+    text.setSelectionRange(start + NAME_TOKEN.length, start + NAME_TOKEN.length);
     _schedulePreview();
   });
   names.addEventListener('input', () => {
