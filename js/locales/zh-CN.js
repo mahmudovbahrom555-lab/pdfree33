@@ -808,6 +808,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       '此处数值越低，图标不透明部分下方的文档文字越清晰易读。',
   wm_size_label:         '大小',
   wm_preview_outside_range: "此页不在选定范围内。",
+  wm_advanced: "高级设置",
   wm_replace_file: "替换 PDF",
   wm_preview_failed: "无法加载页面预览。",
   wm_preview_label:      '预览',

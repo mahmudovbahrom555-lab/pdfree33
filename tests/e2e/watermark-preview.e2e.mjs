@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
 import { chromium } from 'playwright';
 
@@ -15,17 +16,55 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' });
   await page.goto(baseURL + '/watermark-pdf/');
-  await page.setInputFiles('#fileInput', { name: 'range-check.pdf', mimeType: 'application/pdf', buffer: input });
+  const originalName = 'range-check-' + 'long-document-name-'.repeat(4) + '.pdf';
+  await page.setInputFiles('#fileInput', { name: originalName, mimeType: 'application/pdf', buffer: input });
   await page.getByText('Page 1 of 6', { exact: true }).waitFor();
-  assert.equal(await page.locator('#wmPreviewFile').innerText(), 'range-check.pdf');
+  assert.equal(await page.locator('#wmPreviewFile').innerText(), originalName);
   assert.ok((await page.locator('#dropZone').boundingBox()).height < 100, 'file picker shrinks after upload');
   assert.equal(await page.locator('#mergeBtn').evaluate(el => getComputedStyle(el).position), 'static');
 
+  const replace = page.getByRole('button', { name: 'Replace PDF' });
+  const checkPreviewHeader = () => replace.evaluate(button => {
+    const file = document.querySelector('#wmPreviewFile');
+    const header = button.parentElement.getBoundingClientRect();
+    const buttonBox = button.getBoundingClientRect();
+    const fileBox = file.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(button);
+    return {
+      oneLine: text.getClientRects().length === 1,
+      textFits: text.getBoundingClientRect().width < buttonBox.width,
+      separated: fileBox.right < buttonBox.left,
+      fitsHeader: buttonBox.right <= header.right + 1,
+      fullName: file.title,
+    };
+  });
+  for (const width of [390, 794]) {
+    await page.setViewportSize({ width, height: 664 });
+    assert.deepEqual(await checkPreviewHeader(), {
+      oneLine: true, textFits: true, separated: true, fitsHeader: true, fullName: originalName,
+    });
+  }
+  await page.setViewportSize({ width: 390, height: 664 });
+
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Replace PDF' }).click();
+  await replace.click();
   await (await chooser).setFiles({ name: 'replacement.pdf', mimeType: 'application/pdf', buffer: input });
   await page.locator('#wmPreviewFile').getByText('replacement.pdf', { exact: true }).waitFor();
-  assert.ok(!(await page.locator('#fileList').innerText()).includes('range-check.pdf'));
+  assert.ok(!(await page.locator('#fileList').innerText()).includes(originalName));
+
+  assert.equal(await page.locator('#wmAdvanced').evaluate(el => el.open), false);
+  await page.getByText('Advanced settings', { exact: true }).click();
+  assert.equal(await page.locator('#wmAdvanced').evaluate(el => el.open), true);
+  await page.getByText('Advanced settings', { exact: true }).click();
+  assert.equal(await page.locator('#wmUpload').isVisible(), false);
+  await page.locator('#wmText').fill('X'.repeat(60));
+  await page.locator('#wmCopies').check();
+  assert.equal(await page.locator('#wmUpload').isVisible(), true);
+  assert.match(await page.locator('#wmText').inputValue(), /\{name\}$/);
+  await page.locator('#wmNames').fill('Anna\nBoris');
+  assert.equal(await page.locator('#wmNamesCount').innerText(), '2 copies');
+  await page.locator('#wmCopies').uncheck();
 
   await page.locator('#wmText').fill('DRAFT');
   await page.locator('label.wm-color[data-value="red"]').click();
@@ -87,6 +126,36 @@ try {
   const preview = page.locator('.wm-preview-wrap');
   assert.equal(await preview.evaluate(el => getComputedStyle(el).position), 'sticky');
   assert.ok((await preview.boundingBox()).width > 250, 'preview has room on desktop');
+  await page.reload();
+  await page.setInputFiles('#fileInput', { name: 'copies.pdf', mimeType: 'application/pdf', buffer: input });
+  await page.locator('#wmPreviewZoom:enabled').waitFor();
+  await page.locator('#wmText').fill('For');
+  await page.locator('#wmCopies').check();
+  await page.setInputFiles('#wmRecipientFile', {
+    name: 'recipients.csv', mimeType: 'text/csv', buffer: Buffer.from('Name\nAnna\nBoris\n'),
+  });
+  await page.locator('[data-import-apply]').click();
+  assert.equal(await page.locator('#wmNamesCount').innerText(), '2 copies');
+  const [copiesDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#mergeBtn').click(),
+  ]);
+  const zip = await JSZip.loadAsync(await readFile(await copiesDownload.path()));
+  const names = Object.keys(zip.files).sort();
+  assert.equal(names.length, 2);
+  for (const name of ['Anna', 'Boris']) {
+    const entry = names.find(filename => filename.endsWith(`-${name}.pdf`));
+    assert.ok(entry, `ZIP contains a PDF for ${name}`);
+    const data = await zip.file(entry).async('uint8array');
+    const firstPageText = await page.evaluate(async bytes => {
+      const task = window.pdfjsLib.getDocument({ data: Uint8Array.from(bytes) });
+      try {
+        const pdf = await task.promise;
+        return (await (await pdf.getPage(1)).getTextContent()).items.map(item => item.str).join(' ');
+      } finally { await task.destroy(); }
+    }, Array.from(data));
+    assert.ok(firstPageText.includes(name), `PDF contains the watermark for ${name}`);
+  }
   console.log('Watermark file replacement, mobile and desktop preview, and pages 2–5 export passed.');
 } finally {
   await browser.close();

@@ -771,6 +771,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'Niższa wartość tutaj zachowuje czytelność tekstu dokumentu pod pełnymi obszarami logo.',
   wm_size_label:         'Rozmiar',
   wm_preview_outside_range: "Ta strona jest poza wybranym zakresem.",
+  wm_advanced: "Ustawienia zaawansowane",
   wm_replace_file: "Zastąp PDF",
   wm_preview_failed: "Nie udało się wczytać podglądu strony.",
   wm_preview_label:      'Podgląd',

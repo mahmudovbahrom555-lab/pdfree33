@@ -772,6 +772,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'Меньшее значение здесь сохраняет текст документа читаемым под плотными участками логотипа.',
   wm_size_label:         'Размер',
   wm_preview_outside_range: "Эта страница вне выбранного диапазона.",
+  wm_advanced: "Дополнительные настройки",
   wm_replace_file: "Заменить PDF",
   wm_preview_failed: "Не удалось загрузить предпросмотр страницы.",
   wm_preview_label:      'Превью',

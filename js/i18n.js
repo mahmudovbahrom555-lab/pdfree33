@@ -782,6 +782,7 @@ export const EN = {
   wm_opacity_hint:       'A lower value here keeps document text readable under solid parts of the logo.',
   wm_size_label:         'Size',
   wm_preview_outside_range: "This page is outside the selected range.",
+  wm_advanced: "Advanced settings",
   wm_replace_file: "Replace PDF",
   wm_preview_failed: "Could not load the page preview.",
   wm_preview_label:      'Preview',

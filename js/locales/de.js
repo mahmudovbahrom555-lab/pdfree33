@@ -774,6 +774,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'Ein niedrigerer Wert hält den Dokumenttext unter den durchgehenden Bereichen des Logos lesbar.',
   wm_size_label:         'Größe',
   wm_preview_outside_range: "Diese Seite liegt außerhalb des ausgewählten Bereichs.",
+  wm_advanced: "Erweiterte Einstellungen",
   wm_replace_file: "PDF ersetzen",
   wm_preview_failed: "Die Seitenvorschau konnte nicht geladen werden.",
   wm_preview_label:      'Vorschau',

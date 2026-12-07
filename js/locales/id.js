@@ -772,6 +772,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'Nilai yang lebih rendah di sini membuat teks dokumen tetap terbaca di bawah bagian solid logo.',
   wm_size_label:         'Ukuran',
   wm_preview_outside_range: "Halaman ini di luar rentang yang dipilih.",
+  wm_advanced: "Pengaturan lanjutan",
   wm_replace_file: "Ganti PDF",
   wm_preview_failed: "Pratinjau halaman tidak dapat dimuat.",
   wm_preview_label:      'Pratinjau',

@@ -771,6 +771,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'Een lagere waarde hier houdt de documenttekst leesbaar onder de volle delen van het logo.',
   wm_size_label:         'Grootte',
   wm_preview_outside_range: "Deze pagina valt buiten het geselecteerde bereik.",
+  wm_advanced: "Geavanceerde instellingen",
   wm_replace_file: "PDF vervangen",
   wm_preview_failed: "Het paginavoorbeeld kon niet worden geladen.",
   wm_preview_label:      'Voorbeeld',

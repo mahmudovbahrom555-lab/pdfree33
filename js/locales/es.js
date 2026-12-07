@@ -773,6 +773,7 @@ window.PDFREE_LOCALE = {
   wm_opacity_hint:       'Un valor más bajo aquí mantiene el texto del documento legible bajo las partes sólidas del logo.',
   wm_size_label:         'Tamaño',
   wm_preview_outside_range: "Esta página está fuera del intervalo seleccionado.",
+  wm_advanced: "Ajustes avanzados",
   wm_replace_file: "Reemplazar PDF",
   wm_preview_failed: "No se pudo cargar la vista previa de la página.",
   wm_preview_label:      'Vista previa',
