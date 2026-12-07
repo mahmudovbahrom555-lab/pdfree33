@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PDFDocument } from 'pdf-lib';
+import { chromium } from 'playwright';
+
+const baseURL = process.env.PDFREE_BASE_URL || 'http://127.0.0.1:8934';
+const doc = await PDFDocument.create();
+for (let n = 1; n <= 6; n++) {
+  const sheet = doc.addPage(n === 2 ? [595, 420] : [420, 595]);
+  sheet.drawText(`Control page ${n}`, { x: 24, y: 55, size: 12 });
+}
+const input = Buffer.from(await doc.save());
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' });
+  await page.goto(baseURL + '/watermark-pdf/');
+  await page.setInputFiles('#fileInput', { name: 'range-check.pdf', mimeType: 'application/pdf', buffer: input });
+  await page.getByText('Page 1 of 6', { exact: true }).waitFor();
+  assert.equal(await page.locator('#wmPreviewFile').innerText(), 'range-check.pdf');
+  assert.ok((await page.locator('#dropZone').boundingBox()).height < 100, 'file picker shrinks after upload');
+  assert.equal(await page.locator('#mergeBtn').evaluate(el => getComputedStyle(el).position), 'static');
+
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Replace PDF' }).click();
+  await (await chooser).setFiles({ name: 'replacement.pdf', mimeType: 'application/pdf', buffer: input });
+  await page.locator('#wmPreviewFile').getByText('replacement.pdf', { exact: true }).waitFor();
+  assert.ok(!(await page.locator('#fileList').innerText()).includes('range-check.pdf'));
+
+  await page.locator('#wmText').fill('DRAFT');
+  await page.locator('label.wm-color[data-value="red"]').click();
+  await page.locator('#wmFromInput').fill('2');
+  await page.locator('#wmToInput').fill('5');
+  await page.getByText('Page 2 of 6', { exact: true }).waitFor();
+  await page.locator('#wmPreviewZoom:enabled').waitFor();
+  assert.match(await page.locator('#wmApplySummary').innerText(), /2–5 · 4 pages/);
+  await page.locator('#wmPreviewZoom').click();
+  assert.equal(await page.locator('#wmPreviewDialog').evaluate(el => el.open), true);
+  await page.keyboard.press('Escape');
+  await page.locator('#wmPreviewPrev').click();
+  await page.getByText('This page is outside the selected range.', { exact: true }).waitFor();
+  await page.locator('#wmPreviewNext').click();
+  await page.locator('#wmPreviewZoom:enabled').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#mergeBtn').click(),
+  ]);
+  const bytes = await readFile(await download.path());
+  const result = await page.evaluate(async data => {
+    const scanRed = canvas => {
+      const { width, height } = canvas;
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      let x = 0, y = 0, count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] - pixels[i + 1] < 18) continue;
+        x += (i / 4) % width;
+        y += Math.floor(i / 4 / width);
+        count++;
+      }
+      return count ? [x / count / width, y / count / height] : null;
+    };
+    const preview = document.querySelector('#wmPreview');
+    const position = scanRed(preview);
+    const pdf = await window.pdfjsLib.getDocument({ data: Uint8Array.from(data) }).promise;
+    try {
+      const texts = [];
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const sheet = await pdf.getPage(n);
+        texts.push((await sheet.getTextContent()).items.map(item => item.str).join(' '));
+      }
+      const target = await pdf.getPage(2);
+      const base = target.getViewport({ scale: 1 });
+      const viewport = target.getViewport({ scale: preview.width / base.width });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await target.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      return { texts, position, exported: scanRed(canvas) };
+    } finally { await pdf.destroy(); }
+  }, Array.from(bytes));
+  assert.deepEqual(result.texts.map(text => text.includes('DRAFT')), [false, true, true, true, true, false]);
+  assert.ok(result.position && result.exported, 'the second sheet has a red stamp in preview and export');
+  for (const axis of [0, 1]) assert.ok(Math.abs(result.position[axis] - result.exported[axis]) < 0.035);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  const preview = page.locator('.wm-preview-wrap');
+  assert.equal(await preview.evaluate(el => getComputedStyle(el).position), 'sticky');
+  assert.ok((await preview.boundingBox()).width > 250, 'preview has room on desktop');
+  console.log('Watermark file replacement, mobile and desktop preview, and pages 2–5 export passed.');
+} finally {
+  await browser.close();
+}
