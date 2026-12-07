@@ -1788,35 +1788,81 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
   object-fit: contain;
 }
 
-/* Preview canvas wrapper */
+/* Keep the preview in view while adjusting a long settings panel. */
 .wm-preview-wrap {
-  background: var(--surface2);
-  border: 1px dashed var(--border);
-  border-radius: 14px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  position: sticky;
+  top: 76px;
+  min-width: 0;
+  padding: 14px;
+  display: grid;
+  justify-items: center;
   gap: 10px;
-  min-height: 280px;
-  justify-content: center;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
 }
 
 .wm-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 55vh;
+  width: auto;
+  height: auto;
   background: #fff;
   border-radius: 4px;
   box-shadow: 0 2px 12px rgba(0,0,0,.08);
-  max-width: 100%;
-  height: auto;
 }
 
-.wm-preview__label {
-  font-size: 11px;
-  color: var(--text3);
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: .5px;
+.wm-preview__header { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; min-width: 0; }
+.wm-preview__replace { width: auto; min-height: 36px; padding-inline: 8px; font-size: 13px; }
+.wm-preview__file {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--text2);
 }
+.wm-preview__nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.wm-preview__nav .wm-pr-stepper { min-width: 40px; min-height: 40px; }
+.wm-preview__nav .wm-preview__zoom { width: auto; padding-inline: 8px; font-size: 13px; }
+.wm-preview__status, .wm-apply-summary { color: var(--text2); font-size: 13px; overflow-wrap: anywhere; }
+.wm-preview__status { margin: 0; }
+.wm-preview__status:empty, .wm-apply-summary:empty { display: none; }
+.wm-apply-summary { margin-top: 14px; }
+
+.wm-preview-dialog {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  color: var(--text);
+  background: var(--surface);
+}
+.wm-preview-dialog::backdrop { background: rgba(0, 0, 0, .65); }
+.wm-preview-dialog form { display: flex; justify-content: end; margin-bottom: 8px; }
+.wm-preview-dialog canvas { display: block; max-width: 100%; max-height: 80vh; width: auto; height: auto; background: #fff; }
+
+#toolArea:has(#wmPreview) #dropZone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  gap: 8px;
+}
+#toolArea:has(#wmPreview) #dropZone .drop-icon,
+#toolArea:has(#wmPreview) #dropZone .drop-sub,
+#toolArea:has(#wmPreview) #dropZone .drop-mobile-hint,
+#toolArea:has(#wmPreview) #dropZone .drop-batch-hint { display: none; }
+#toolArea:has(#wmPreview) #dropZone .drop-title,
+#toolArea:has(#wmPreview) #dropZone .drop-btn { margin: 0; font-size: 13px; }
 
 .wm-hint {
   font-size: 12px;
@@ -1851,7 +1897,9 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
 
 @media (max-width: 720px) {
   .wm-row { grid-template-columns: 1fr; }
-  .wm-preview-wrap { min-height: 220px; }
+  .wm-preview-wrap { position: static; grid-row: 1; }
+  .wm-preview { max-height: 35vh; }
+  #toolArea:has(#wmPreview) #mergeBtn { position: static; }
 }
 
 /* ── Metadata: 2-col grid + toolbar ──────────────────────────── */

@@ -5,7 +5,7 @@
 //  watermarkUI.js — Watermark PDF options panel
 //
 //  Live preview design:
-//  • Renders the real first page via pdfjsLib (progressive — falls
+//  • Renders the selected page via pdfjsLib (progressive — falls
 //    back to fake content lines while loading or if unavailable).
 //  • _drawWatermarkLayer() delegates to computeWatermarkLayout()
 //    from watermarkLayout.js — the canonical source of tile math.
@@ -19,6 +19,7 @@ import { chipGroup, sliderRow, group, presetRememberCard } from './uiComponents.
 import { loadPdfJs } from './pdf2jpgUI.js';
 import { computeWatermarkLayout } from './watermarkLayout.js';
 import { showToast } from './ui.js';
+import { replaceFile } from './files.js';
 import { t, tp } from './i18n.js';
 import { loadPreset, clearPreset } from './presets.js';
 import { bindRecipientImport, RECIPIENT_LIMIT } from './quickEditRecipients.js';
@@ -27,7 +28,8 @@ import './watermarkWrap.js';   // sets globalThis.pdfreeWatermarkWrap, shared wi
 const LOGO_MAX_MB = 10;
 
 // ── Constants ──────────────────────────────────────────────────
-const PREVIEW_W = 280;  // preview canvas CSS width in px
+const PREVIEW_W = 440;
+const PREVIEW_H = 640;
 
 // Personalized copies (the users' "watermark-batch" request, 2026-11): the
 // text may hold {name}; with copies on, one PDF per name from the list, the
@@ -77,7 +79,8 @@ let _logoOpacity = 0.15;
 // Preview state — reset on each initWatermarkOptions() call
 let _pageW       = 595;   // actual page width in PDF pts (A4 default)
 let _pageH       = 842;   // actual page height in PDF pts (A4 default)
-let _bgImageData = null;  // cached first-page render (physical canvas pixels)
+let _bgImageData = null;  // cached selected-page render (physical canvas pixels)
+let _preview = null;     // one loading task and one render for the current file
 let _rememberLoaded = false; // "Remember my settings" applied once per tool session
 
 export function getWatermarkParams() {
@@ -103,7 +106,8 @@ function _clearLogoObjectUrl() {
 }
 
 export function initWatermarkOptions(file) {
-  _bgImageData = null;
+  _clearPreview();
+  _preview = { name: file?.name || '', number: 1, revision: 0, failed: !file };
   _pageW = 595;
   _pageH = 842;
   _kind = 'text';
@@ -137,11 +141,12 @@ export function initWatermarkOptions(file) {
   if (!container) return;
   container.style.display = 'block';
   _render();
-  if (file) _loadPageBackground(file);
+  if (file) void _openPreview(file, _preview);
 }
 
 export function hideWatermarkOptions() {
   clearTimeout(_previewTimer);
+  _clearPreview();
   const container = id('watermarkOptions');
   if (!container) return;
   container.style.display = 'none';
@@ -161,7 +166,6 @@ function _render() {
   const isImage    = _kind === 'image';
   const pctOpacity = Math.round((isImage ? _logoOpacity : _opacity) * 100);
   const pctSize    = Math.round(_logoSize * 100);
-  const displayH   = Math.round(PREVIEW_W * _pageH / _pageW);
 
   container.innerHTML = `
     <div class="wm-row">
@@ -259,17 +263,36 @@ function _render() {
 
       </div>
 
-      <!-- Live preview -->
-      <div class="wm-preview-wrap" aria-label="${_escAttr(t('wm_preview_aria'))}" role="img">
-        <canvas id="wmPreview" class="wm-preview"
-                style="width:${PREVIEW_W}px;height:${displayH}px"
+      <div class="wm-preview-wrap" aria-label="${_escAttr(t('wm_preview_aria'))}">
+        <div class="wm-preview__header">
+          <span id="wmPreviewFile" class="wm-preview__file"></span>
+          <button type="button" class="wm-pr-stepper wm-preview__replace" id="wmReplaceFile">${t('wm_replace_file')}</button>
+          <input hidden type="file" accept=".pdf,application/pdf" id="wmReplaceInput">
+        </div>
+        <canvas id="wmPreview" class="wm-preview" role="img"
                 aria-label="${_escAttr(t('wm_preview_img_aria'))}"></canvas>
-        <div class="wm-preview__label">${t('wm_preview_label')}</div>
+        <div class="wm-preview__nav">
+          <button type="button" class="wm-pr-stepper" id="wmPreviewPrev"
+                  aria-label="${_escAttr(t('rdct_prev_page'))}">‹</button>
+          <span id="wmPreviewPage" role="status"></span>
+          <button type="button" class="wm-pr-stepper" id="wmPreviewNext"
+                  aria-label="${_escAttr(t('rdct_next_page'))}">›</button>
+          <button type="button" class="wm-pr-stepper wm-preview__zoom" id="wmPreviewZoom">${t('p2j_zoom')}</button>
+        </div>
+        <p id="wmPreviewStatus" class="wm-preview__status" role="status"></p>
+        <dialog id="wmPreviewDialog" class="wm-preview-dialog" aria-label="${_escAttr(t('wm_preview_aria'))}">
+          <form method="dialog">
+            <button class="wm-pr-stepper" aria-label="${_escAttr(t('org_lightbox_close'))}">×</button>
+          </form>
+          <canvas id="wmPreviewLarge" role="img" aria-label="${_escAttr(t('wm_preview_img_aria'))}"></canvas>
+        </dialog>
       </div>
     </div>
+    <div id="wmApplySummary" class="wm-apply-summary" role="status"></div>
   `;
 
   _bindEvents();
+  _updatePreviewChrome();
   _drawPreview();
 }
 
@@ -377,53 +400,71 @@ function _bindEvents() {
     }
   });
 
+  const replaceInput = id('wmReplaceInput');
+  id('wmReplaceFile')?.addEventListener('click', () => replaceInput.click());
+  replaceInput?.addEventListener('change', () => {
+    replaceFile(0, replaceInput.files[0]);
+    replaceInput.value = '';
+  });
+
+  id('wmPreviewPrev')?.addEventListener('click', () => void _showPreviewPage(_preview.number - 1));
+  id('wmPreviewNext')?.addEventListener('click', () => void _showPreviewPage(_preview.number + 1));
+  id('wmPreviewZoom')?.addEventListener('click', () => {
+    const src = id('wmPreview'), large = id('wmPreviewLarge'), dialog = id('wmPreviewDialog');
+    if (!src || !large || !dialog || !_bgImageData) return;
+    large.width = src.width;
+    large.height = src.height;
+    large.getContext('2d').drawImage(src, 0, 0);
+    dialog.showModal();
+  });
+
   id('wmFromInput')?.addEventListener('input', e => {
     const v = parseInt(e.target.value, 10);
-    if (!isNaN(v) && v >= 1 && v <= 9999) { _fromPage = v; _drawPreview(); }
+    if (!isNaN(v) && v >= 1 && v <= 9999) { _fromPage = v; _rangeChanged(true); }
   });
   id('wmFromInput')?.addEventListener('change', e => {
     let v = parseInt(e.target.value, 10);
     if (isNaN(v) || v < 1) v = 1;
     if (v > 9999) v = 9999;
-    _fromPage = v; e.target.value = v; _drawPreview();
+    _fromPage = v; e.target.value = v; _rangeChanged(true);
   });
   id('wmFromMinus')?.addEventListener('click', () => {
     if (_fromPage > 1) {
       _fromPage--;
       const el = id('wmFromInput'); if (el) el.value = _fromPage;
-      _drawPreview();
+      _rangeChanged(true);
     }
   });
   id('wmFromPlus')?.addEventListener('click', () => {
     if (_fromPage < 9999) {
       _fromPage++;
       const el = id('wmFromInput'); if (el) el.value = _fromPage;
-      _drawPreview();
+      _rangeChanged(true);
     }
   });
 
   id('wmToInput')?.addEventListener('input', e => {
     const raw = e.target.value;
     _toPage = (raw === '') ? null : Math.max(1, Math.min(9999, parseInt(raw, 10) || 1));
-    _drawPreview();
+    _rangeChanged();
   });
   id('wmToInput')?.addEventListener('change', e => {
     const raw = e.target.value;
     _toPage = (raw === '' || raw === '∞') ? null : Math.max(1, Math.min(9999, parseInt(raw, 10) || 1));
-    e.target.value = _toPage ?? ''; _drawPreview();
+    e.target.value = _toPage ?? ''; _rangeChanged();
   });
   id('wmToMinus')?.addEventListener('click', () => {
     const cur = _toPage ?? 2;
     if (cur > 1) {
       _toPage = cur - 1;
       const el = id('wmToInput'); if (el) el.value = _toPage;
-      _drawPreview();
+      _rangeChanged();
     }
   });
   id('wmToPlus')?.addEventListener('click', () => {
     _toPage = (_toPage ?? _fromPage) + 1;
     const el = id('wmToInput'); if (el) el.value = _toPage;
-    _drawPreview();
+    _rangeChanged();
   });
 
   id('wmOpacity')?.addEventListener('input', e => {
@@ -626,56 +667,116 @@ function _bindCopies() {
 
 // ── Canvas size helper ─────────────────────────────────────────
 
-function _setCanvasSize(canvas, displayW, displayH) {
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width        = Math.round(displayW * dpr);
-  canvas.height       = Math.round(displayH * dpr);
-  canvas.style.width  = displayW + 'px';
-  canvas.style.height = displayH + 'px';
+function _previewSize(width, height) {
+  const scale = Math.min(PREVIEW_W / width, PREVIEW_H / height);
+  return [Math.max(1, width * scale), Math.max(1, height * scale)];
 }
 
-// ── Background: render real first page ────────────────────────
+function _setCanvasSize(canvas, displayW, displayH) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width        = Math.round(displayW * dpr);
+  canvas.height       = Math.round(displayH * dpr);
+}
 
-async function _loadPageBackground(file) {
-  let doc;
+// One PDF.js session per file. Render into a detached canvas so changing
+// pages or adding another file can't paint stale pixels into the preview.
+function _clearPreview() {
+  const preview = _preview;
+  _preview = null;
+  _bgImageData = null;
+  preview?.task?.cancel();
+  preview?.loading?.destroy().catch(() => {});
+}
+
+async function _openPreview(file, preview) {
   try {
     await loadPdfJs();
-    if (!window.pdfjsLib) return;
+    const bytes = file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await file.arrayBuffer();
+    if (preview !== _preview) return;
+    preview.loading = window.pdfjsLib.getDocument({ isEvalSupported: false, disableJavaScript: true, data: new Uint8Array(bytes) });
+    preview.doc = await preview.loading.promise;
+    if (preview !== _preview) return;
+    await _showPreviewPage(_fromPage);
+  } catch {
+    if (preview !== _preview) return;
+    preview.failed = true;
+    _updatePreviewChrome();
+  }
+}
 
-    const buf  = await file.arrayBuffer();
-    doc        = await window.pdfjsLib.getDocument({ isEvalSupported: false, data: new Uint8Array(buf) }).promise;
-    const page = await doc.getPage(1);
-    const vp1  = page.getViewport({ scale: 1 });
-    _pageW = vp1.width;
-    _pageH = vp1.height;
+async function _showPreviewPage(number) {
+  const preview = _preview;
+  if (!preview?.doc) return;
+  number = Math.max(1, Math.min(number, preview.doc.numPages));
+  if (number === preview.number && (preview.task || _bgImageData)) return;
 
-    const canvas = id('wmPreview');
-    if (!canvas) return;
+  const revision = ++preview.revision;
+  preview.task?.cancel();
+  preview.task = null;
+  preview.number = number;
+  preview.failed = false;
+  _bgImageData = null;
+  _updatePreviewChrome();
+  _drawPreview();
+  const isCurrent = () => preview === _preview && revision === preview.revision;
 
-    const dpr      = window.devicePixelRatio || 1;
-    const displayW = PREVIEW_W;
-    const displayH = Math.round(displayW * _pageH / _pageW);
-    _setCanvasSize(canvas, displayW, displayH);
-
-    // Render at physical pixel resolution
-    const renderScale = canvas.width / _pageW;
-    const renderVP    = page.getViewport({ scale: renderScale });
-    const ctx         = canvas.getContext('2d');
-    await page.render({ canvasContext: ctx, viewport: renderVP }).promise;
-
-    // Cache so slider drags skip the expensive pdf.js render
-    _bgImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-    // Watermark layer in logical CSS pixel space
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    _drawWatermarkLayer(ctx, displayW, displayH);
-    ctx.restore();
-  } catch (_e) {
-    _bgImageData = null;
-    _drawPreview();
+  try {
+    const page = await preview.doc.getPage(number);
+    if (!isCurrent()) return;
+    const dimensions = page.getViewport({ scale: 1 });
+    const canvas = document.createElement('canvas');
+    const [width, height] = _previewSize(dimensions.width, dimensions.height);
+    _setCanvasSize(canvas, width, height);
+    const viewport = page.getViewport({ scale: Math.min(canvas.width / dimensions.width, canvas.height / dimensions.height) });
+    const context = canvas.getContext('2d');
+    preview.task = page.render({ canvasContext: context, viewport });
+    await preview.task.promise;
+    if (!isCurrent()) return;
+    _pageW = dimensions.width;
+    _pageH = dimensions.height;
+    _bgImageData = context.getImageData(0, 0, canvas.width, canvas.height);
+  } catch {
+    if (isCurrent()) preview.failed = true;
   } finally {
-    if (doc) doc.destroy().catch(() => {});
+    if (isCurrent()) {
+      preview.task = null;
+      _updatePreviewChrome();
+      _drawPreview();
+    }
+  }
+}
+
+function _rangeChanged(followStart = false) {
+  if (followStart && _preview?.doc) void _showPreviewPage(_fromPage);
+  _updatePreviewChrome();
+  _drawPreview();
+}
+
+function _pageReceivesWatermark(page) {
+  return page >= _fromPage && (_toPage === null || page <= _toPage);
+}
+
+function _updatePreviewChrome() {
+  if (!id('wmPreviewPage')) return;
+  const { doc, name, number, failed } = _preview ?? {};
+  const total = doc?.numPages ?? 0;
+  id('wmPreviewFile').textContent = name ?? '';
+  id('wmPreviewPage').textContent = total ? t('rdct_page_of', { cur: number, total }) : t('wm_preview_label');
+  id('wmPreviewPrev').disabled = !total || number <= 1;
+  id('wmPreviewNext').disabled = !total || number >= total;
+  id('wmPreviewZoom').disabled = !_bgImageData;
+  id('wmPreviewStatus').textContent = failed ? t('wm_preview_failed')
+    : !_bgImageData ? t('rsz_loading')
+    : !_pageReceivesWatermark(number) ? t('wm_preview_outside_range') : '';
+
+  const last = total ? Math.min(total, _toPage ?? total) : 0;
+  const summary = id('wmApplySummary');
+  if (!last) summary.textContent = '';
+  else if (last < _fromPage) summary.textContent = t('wm_preview_outside_range');
+  else {
+    const pages = _fromPage === last ? String(last) : `${_fromPage}–${last}`;
+    const count = tp(last - _fromPage + 1, 'page_count_one', 'page_count_many');
+    summary.textContent = `${name} · ${t('wm_pagerange_label')} ${pages} · ${count}`;
   }
 }
 
@@ -700,9 +801,8 @@ function _drawPreview() {
   const canvas = id('wmPreview');
   if (!canvas) return;
 
-  const dpr      = window.devicePixelRatio || 1;
-  const displayW = PREVIEW_W;
-  const displayH = Math.round(displayW * _pageH / _pageW);
+  const dpr      = Math.min(window.devicePixelRatio || 1, 2);
+  const [displayW, displayH] = _previewSize(_pageW, _pageH);
   _setCanvasSize(canvas, displayW, displayH);
 
   const ctx = canvas.getContext('2d');
@@ -739,10 +839,7 @@ function _drawPreview() {
 //   canvasX = x * scaleX
 //   canvasY = H - y * scaleY
 function _drawWatermarkLayer(ctx, W, H) {
-  // The preview always renders page 1. If the selected page range excludes
-  // it (fromPage > 1), drawing the watermark here would be misleading —
-  // page 1 genuinely won't get one in the real output.
-  if (_fromPage > 1) return;
+  if (!_bgImageData || !_pageReceivesWatermark(_preview?.number)) return;
 
   if (_kind === 'image') {
     _drawLogoLayer(ctx, W, H);
