@@ -31,6 +31,38 @@ const plain = value => value.normalize('NFC')
   .replace(/[\u2F00-\u2FDF]/g, c => c.normalize('NFKC'))
   .replace(/[\u2E80-\u2EFF]/g, c => RADICAL_IDEOGRAPH.get(c) ?? c);
 
+// Use the dominant paint behind the glyphs in the rendered line box.
+function paintLine(span, context, viewport, line, scale) {
+  if (span.style.getPropertyValue('--qe-line-background')) return;
+  const { canvas } = context;
+  const x = Math.max(0, Math.floor(line.x * scale));
+  const y = Math.max(0, Math.floor((viewport.height - line.y - line.size) * scale));
+  const width = Math.min(canvas.width, Math.ceil(line.right * scale)) - x;
+  const height = Math.min(canvas.height, Math.ceil((viewport.height - line.y) * scale)) - y;
+  if (width <= 0 || height <= 0) return;
+
+  const { data } = context.getImageData(x, y, width, height);
+  const colors = new Map();
+  let dominant = 0xffffff, votes = 0;
+  for (let row = 0; row < height; row += Math.max(1, Math.floor(height / 8))) {
+    for (let col = 0; col < width; col += Math.max(1, Math.floor(width / 24))) {
+      const i = (row * width + col) * 4;
+      const color = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      const count = (colors.get(color) ?? 0) + 1;
+      colors.set(color, count);
+      if (count > votes) { dominant = color; votes = count; }
+    }
+  }
+  const rgb = [dominant >> 16, (dominant >> 8) & 255, dominant & 255];
+  const [r, g, b] = rgb.map(channel => {
+    const srgb = channel / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  span.style.setProperty('--qe-line-background', `rgb(${rgb.join(', ')})`);
+  span.style.setProperty('--qe-line-ink', luminance < 0.179 ? '#fff' : '#111');
+}
+
 // → { edits(): [{ line, text }], count(): number, destroy() }
 export function createPageEditor(stage, original, { onChange } = {}) {
   const edits = new Map();              // "page:x:y" → { line, text }
@@ -87,15 +119,9 @@ export function createPageEditor(stage, original, { onChange } = {}) {
     span.classList.remove('qe-page-line--active');
     const before = edits.get(entry.key)?.text;
     const text = plain(span.textContent).replace(/\s+/g, ' ').trim();
-    if (!text || text === plain(entry.line.text).replace(/\s+/g, ' ').trim()) {
-      edits.delete(entry.key);
-      span.textContent = entry.line.text;
-      span.classList.remove('qe-page-line--edited');
-    } else {
-      edits.set(entry.key, { line: entry.line, text });
-      span.textContent = text;
-      span.classList.add('qe-page-line--edited');
-    }
+    if (text === plain(entry.line.text).replace(/\s+/g, ' ').trim()) edits.delete(entry.key);
+    else edits.set(entry.key, { line: entry.line, text });
+    showSavedLine(span, entry);
     if (edits.get(entry.key)?.text !== before) {
       forgetResults();
       lastBatch.delete(entry.key);
@@ -104,9 +130,18 @@ export function createPageEditor(stage, original, { onChange } = {}) {
     changed();
   }
 
+  function showSavedLine(span, { key, line }) {
+    const text = edits.get(key)?.text;
+    span.textContent = text || line.text;
+    span.classList.toggle('qe-page-line--edited', !!text);
+    span.classList.toggle('qe-page-line--removed', text === '');
+  }
+
   function edit(span, entry) {
     if (active && active !== span) active.blur();
     active = span;
+    span.textContent = edits.get(entry.key)?.text ?? entry.line.text;
+    span.classList.remove('qe-page-line--removed');
     span.contentEditable = 'plaintext-only';
     if (span.contentEditable !== 'plaintext-only') span.contentEditable = 'true';
     span.classList.add('qe-page-line--active');
@@ -158,7 +193,8 @@ export function createPageEditor(stage, original, { onChange } = {}) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(viewport.width * scale);
     canvas.height = Math.ceil(viewport.height * scale);
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport: page.getViewport({ scale }) }).promise;
+    const context = canvas.getContext('2d');
+    await page.render({ canvasContext: context, viewport: page.getViewport({ scale }) }).promise;
     if (mine !== version || !root.isConnected) return;
     view.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
     view.dataset.maxWidth = `${viewport.width * 1.5}px`;
@@ -176,9 +212,9 @@ export function createPageEditor(stage, original, { onChange } = {}) {
       const key = keyOf(line);
       const span = document.createElement('span');
       span.className = 'qe-original-line qe-page-line';
-      // a removed line (Find, nothing to replace with) shows struck through
-      span.textContent = edits.get(key)?.text || line.text;
-      if (edits.has(key)) span.classList.add(edits.get(key).text ? 'qe-page-line--edited' : 'qe-page-line--removed');
+      const entry = { key, line };
+      showSavedLine(span, entry);
+      if (edits.has(key)) paintLine(span, context, viewport, line, scale);
       if (matchedLines.has(key)) span.classList.add('qe-page-line--match');
       span.style.left = `${line.x / viewport.width * 100}%`;
       span.style.top = `${(viewport.height - line.y - line.size) / viewport.height * 100}%`;
@@ -186,13 +222,16 @@ export function createPageEditor(stage, original, { onChange } = {}) {
       span.style.fontSize = `${line.size / viewport.width * 100}cqw`;
       span.tabIndex = 0;
       span.setAttribute('role', 'button');
-      const entry = { key, line };
-      span.addEventListener('click', () => { if (active !== span) edit(span, entry); });
+      const activate = () => {
+        paintLine(span, context, viewport, line, scale);
+        edit(span, entry);
+      };
+      span.addEventListener('click', () => { if (active !== span) activate(); });
       span.addEventListener('keydown', e => {
         if (active === span) {
           if (e.key === 'Enter') { e.preventDefault(); span.blur(); }
-          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); span.textContent = edits.get(key)?.text || line.text; span.blur(); }
-        } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); edit(span, entry); }
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); span.textContent = edits.get(key)?.text ?? line.text; span.blur(); }
+        } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
       });
       view.appendChild(span);
     }

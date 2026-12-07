@@ -541,6 +541,7 @@ async function _openModal(docContainer, originalOnly = false) {
   // walk needs the FINAL text, not whatever was mid-edit.
   id('qeModalSaveBtn').addEventListener('click', () => {
     if (_activeEditSpan) _commitEdit(_activeEditSpan);
+    _pageEditor?.edits();
     _closeModal({ silent: true });
     id('mergeBtn')?.click();
   });
@@ -746,16 +747,10 @@ function _onEditBlur(e) {
   _commitEdit(e.target);
 }
 
-// Empty guard: _parseRun (docxToPdfCore.js) returns null for an empty span
-// and parseParagraph silently filters nulls — an emptied run wouldn't
-// crash anything, it would just silently VANISH from the output PDF. That
-// is exactly the "silent no-op" CLAUDE.md's UX rule warns against — block
-// it here (revert to the original text) rather than let it through quietly.
+// The PDF walker skips empty runs, so an empty edit removes the text.
 function _commitEdit(span) {
   if (!span) return;
-  if (span.textContent.trim() === '') {
-    span.textContent = span.dataset.qeOriginalText || '';
-  }
+  if (!span.textContent.trim()) span.textContent = '';
   span.removeAttribute('contenteditable');
   span.classList.remove('qe-editable-run--active');
   span.removeEventListener('keydown', _onEditKeydown);
