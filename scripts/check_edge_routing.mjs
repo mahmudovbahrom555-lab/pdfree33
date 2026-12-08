@@ -134,8 +134,18 @@ if (args.includes('--browser')) {
     for (const path of ['/', '/merge-pdf/', '/ru/', '/pdf-to-word/']) {
       const ctx = await browser.newContext({ serviceWorkers });
       // Measure what a real visitor costs: js/analytics.js skips automated
-      // browsers, so present as a normal one (a few page-level events per run).
+      // browsers, so present as a normal one. Its analytics requests still
+      // reach the Worker (they are part of that cost) but say they are a test
+      // (x_webdriver, which the Worker never writes): they were counted as
+      // people — 559 of 2,932 PDF to Word opens and 556 Merge opens in 30 days
+      // were this check, Chrome on Linux in the US (2026-12-08).
       await ctx.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+      await ctx.route('**/api/analytics', route => {
+        let body;
+        try { body = JSON.parse(route.request().postData() || '{}'); } catch { return route.continue(); }
+        body.props = { ...body.props, x_webdriver: 'yes' };
+        return route.continue({ postData: JSON.stringify(body) });
+      });
       let total = 0;
       const reached = [];
       ctx.on('response', r => {
