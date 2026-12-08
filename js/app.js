@@ -42,7 +42,7 @@ import { trackToolStart, trackToolSuccess, trackCompressTarget,
          trackSearchQuery, trackSearchMiss,
          trackSearchSelect, trackAppLaunch,
          trackHeroFileSelect, trackChipClick,
-         trackShareTool, trackBehaviorCrossSell, trackToolNotice } from './analytics.js';
+         trackShareTool, trackBehaviorCrossSell, trackToolNotice, trackLangSwitch } from './analytics.js';
 import { confirmSignedCopy } from './signedConfirm.js';
 import { buildIndex, search, hasCjk,
          minQueryLength, missText }          from './search.js';
@@ -1960,10 +1960,28 @@ function initQuickEditEntry() {
   });
 }
 
+// theme.js switched this page to the browser's language, or the person went
+// back from such a switch: counted once, here, where analytics is loaded.
+function _countLangSwitch() {
+  try {
+    const auto = JSON.parse(sessionStorage.getItem('pdfree-lang-auto') || 'null');
+    if (auto && !auto.counted) {
+      trackLangSwitch('auto', auto.fromLang, auto.to);
+      sessionStorage.setItem('pdfree-lang-auto', JSON.stringify({ ...auto, counted: true }));
+    }
+    const back = JSON.parse(sessionStorage.getItem('pdfree-lang-back') || 'null');
+    if (back) {
+      trackLangSwitch('back', back.to, back.fromLang);
+      sessionStorage.removeItem('pdfree-lang-back');
+    }
+  } catch { /* storage unavailable: not counted */ }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   forgetStoredSignals();
   // opened as an installed app: a return, counted with nothing stored
   if (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone) trackAppLaunch();
+  _countLangSwitch();
   // Abandoned handoff cleanup (user clicked a cross-sell link, then never
   // landed on the destination page) — restoreHandoff() below only clears an
   // expired entry as a side effect of running on the CORRECT tool page, so

@@ -318,6 +318,12 @@ export function trackToolNotice(tool, notice) {
   _track('Tool Notice', { tool, notice });
 }
 
+/** A page switched to the browser's language on arrival (theme.js), or the
+ *  person went back from it — action 'auto' | 'back', the two page languages. */
+export function trackLangSwitch(action, from, to) {
+  _track('Lang Switch', { action, from, to });
+}
+
 export function trackFeatureInterest(feature) {
   _track('Feature Interest', { feature });
 }
