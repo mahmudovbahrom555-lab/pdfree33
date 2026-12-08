@@ -740,6 +740,22 @@ test('overprint: a longer copy keeps only what the first did not draw', () => {
   const tail = r[r.length - 1];
   assert.ok(Math.abs(tail.transform[4] - (131.6 + 6 * 30)) < 0.01 && Math.abs(tail.width - 90) < 0.01, 'the piece left sits where its glyphs are');
 });
+test('overprint: stitched mixed-script copies leave one editable copy of each fragment', () => {
+  const fragments = [
+    it('產品編號', 238.08, 748.16, 15.95, 64.07),
+    it('產品編號:', 237.84, 748.16, 15.95, 68.75),
+    it(':', 301.92, 747.92, 15.95, 4.43),
+    it('P115', 78, 716.96, 14.03, 32.76),
+    it('P115 聚酯粒屬共聚合型聚合體', 77.76, 716.96, 14.03, 190.67),
+    it('聚酯粒屬共聚合型聚合體', 114, 716.72, 14.03, 154.19),
+  ];
+  assert.equal(text(dropOverprintedText(fragments)), '產品編號|:|P115|聚酯粒屬共聚合型聚合體');
+});
+test('overprint: a real mixed-script run stays when the similar fragments do not cover it', () => {
+  const label = it('產品編號:', 238, 748, 16, 68);
+  assert.ok(dropOverprintedText([label, it('產品編號', 238, 748, 16, 64), it(':', 302, 730, 16, 4)]).includes(label));
+  assert.ok(dropOverprintedText([label, it('產品編號', 238, 748, 16, 64), it(':', 306, 748, 16, 4)]).includes(label));
+});
 test('overprint, not: the same character twice in a row stays twice ("謝謝")', () => {
   assert.equal(text(dropOverprintedText([it('謝謝', 10, 700)])), '謝謝');
   assert.equal(text(dropOverprintedText([it('謝', 10, 700), it('謝', 22, 700)])), '謝|謝');

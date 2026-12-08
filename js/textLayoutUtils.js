@@ -528,19 +528,50 @@ const _CJK_SPACED_RE = /([\u3000-\u303F\u3040-\u30FF\u3400-\u9FFF\uF900-\uFAFF\u
 // other item only when it repeats one whole (glyph positions inside spaced,
 // proportional or right-to-left text can't be told from an item's width).
 const _OVERPRINT_CJK_RE = /[\u3001-\u303F\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uAC00-\uD7AF\uFF01-\uFF60]/;
+// PDF.js can combine the end of one overprint with the start of another
+// into a mixed-script run. Remove it only when two shorter runs account for
+// the entire string at the same position, including the proportional text.
+function hasSplitOverprint(items, index, item, size) {
+  const t = item.transform;
+  if (item.dir !== 'ltr' || t[0] <= 0 || Math.abs(t[1]) > 0.01 * size || !(item.width > 0)) return false;
+  const tolerance = 0.15 * size;
+  const left = t[4], right = left + item.width;
+  const prefixes = [], suffixes = [];
+  for (let i = Math.max(0, index - 12); i < Math.min(items.length, index + 13); i++) {
+    const other = items[i], u = other.transform;
+    if (!u || other.dir !== item.dir || other.fontName !== item.fontName
+        || !other.str?.trim() || other.str.length >= item.str.length || !(other.width > 0)
+        || Math.abs(t[0] - u[0]) >= 0.02 * size || Math.abs(t[1] - u[1]) >= 0.02 * size
+        || Math.abs(t[2] - u[2]) >= 0.02 * size || Math.abs(t[3] - u[3]) >= 0.02 * size
+        || Math.abs(t[5] - u[5]) >= tolerance) continue;
+    if (Math.abs(u[4] - left) < tolerance && item.str.startsWith(other.str)) prefixes.push(other);
+    if (Math.abs(u[4] + other.width - right) < tolerance && item.str.endsWith(other.str)) suffixes.push(other);
+  }
+  return prefixes.some(prefix => {
+    const tail = item.str.slice(prefix.str.length);
+    const suffixText = tail.trimStart();
+    const gapLimit = tail === suffixText ? tolerance : 0.6 * size;
+    return suffixes.some(suffix => {
+      const gap = suffix.transform[4] - prefix.transform[4] - prefix.width;
+      return suffix !== prefix && suffix.str === suffixText && gap >= -tolerance && gap <= gapLimit;
+    });
+  });
+}
+
 export function dropOverprintedText(items) {
   const drawn = new Map();   // glyph or whole string → [x, y, size, ux, uy][]
   const near = (key, x, y, size, ux, uy) => (drawn.get(key) ?? []).some(([qx, qy, qs, qux, quy]) =>
     Math.abs(qx - x) < 0.15 * size && Math.abs(qy - y) < 0.15 * size && Math.abs(qs - size) < 0.02 * size && qux * ux + quy * uy > 0.99);
   const draw = (key, at) => { if (!drawn.has(key)) drawn.set(key, []); drawn.get(key).push(at); };
   const out = [];
-  for (const item of items) {
+  for (const [index, item] of items.entries()) {
     const t = item.transform, str = item.str;
     if (!t || typeof str !== 'string' || !str.trim()) { out.push(item); continue; }
     const size = Math.hypot(t[0], t[1]) || item.height || 1, ux = t[0] / size, uy = t[1] / size;
     const glyphs = [...str];
     if (!glyphs.every(g => _OVERPRINT_CJK_RE.test(g))) {
-      if (near('\u0000' + str, t[4], t[5], size, ux, uy)) continue;
+      if (near('\u0000' + str, t[4], t[5], size, ux, uy)
+          || (glyphs.some(g => _OVERPRINT_CJK_RE.test(g)) && hasSplitOverprint(items, index, item, size))) continue;
       draw('\u0000' + str, [t[4], t[5], size, ux, uy]);
       out.push(item);
       continue;
