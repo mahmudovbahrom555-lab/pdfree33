@@ -750,9 +750,8 @@ await test('Watermark personalized copies: one PDF per name, the name in each wa
   }
 });
 
-// Owner 2026-11-24: the list upload right under the text turns copies on;
-// surname, first name and patronymic in three columns become one name; a
-// watermark too long for the page goes onto more lines, all on the page.
+// The copies toggle reveals the list upload. Three columns form one name,
+// and a long watermark wraps within the page.
 await test('Watermark copies: upload button, three name columns joined, a long name wrapped inside the page', async () => {
   const page = await browser.newPage();
   try {
@@ -763,6 +762,9 @@ await test('Watermark copies: upload button, three name columns joined, a long n
     });
     await page.goto(`${BASE_URL}/watermark-pdf/`);
     await page.setInputFiles('#fileInput', EXTRACTABLE_PDF);
+    await page.locator('#wmCopies').waitFor();
+    expect(await page.locator('#wmUpload').isVisible()).toBeFalsy();
+    await page.locator('#wmCopies').check();
     await page.locator('#wmUpload').waitFor();
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#wmUpload')]);
     expect(await page.locator('#wmCopies').isChecked()).toBeTruthy();
