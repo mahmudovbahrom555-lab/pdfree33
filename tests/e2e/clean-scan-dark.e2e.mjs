@@ -170,6 +170,59 @@ try {
     if (r.offered) throw new Error('offered — turned over, the photo would be lost');
   });
 
+  // What kind of file arrives (2026-12-08, after "字体模糊了，看不清"): a page
+  // that is a whole-page picture is a scan — even with an invisible OCR text
+  // layer, which used to raise "doesn't look like a scan"; a page with text
+  // and no such picture is digital. Counted once a file as Tool Notice
+  // input_digital / input_mixed (the request is caught here, never sent).
+  {
+    const { PDFDocument, StandardFonts } = await import('pdf-lib');
+    const jpg = fs.readFileSync(path.join(FIX, '..', 'photo-page.jpg'));
+    const line = 'Quarterly report of the water board, second section, page text that a reader can select. ';
+    async function kinds(pages) {
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const img = await doc.embedJpg(jpg);
+      for (const kind of pages) {
+        const page = doc.addPage([595, 842]);
+        if (kind !== 'digital') page.drawImage(img, { x: 0, y: 0, width: 595, height: 842 });
+        if (kind !== 'scan') for (let k = 0; k < 6; k++) page.drawText(line, { x: 40, y: 780 - k * 18, size: 9, font, opacity: kind === 'ocr' ? 0 : 1 });
+      }
+      const file = path.join(TMP, `kinds-${pages.join('-')}.pdf`);
+      fs.writeFileSync(file, await doc.save());
+      const ctx = await browser.newContext({ serviceWorkers: 'block' });
+      const notices = [];
+      await ctx.route('**/api/analytics', r => {
+        const d = JSON.parse(r.request().postData() || '{}');
+        if (d.event === 'Tool Notice') notices.push(d.props.notice);
+        return r.fulfill({ status: 204, body: '' });
+      });
+      try {
+        const page = await ctx.newPage();
+        await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+        await page.goto(BASE_URL + '/clean-scan/', { waitUntil: 'load' });
+        await page.setInputFiles('#fileInput', file);
+        await page.waitForSelector('#cleanScanOptions input[name="csMode"]', { state: 'attached', timeout: 30000 });
+        await page.waitForTimeout(800);
+        const warned = await page.locator('#cleanScanOptions .cs-warning--info').count();
+        return { warned: warned > 0, notices };
+      } finally { await ctx.close(); }
+    }
+    for (const [pages, warned, notice] of [
+      [['digital'], true, 'input_digital'],
+      [['scan'], false, null],
+      [['ocr', 'ocr'], false, null],
+      [['scan', 'digital'], true, 'input_mixed'],
+    ]) {
+      await test(`input ${pages.join(' + ')}: ${warned ? 'warned' : 'no warning'}, counted ${notice || 'nothing'}`, async () => {
+        const r = await kinds(pages);
+        if (r.warned !== warned) throw new Error(`warning shown: ${r.warned}`);
+        const counted = r.notices.filter(n => n.startsWith('input_'));
+        if ((counted[0] || null) !== notice || counted.length > (notice ? 1 : 0)) throw new Error(`notices: ${counted.join()}`);
+      });
+    }
+  }
+
   if (process.env.CLEANSCAN_CORPUS) {
     const PROD = process.env.PDFREE_PROD_URL || 'https://pdfree.io';
     const pages = JSON.parse(fs.readFileSync(path.join(FIX, 'corpus-pages.json'), 'utf8'));

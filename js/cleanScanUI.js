@@ -16,6 +16,7 @@ import { loadPdfJs }                 from './pdf2jpgUI.js';
 import { TOOLS, getLocalizedTool }   from './config.js';
 import { cleanScanPhotoPdf }         from './processor.js';
 import { t, tp }                     from './i18n.js';
+import { trackToolNotice }           from './analytics.js';
 
 const PREVIEW_MAX_EDGE = 1440;
 const PREVIEW_DEBOUNCE_MS = 150; // heavier than watermarkUI's 60ms — this redraw re-runs the whole algorithm, not just a cheap overlay
@@ -114,7 +115,7 @@ export async function initCleanScanOptions(file) {
 
     _previewPage = 1;
     _lightOnDark = false; _hasDark = false; // a new file starts as it is
-    await _checkLooksDigital();
+    await _checkLooksDigital(gen);
     if (gen !== _initGen) return;
     _render(file);
     setButtonReady(getLocalizedTool(TOOLS.cleanScan).btn);
@@ -137,17 +138,50 @@ export function hideCleanScanOptions() {
 }
 
 // ── Non-scanned-PDF detection ─────────────────────────────────
-// Heuristic only, non-blocking — a real digital-text PDF has substantial
-// text content on page 1; a scanned page's "text" is empty or trivial
-// (maybe an invisible OCR layer, but never this codebase's concern here).
+// A scanned page is a picture over (nearly) the whole page — with or without
+// an invisible OCR text layer; a digital page has text and no such picture.
+// Clean Scan turns every page into a picture, so a digital page's sharp text
+// comes out as a 144/216-dpi image (a Chinese user: "字体模糊了，看不清",
+// 2026-12-08). Up to the first 10 pages: 'scan', 'digital', or 'mixed'.
+// Counted (Tool Notice input_digital / input_mixed, once a file — the
+// privacy page says so) to learn how often a digital page arrives here
+// before deciding whether to pass such pages through unchanged.
+const _CS_SCAN_IMAGE_SHARE = 0.6;   // a picture covering this much of the page is a scan
+const _CS_CHECK_PAGES      = 10;
 
-async function _checkLooksDigital() {
+// The largest share of the page one picture covers (its unit square under the CTM)
+async function _pageImageShare(page) {
+  const OPS = window.pdfjsLib.OPS;
+  const ops = await page.getOperatorList();
+  const vp  = page.getViewport({ scale: 1 });
+  const pageArea = vp.width * vp.height;
+  const mul = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]];
+  const stack = []; let ctm = [1, 0, 0, 1, 0, 0], best = 0;
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const fn = ops.fnArray[i];
+    if (fn === OPS.save) stack.push(ctm);
+    else if (fn === OPS.restore) ctm = stack.pop() || ctm;
+    else if (fn === OPS.transform) ctm = mul(ops.argsArray[i], ctm);
+    else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject || fn === OPS.paintImageMaskXObject) {
+      best = Math.max(best, Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2]) / pageArea);
+    }
+  }
+  return best;
+}
+
+async function _checkLooksDigital(gen) {
+  let scans = 0, digital = 0;
   try {
-    const page = await _pdfJsDoc.getPage(1);
-    const tc = await page.getTextContent();
-    const totalChars = tc.items.reduce((sum, it) => sum + (it.str?.length || 0), 0);
-    _looksDigital = totalChars > 80;
-  } catch { _looksDigital = false; }
+    for (let n = 1; n <= Math.min(_pageCount, _CS_CHECK_PAGES); n++) {
+      const page = await _pdfJsDoc.getPage(n);
+      if (await _pageImageShare(page) >= _CS_SCAN_IMAGE_SHARE) { scans++; continue; }
+      const tc = await page.getTextContent();
+      if (tc.items.reduce((sum, it) => sum + (it.str?.length || 0), 0) > 80) digital++;
+    }
+  } catch { scans = 1; digital = 0; }
+  if (gen !== _initGen) return;
+  _looksDigital = digital > 0;
+  if (digital) trackToolNotice('cleanScan', scans ? 'input_mixed' : 'input_digital');
 }
 
 // ── Preview rendering ─────────────────────────────────────────
