@@ -81,6 +81,67 @@ try {
       await page.waitForFunction(() => getComputedStyle(document.getElementById('toolArea')).display !== 'none');
     } finally { await page.close(); }
   });
+
+  // A Chinese browser arriving on another language's page goes to the same
+  // page in Chinese (owner, 2026-12-09) — on arrival from outside only, once
+  // a choice is made never again; other browsers stay. Counted as Lang Switch
+  // (caught here, never sent).
+  async function arrive(locale, urlPath, { referer, storage } = {}) {
+    const ctx = await browser.newContext({ locale, serviceWorkers: 'block' });
+    const events = [];
+    await ctx.route('**/api/analytics', r => {
+      const d = JSON.parse(r.request().postData() || '{}');
+      if (d.event === 'Lang Switch') events.push(d.props);
+      return r.fulfill({ status: 204, body: '' });
+    });
+    await ctx.addInitScript(([choice]) => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => false });
+      if (choice && !sessionStorage.getItem('__seeded')) { localStorage.setItem('pdfree-lang-choice', choice); sessionStorage.setItem('__seeded', '1'); }
+    }, [storage]);
+    const page = await ctx.newPage();
+    await page.goto(BASE_URL + urlPath, { waitUntil: 'load', ...(referer ? { referer } : {}) });
+    await page.waitForTimeout(800);
+    return { ctx, page, events };
+  }
+  const landedOn = page => new URL(page.url()).pathname;
+
+  await test('a Chinese browser from a search lands on the Chinese PDF to Word page, told so, counted once', async () => {
+    const { ctx, page, events } = await arrive('zh-CN', '/pdf-to-word/', { referer: 'https://www.bing.com/' });
+    try {
+      if (!landedOn(page).startsWith('/zh/')) throw new Error(`stayed on ${landedOn(page)}`);
+      expectEqual(await page.evaluate(() => document.documentElement.lang), 'zh-CN', 'landed on');
+      const note = page.locator('.lang-auto-note');
+      if (!(await note.isVisible())) throw new Error('no note after the switch');
+      const back = note.locator('a');
+      const box = await back.boundingBox();
+      if (!(box.height >= 44)) throw new Error(`back link ${box.height} px`);
+      if (events.length !== 1 || events[0].action !== 'auto' || events[0].from !== 'en' || events[0].to !== 'zh-CN') throw new Error(JSON.stringify(events));
+      await back.click();
+      await page.waitForLoadState('load'); await page.waitForTimeout(800);
+      expectEqual(landedOn(page), '/pdf-to-word/', 'landed on');
+      if (!events.some(e => e.action === 'back')) throw new Error(`back not counted: ${JSON.stringify(events)}`);
+      // the choice holds: another English page from outside stays English
+      await page.goto(BASE_URL + '/merge-pdf/', { waitUntil: 'load', referer: 'https://www.bing.com/' });
+      await page.waitForTimeout(500);
+      expectEqual(landedOn(page), '/merge-pdf/', 'landed on');
+    } finally { await ctx.close(); }
+  });
+
+  await test('the homepage switches too; a move inside the site, a language picked from the menu, an English or a Traditional Chinese browser: no switch', async () => {
+    let r = await arrive('zh-CN', '/');
+    try { expectEqual(landedOn(r.page), '/zh/', 'landed on'); } finally { await r.ctx.close(); }
+    r = await arrive('zh-CN', '/split-pdf/', { referer: BASE_URL + '/' });
+    try { expectEqual(landedOn(r.page), '/split-pdf/', 'landed on'); } finally { await r.ctx.close(); }
+    r = await arrive('zh-CN', '/split-pdf/', { storage: 'menu' });
+    try { expectEqual(landedOn(r.page), '/split-pdf/', 'landed on'); } finally { await r.ctx.close(); }
+    for (const locale of ['en-US', 'zh-TW']) {
+      r = await arrive(locale, '/split-pdf/');
+      try {
+        expectEqual(landedOn(r.page), '/split-pdf/', 'landed on');
+        if (r.events.length) throw new Error(`${locale}: counted ${JSON.stringify(r.events)}`);
+      } finally { await r.ctx.close(); }
+    }
+  });
 } finally {
   await browser.close();
 }

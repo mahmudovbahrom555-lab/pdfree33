@@ -7002,3 +7002,15 @@ body:not(.has-files) #heroChipsLabel { display: none !important; }
 @media (max-width: 700px) {
   #toolArea:has(.nup-preview) #mergeBtn { position: static; }
 }
+
+/* After an automatic switch to the browser's language (theme.js): one line,
+   fixed under the nav — it moves nothing on the page (hero rule) */
+.lang-auto-note {
+  position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px);
+  padding: 6px 6px 6px 14px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); font-size: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
+}
+.lang-auto-note span { white-space: nowrap; }
+.lang-auto-note a { white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--green-text); font-weight: 600; }
+.lang-auto-note button { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--text2); font-size: 20px; cursor: pointer; }
