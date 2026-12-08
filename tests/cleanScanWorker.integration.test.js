@@ -28,8 +28,8 @@ const workerSrc = readFileSync(join(__dir, '../js/cleanScanWorker.js'), 'utf8')
   .replace(/self\.onmessage\s*=[\s\S]*?^};/m, '');
 
 const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-const workerModule = new AsyncFunction(workerSrc + '\nreturn { _buildIntegralImage, _windowStats, _darkRegionMask };');
-const { _buildIntegralImage, _windowStats, _darkRegionMask } = await workerModule();
+const workerModule = new AsyncFunction(workerSrc + '\nreturn { _buildIntegralImage, _windowStats, _darkRegionMask, _medianFilterGray, _faintInkLayer, _recoverFaintInk, _selectFaintInkTiles };');
+const { _buildIntegralImage, _windowStats, _darkRegionMask, _medianFilterGray, _faintInkLayer, _recoverFaintInk, _selectFaintInkTiles } = await workerModule();
 
 // ── Test runner ───────────────────────────────────────────────
 
@@ -81,6 +81,67 @@ function bruteForceStats(values, w, h, cx, cy, r) {
   const mean = sum / n;
   return { mean, std: Math.sqrt(Math.max(0, sumSq / n - mean * mean)) };
 }
+
+test('Clean Scan median keeps one-pixel strokes in four directions but removes isolated dust', () => {
+  const width = 21, height = 21, center = 10 * width + 10;
+  for (const step of [1, width, width - 1, width + 1]) {
+    const pixels = new Array(width * height).fill(238);
+    for (let i = -4; i <= 4; i++) pixels[center + i * step] = 150;
+    pixels[3 * width + 3] = 45;
+    const source = fakeRGBA(pixels);
+    const filtered = _medianFilterGray(source, width, height, true);
+    for (let i = -4; i <= 4; i++) expect(filtered[center + i * step]).toBe(150);
+    expect(filtered[3 * width + 3]).toBe(238);
+    expect(_medianFilterGray(source, width, height)[center]).toBe(238);
+  }
+});
+
+test('Clean Scan median leaves the two sides of a paper shadow on the denoise path', () => {
+  const width = 15, height = 15;
+  const pixels = Array.from({ length: width * height }, (_, i) => i % width < 7 ? 160 : 238);
+  pixels[7 * width + 7] = 156;
+  const source = fakeRGBA(pixels);
+  const baseline = _medianFilterGray(source, width, height);
+  const filtered = _medianFilterGray(source, width, height, true);
+  expect(filtered.every((value, index) => value === baseline[index])).toBe(true);
+});
+
+test('Clean Scan restores faint ink only where the source has multiple stroke directions', () => {
+  const width = 72, height = 40;
+  const values = new Array(width * height).fill(238);
+  for (let x = 8; x < 21; x++) values[9 * width + x] = 226;
+  for (let y = 14; y < 25; y++) values[y * width + 14] = 226;
+  for (let y = 3; y < 30; y++) values[y * width + 50] = 226;
+  values[16 * width + 23] = 220;
+  const layer = _faintInkLayer(width, height);
+  _medianFilterGray(fakeRGBA(values), width, height, true, layer);
+  const fallback = (x, y, strength) => _recoverFaintInk(layer, x, y, y * width + x, strength);
+  expect(fallback(14, 9, 0.5)).toBe(219);
+  expect(fallback(14, 18, 1)).toBe(231);
+  expect(fallback(23, 16, 0.5)).toBe(255);
+  expect(fallback(50, 18, 0.5)).toBe(255);
+  expect(fallback(9, 10, 0.5)).toBe(255);
+  const existingInk = new Uint8Array(values.length);
+  existingInk[8 * width + 14] = 1;
+  expect(_recoverFaintInk(layer, 14, 9, 9 * width + 14, 0.5, existingInk, width)).toBe(255);
+});
+
+test('Clean Scan keeps ordinary output in a tile whose strokes mostly survived', () => {
+  const width = 64, height = 32;
+  const layer = _faintInkLayer(width, height);
+  const mask = new Uint8Array(width * height);
+  layer.tiles.fill(3);
+  for (let i = 2; i < 18; i++) {
+    const left = width * 8 + i;
+    const right = left + 32;
+    layer.contrast[left] = layer.contrast[right] = 20;
+    if (i < 13) mask[left] = 1;
+    if (i < 6) mask[right] = 1;
+  }
+  _selectFaintInkTiles(layer, mask, width);
+  expect(_recoverFaintInk(layer, 17, 8, width * 8 + 17, 0.5)).toBe(255);
+  expect(_recoverFaintInk(layer, 49, 8, width * 8 + 49, 0.5)).toBe(195);
+});
 
 console.log('\n🧼 cleanScanWorker — _buildIntegralImage / _windowStats:');
 

@@ -3078,11 +3078,44 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
 
 .cs-preview__img {
   width: 100%;
+  height: auto;
   border: 1px solid var(--border-strong, var(--border));
   border-radius: 6px;
   background: var(--surface);
   box-shadow: 0 2px 8px rgba(0,0,0,.08);
 }
+
+.cs-preview__button {
+  margin-top: 8px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cs-preview__button[aria-pressed="true"] { border-color: var(--green); }
+.cs-preview__button:disabled { cursor: default; opacity: .55; }
+
+.cs-zoom {
+  box-sizing: border-box;
+  width: min(880px, calc(100vw - 24px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.cs-zoom::backdrop { background: rgba(0, 0, 0, .65); }
+.cs-zoom__bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cs-zoom__bar form { margin-inline-start: auto; }
+.cs-zoom__bar .cs-preview__button { margin-top: 0; }
+.cs-zoom__viewport { overflow: auto; max-height: 76vh; background: var(--surface2); }
+.cs-zoom__viewport img { display: block; max-width: none; }
 
 .cs-warning {
   display: flex;

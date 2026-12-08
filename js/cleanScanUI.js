@@ -4,26 +4,9 @@
 // ============================================================
 //  cleanScanUI.js — Clean Scan (whiten scanned-document backgrounds)
 //
-//  Live before/after preview reuses js/cleanScanWorker.js's REAL
-//  'processPage' pipeline (grayscale/background-estimate/threshold-or-
-//  enhance) via its own dedicated Worker instance, on a small (~900px)
-//  downscaled copy regardless of the export quality setting — same idea
-//  as before (small canvas keeps the actual pixel work cheap), but the
-//  pixel work itself now runs off the main thread instead of duplicated
-//  inline here.
-//
-//  This replaces an earlier version that duplicated the whole algorithm
-//  against a plain <canvas> synchronously on the main thread (same
-//  precedent resizeUI.js/resizeWorker.js's duplicated _fitRect still
-//  uses for genuinely small functions). That was fine for a cheap
-//  function; it wasn't for this one — a real Playwright measurement (4x
-//  CPU throttle, rAF heartbeat, same methodology as the scan-document
-//  warpToRect fix) found a 920ms single main-thread frame gap on every
-//  slider drag, worse than the original scan-document bug. Reusing
-//  cleanScanWorker.js's existing off-main-thread 'processPage' handler
-//  fixes the jank AND removes the duplicate-algorithm-drift risk in one
-//  change — the preview now produces byte-identical output to a real
-//  export at preview resolution, since it's literally the same code path.
+//  Matched before/after previews use the same bounded raster and PNG
+//  encoding. The export worker runs the pixel pipeline off the main
+//  thread; Enhance still uses JPEG in the downloadable PDF.
 // ============================================================
 
 import { id, esc, isMergeImage }     from './utils.js';
@@ -34,7 +17,7 @@ import { TOOLS, getLocalizedTool }   from './config.js';
 import { cleanScanPhotoPdf }         from './processor.js';
 import { t, tp }                     from './i18n.js';
 
-const PREVIEW_WIDTH = 900;
+const PREVIEW_MAX_EDGE = 1440;
 const PREVIEW_DEBOUNCE_MS = 150; // heavier than watermarkUI's 60ms — this redraw re-runs the whole algorithm, not just a cheap overlay
 
 // ── State ──────────────────────────────────────────────────────
@@ -76,15 +59,20 @@ export function getCleanScanParams() {
     straighten: _straighten,
     keepColor:  _keepColor,
     lightOnDark: _lightOnDark,
-    scale:    _quality === 'high' ? 3 : 2,
+    scale:    _exportScale(),
     hasFile:  !!_pdfJsDoc,
     pageCount: _pageCount,
   };
 }
 
+function _exportScale() {
+  return _quality === 'high' ? 3 : 2;
+}
+
 export async function initCleanScanOptions(file) {
   const container = id('cleanScanOptions');
   if (!container) return;
+  _cleanup();
   if (!file) { container.innerHTML = ''; return; }
 
   // Captured before any await — see _initGen's own comment (state block above).
@@ -118,7 +106,7 @@ export async function initCleanScanOptions(file) {
     const newDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
       data: new Uint8Array(buf), disableWorker: true,
     }).promise;
-    if (gen !== _initGen) return;
+    if (gen !== _initGen) { void newDoc.destroy().catch(() => {}); return; }
     _pdfJsDoc = newDoc;
 
     _pageCount = _pdfJsDoc.numPages;
@@ -167,12 +155,12 @@ async function _checkLooksDigital() {
 async function _renderPreviewSource(pageNum) {
   const page = await _pdfJsDoc.getPage(pageNum);
   const vp0   = page.getViewport({ scale: 1 });
-  const scale = PREVIEW_WIDTH / vp0.width;
+  const scale = Math.min(_exportScale(), PREVIEW_MAX_EDGE / Math.max(vp0.width, vp0.height));
   const vp    = page.getViewport({ scale });
 
   const canvas = document.createElement('canvas');
-  canvas.width  = Math.round(vp.width);
-  canvas.height = Math.round(vp.height);
+  canvas.width  = Math.max(1, Math.round(vp.width));
+  canvas.height = Math.max(1, Math.round(vp.height));
   await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
   page.cleanup?.();
   return canvas;
@@ -191,69 +179,79 @@ function _detectColor(canvas) {
 }
 
 // ── Preview worker ─────────────────────────────────────────────
-// Own dedicated Worker instance running the REAL cleanScanWorker.js —
-// separate from the instance processor.js's _runCleanScan uses for the
-// actual export (different lifetime/concern: this one only ever gets
-// 'processPage' messages, never 'assemble', and can be torn down whenever
-// the user leaves this tool). Reusing the export worker's own message
-// type keeps preview and export byte-for-byte the same algorithm with
-// zero duplicated pixel-math code to drift out of sync.
-
+// Keep the preview worker separate from export. A new render cancels
+// the preceding worker so rapid changes cannot pair different pages.
 let _previewWorker = null;
-function _ensurePreviewWorker() {
-  if (!_previewWorker) {
-    _previewWorker = new Worker(new URL('./cleanScanWorker.js', import.meta.url));
-  }
-  return _previewWorker;
+let _rejectPreview = null;
+
+function _cancelPreviewWorker() {
+  _previewWorker?.terminate();
+  _previewWorker = null;
+  _rejectPreview?.(new Error('Preview superseded'));
+  _rejectPreview = null;
 }
 
-// Single-flight request/response wrapper — reassigns onmessage/onerror per
-// call, same shape as processor.js's _cleanScanWorkerRequest. A stale
-// in-flight request whose response arrives after a newer one has already
-// taken over onmessage just never resolves, which is fine: _updatePreview's
-// myGen check means a stale response would have been discarded anyway.
-function _previewWorkerRequest(worker, message, transfer) {
+function _previewWorkerRequest(message, bitmap) {
+  const worker = new Worker(new URL('./cleanScanWorker.js', import.meta.url));
+  _previewWorker = worker;
   return new Promise((resolve, reject) => {
-    worker.onmessage = (e) => {
-      const d = e.data;
-      if (d.type === 'error') { reject(new Error(d.message)); return; }
-      if (d.type === 'pageDone') resolve(d);
+    _rejectPreview = reject;
+    worker.onmessage = ({ data }) => {
+      if (data.type === 'error') reject(new Error(data.message));
+      if (data.type === 'pageDone') resolve(data);
     };
-    worker.onerror = (e) => reject(new Error(e.message || 'Worker error'));
-    worker.postMessage(message, transfer);
+    worker.onerror = e => reject(new Error(e.message || 'Worker error'));
+    worker.postMessage(message, [bitmap]);
+  }).finally(() => {
+    worker.terminate();
+    if (_previewWorker === worker) {
+      _previewWorker = null;
+      _rejectPreview = null;
+    }
   });
 }
 
 async function _updatePreview() {
   if (!_pdfJsDoc) return;
   const myGen = ++_previewGen;
+  _cancelPreviewWorker();
+  const zoom = id('csZoom');
+  zoom.disabled = true;
 
-  const src = await _renderPreviewSource(_previewPage);
-  if (myGen !== _previewGen) return;
-
-  _hasColor = _detectColor(src);
-  _syncWarnings();
-
-  const beforeBlob = await new Promise(res => src.toBlob(res, 'image/jpeg', 0.85));
-  if (myGen !== _previewGen) return;
-  _setPreviewImg('csBeforeImg', beforeBlob, false);
-
+  let src, bitmap;
   try {
-    const bitmap = await createImageBitmap(src);
-    const worker = _ensurePreviewWorker();
-    const result = await _previewWorkerRequest(
-      worker,
-      { type: 'processPage', index: 0, bitmap, mode: _mode, strength: _strength, straighten: _straighten, keepColor: _keepColor, lightOnDark: _lightOnDark, detectDark: true },
-      [bitmap]
-    );
+    src = await _renderPreviewSource(_previewPage);
+    if (myGen !== _previewGen) return;
+    _hasColor = _detectColor(src);
+    _syncWarnings();
+
+    const beforeBlob = await new Promise(resolve => src.toBlob(resolve, 'image/png'));
+    if (myGen !== _previewGen || !beforeBlob) return;
+    bitmap = await createImageBitmap(src);
+    src.width = 0; src.height = 0;
+    src = null;
+    if (myGen !== _previewGen) return;
+    const result = await _previewWorkerRequest({
+      type: 'processPage', index: 0, bitmap, mode: _mode, strength: _strength,
+      straighten: _straighten, keepColor: _keepColor, lightOnDark: _lightOnDark, detectDark: true, preview: true,
+    }, bitmap);
+    bitmap = null;
     if (myGen !== _previewGen) return;
     _hasDark = result.dark;
     _syncWarnings();
-    const afterBlob = new Blob([result.bytes], { type: result.format === 'jpeg' ? 'image/jpeg' : 'image/png' });
-    _setPreviewImg('csAfterImg', afterBlob, true);
+    for (const name of ['csBeforeImg', 'csAfterImg']) {
+      const img = id(name);
+      img.width = result.width;
+      img.height = result.height;
+    }
+    _setPreviewImg('csBeforeImg', beforeBlob, false);
+    _setPreviewImg('csAfterImg', new Blob([result.bytes], { type: 'image/png' }), true);
   } catch {
-    // Preview is best-effort — leave the previous "after" image in place
-    // rather than surfacing a toast for a non-critical redraw.
+    // Keep the last matched pair available after a preview failure.
+  } finally {
+    bitmap?.close();
+    if (src) { src.width = 0; src.height = 0; }
+    if (myGen === _previewGen) zoom.disabled = !(_beforeURL && _afterURL);
   }
 }
 
@@ -269,6 +267,8 @@ function _setPreviewImg(elId, blob, isAfter) {
 
 function _schedulePreview() {
   clearTimeout(_previewTimer);
+  _previewGen++;
+  _cancelPreviewWorker();
   _previewTimer = setTimeout(() => { _updatePreview(); }, PREVIEW_DEBOUNCE_MS);
 }
 
@@ -304,8 +304,8 @@ function _render(file) {
     ${checkbox({ id: 'csStraighten', checked: _straighten, title: t('cs_straighten'), subtitle: t('cs_straighten_sub') })}
 
     ${_chipGroup('cs_quality', 'csQuality', _quality, [
-      { value: 'standard', label: t('cs_quality_standard') },
-      { value: 'high',     label: t('cs_quality_high') },
+      { value: 'standard', label: `${t('cs_quality_standard')} · 144 DPI` },
+      { value: 'high',     label: `${t('cs_quality_high')} · 216 DPI` },
     ])}
 
     ${_pageCount > 1 ? `
@@ -327,6 +327,18 @@ function _render(file) {
         <img id="csAfterImg" class="cs-preview__img" alt="${t('cs_after')}">
       </div>
     </div>
+
+    <button type="button" id="csZoom" class="cs-preview__button" disabled>${t('p2j_zoom')}</button>
+    <dialog id="csZoomDialog" class="cs-zoom" aria-label="${esc(t('p2j_zoom'))}">
+      <div class="cs-zoom__bar">
+        <button type="button" id="csZoomBefore" class="cs-preview__button" aria-pressed="false">${t('cs_before')}</button>
+        <button type="button" id="csZoomAfter" class="cs-preview__button" aria-pressed="true">${t('cs_after')}</button>
+        <form method="dialog"><button class="cs-preview__button" aria-label="${esc(t('org_lightbox_close'))}">×</button></form>
+      </div>
+      <div class="cs-zoom__viewport" id="csZoomViewport" tabindex="0">
+        <img id="csZoomImg" draggable="false" alt="">
+      </div>
+    </dialog>
 
     <div id="csColorWarning" class="cs-warning" style="display:none">
       <span>${t('cs_color_warning')}</span>
@@ -389,8 +401,7 @@ function _bindEvents() {
     if (e.target.name === 'csQuality') {
       _quality = e.target.value;
       _syncChips('csQuality', _quality);
-      // Quality only affects the final export scale, not the fixed-width
-      // preview — no preview refresh needed.
+      _schedulePreview();
     }
     if (e.target.id === 'csKeepColor') {
       _keepColor = e.target.checked;
@@ -418,6 +429,28 @@ function _bindEvents() {
     }
   });
 
+  const dialog = id('csZoomDialog');
+  const image = id('csZoomImg');
+  const viewport = id('csZoomViewport');
+  const before = id('csZoomBefore');
+  const after = id('csZoomAfter');
+  function showSide(isAfter) {
+    const source = id(isAfter ? 'csAfterImg' : 'csBeforeImg');
+    image.width = Number(source.getAttribute('width'));
+    image.height = Number(source.getAttribute('height'));
+    image.src = source.src;
+    image.alt = source.alt;
+    before.setAttribute('aria-pressed', String(!isAfter));
+    after.setAttribute('aria-pressed', String(isAfter));
+  }
+  id('csZoom').addEventListener('click', () => {
+    showSide(true);
+    dialog.showModal();
+    viewport.scrollTo({ left: 0, top: 0 });
+  });
+  before.addEventListener('click', () => showSide(false));
+  after.addEventListener('click', () => showSide(true));
+
   container.addEventListener('click', e => {
     if (e.target.id === 'csSwitchToEnhance') {
       _mode = 'enhance';
@@ -434,10 +467,13 @@ function _bindEvents() {
 
 function _cleanup() {
   clearTimeout(_previewTimer);
+  _previewGen++;
+  const doc = _pdfJsDoc;
   _pdfJsDoc = null;
+  if (doc) void doc.destroy().catch(() => {});
   if (_beforeURL) { URL.revokeObjectURL(_beforeURL); _beforeURL = null; }
   if (_afterURL)  { URL.revokeObjectURL(_afterURL);  _afterURL  = null; }
-  if (_previewWorker) { _previewWorker.terminate(); _previewWorker = null; }
+  _cancelPreviewWorker();
 }
 
 function _hide(container) {

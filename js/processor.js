@@ -1531,6 +1531,7 @@ const _CS_MAX_PIXELS = 12_000_000;
 async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, scale = 2, straighten = false, keepColor = true, lightOnDark = false } = {}) {
   if (!_checkSize(filesSnapshot[0], maxFileMb('cleanScan'))) { _abortUI(); return; }
   const file = filesSnapshot[0];
+  let pdfDoc;
 
   try {
     setProgress(2, t('prog_clean_scan_load'));
@@ -1540,13 +1541,15 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
     const photo  = isMergeImage(file) ? await cleanScanPhotoPdf(file) : null;
     if (isMergeImage(file) && !photo) throw new Error(t('nup_photo_unreadable', { name: file.name }));
     const buffer = photo ? photo.slice(0) : file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(file));
-    const pdfDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false, data: new Uint8Array(buffer) }).promise;
+    pdfDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false, data: new Uint8Array(buffer) }).promise;
     const pageCount = pdfDoc.numPages;
     if (pageCount === 0) throw new Error('PDF has no pages');
 
     const worker     = _ensureCleanScanWorker();
     const pages      = [];
     const pageSizes  = [];
+    let minDpi = Infinity;
+    let maxDpi = 0;
 
     // Sequential, one page fully round-tripped (render → worker → response)
     // before starting the next — deliberately not parallel, see comment above.
@@ -1565,8 +1568,12 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
       const renderPage = async s => {
         const vp     = page.getViewport({ scale: s });
         const canvas = document.createElement('canvas');
-        canvas.width  = Math.round(vp.width);
-        canvas.height = Math.round(vp.height);
+        canvas.width = Math.max(1, Math.round(vp.width));
+        canvas.height = Math.max(1, Math.round(vp.height));
+        if (canvas.width * canvas.height > _CS_MAX_PIXELS) {
+          canvas.width = Math.max(1, Math.floor(vp.width));
+          canvas.height = Math.max(1, Math.floor(vp.height));
+        }
         try {
           await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
           return await createImageBitmap(canvas);
@@ -1586,6 +1593,9 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
         [bitmap]
       );
       pages.push(result);
+      const dpi = Math.round(72 * Math.min(result.width / vp1.width, result.height / vp1.height));
+      minDpi = Math.min(minDpi, dpi);
+      maxDpi = Math.max(maxDpi, dpi);
 
       setProgress(5 + Math.round((i / pageCount) * 80), t('prog_clean_scan_page', { n: i, total: pageCount }));
     }
@@ -1609,7 +1619,8 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
     const blob     = new Blob([done.result], { type: 'application/pdf' });
     const base     = file.name.replace(/\.pdf$/i, '');
     const filename = `${base}-cleaned.pdf`;
-    const desc     = t('desc_clean_scan', { pages: done.pageCount, size: fmtSize(blob.size) });
+    const dpi      = minDpi === maxDpi ? String(minDpi) : `${minDpi}–${maxDpi}`;
+    const desc     = `${t('desc_clean_scan', { pages: done.pageCount, size: fmtSize(blob.size) })} · ${dpi} DPI`;
 
     document.dispatchEvent(new CustomEvent('pdfree:success', {
       detail: { tool: 'cleanScan', blob, desc, filename }
@@ -1619,6 +1630,8 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
     setFilesLocked(false);
     hideCancelBtn();
     _handleError('cleanScan', err.message || 'Processing error');
+  } finally {
+    if (pdfDoc) void pdfDoc.destroy().catch(() => {});
   }
 }
 
