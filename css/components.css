@@ -3087,7 +3087,7 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
 
 .cs-preview__button {
   margin-top: 8px;
-  min-height: 36px;
+  min-height: 44px;   /* a full tap target (CLAUDE.md UX rule 2) */
   padding: 4px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
