@@ -16,7 +16,7 @@
 //  the final assembly step needs pdf-lib.
 //
 //  Message contract:
-//    in  → { type: 'processPage', index, bitmap: ImageBitmap, mode: 'clean'|'enhance', strength: 0..1, straighten, keepColor, lightOnDark, detectDark }
+//    in  → { type: 'processPage', index, bitmap: ImageBitmap, mode: 'clean'|'enhance', strength: 0..1, straighten, keepColor, lightOnDark, detectDark, preview }
 //    out → { type: 'pageDone', index, bytes: ArrayBuffer, format: 'png'|'jpeg', width, height, dark }
 //    lightOnDark: turn light-on-dark regions over before cleaning (off by default —
 //    see _darkRegionMask); detectDark: only look for them; dark: one was found
@@ -35,7 +35,7 @@ self.onmessage = async (e) => {
   try {
     const { type } = e.data;
     if (type === 'processPage') {
-      await handleProcessPage(e.data.index, e.data.bitmap, e.data.mode, e.data.strength, e.data.straighten, e.data.keepColor, e.data.lightOnDark, e.data.detectDark);
+      await handleProcessPage(e.data.index, e.data.bitmap, e.data.mode, e.data.strength, e.data.straighten, e.data.keepColor, e.data.lightOnDark, e.data.detectDark, e.data.preview);
     } else if (type === 'enhanceForOcr') {
       handleEnhanceForOcr(e.data.bitmap, e.data.contrast !== false);
     } else if (type === 'assemble') {
@@ -52,7 +52,7 @@ function progress(value, label) {
 
 // ── Per-page pixel pipeline ─────────────────────────────────────
 
-async function handleProcessPage(index, bitmap, mode, strength, straighten = false, keepColor = false, lightOnDark = false, detectDark = false) {
+async function handleProcessPage(index, bitmap, mode, strength, straighten = false, keepColor = false, lightOnDark = false, detectDark = false, preview = false) {
   const w = bitmap.width, h = bitmap.height;
   const src = new OffscreenCanvas(w, h);
   src.getContext('2d').drawImage(bitmap, 0, 0);
@@ -62,11 +62,11 @@ async function handleProcessPage(index, bitmap, mode, strength, straighten = fal
   const gray = _toGrayscaleCanvas(src);
 
   if (mode === 'enhance') {
-    _enhancePipeline(gray, strength);
+    _enhancePipeline(gray, strength, true);
   } else {
-    _applyMedianFilter(gray);
+    const faintInk = _applyMedianFilter(gray, true, true);
     _unsharpMask(gray, 2, 2.0);
-    _applyClean(gray, strength);
+    _applyClean(gray, strength, faintInk);
   }
   if (keepColor) _restoreColorInk(src, gray);
   // "Straighten tilted pages" — the OCR preprocessing's own deskew (same
@@ -75,8 +75,8 @@ async function handleProcessPage(index, bitmap, mode, strength, straighten = fal
   const skewDeg = straighten ? -_estimateSkewDeg(gray) : 0;
   const page = skewDeg ? _rotateCanvas(gray, skewDeg) : gray;
 
-  const format = mode === 'enhance' ? 'jpeg' : 'png';
-  const blob   = mode === 'enhance'
+  const format = mode === 'enhance' && !preview ? 'jpeg' : 'png';
+  const blob   = format === 'jpeg'
     ? await page.convertToBlob({ type: 'image/jpeg', quality: 0.87 })
     : await page.convertToBlob({ type: 'image/png' });
   const bytes  = await blob.arrayBuffer();
@@ -283,10 +283,10 @@ function _invertDarkRegions(canvas, apply) {
 // the false-ink blob artifacts a bad estimate causes once fed into Clean's
 // threshold (see _applyClean's own header comment for why Clean uses a
 // different, local approach instead of this global one).
-function _enhancePipeline(gray, strength) {
+function _enhancePipeline(gray, strength, preserveStrokes = false) {
   const bg = _estimateBackground(gray);
   _flatFieldCorrect(gray, bg);
-  _applyMedianFilter(gray);
+  _applyMedianFilter(gray, preserveStrokes);
   _unsharpMask(gray, 2, 2.0);
   _applyEnhance(gray, strength);
 }
@@ -640,10 +640,79 @@ function _flatFieldCorrect(grayCanvas, bgCanvas) {
 // slightly toward its darkest neighbor), turning a 1px speck into a small
 // connected blob that then survives _despeckleMask's "has a dark neighbor"
 // check. A median filter is the standard fix for exactly this class of
-// noise — unlike a mean/box blur it doesn't soften real edges, it just
-// replaces outlier pixels (which is what isolated noise is) with their
-// neighborhood's median value. Denoise, then sharpen — never the reverse.
-function _medianFilterGray(data, w, h) {
+// noise. It can also remove fine print, so Clean Scan keeps source
+// pixels with support along a dark stroke and brighter pixels across it.
+const _STROKE_DIRECTIONS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+const _STROKE_CONTRAST = 8;
+const _INK_TILE = 32;
+const _INK_HORIZONTAL = 1;
+const _INK_VERTICAL = 2;
+const _STROKE_DIAGONAL = 4;
+const _INK_DIRECTIONS = _INK_HORIZONTAL | _INK_VERTICAL;
+const _INK_MIN_MISSING_PIXELS = 8;
+const _INK_MIN_MISSING_SHARE = 0.6;
+
+function _faintInkLayer(w, h) {
+  const cols = Math.ceil(w / _INK_TILE);
+  return { contrast: new Uint8Array(w * h), tiles: new Uint8Array(cols * Math.ceil(h / _INK_TILE)), cols };
+}
+
+function _inkTileIndex(x, y, cols) {
+  return Math.floor(y / _INK_TILE) * cols + Math.floor(x / _INK_TILE);
+}
+
+// Enable recovery where the ordinary mask rejected most of the
+// source-supported ink. Keep already readable areas on the regular path.
+function _selectFaintInkTiles(layer, mask, width) {
+  const seen = new Uint16Array(layer.tiles.length);
+  const lost = new Uint16Array(layer.tiles.length);
+  for (let p = 0; p < mask.length; p++) {
+    if (!layer.contrast[p]) continue;
+    const tile = _inkTileIndex(p % width, Math.floor(p / width), layer.cols);
+    if (layer.tiles[tile] !== _INK_DIRECTIONS) continue;
+    seen[tile]++;
+    if (!mask[p]) lost[tile]++;
+  }
+  for (let i = 0; i < layer.tiles.length; i++) {
+    if (lost[i] < _INK_MIN_MISSING_PIXELS || lost[i] < seen[i] * _INK_MIN_MISSING_SHARE) layer.tiles[i] = 0;
+  }
+}
+
+// Only add neutral ink to a tile with evidence in both directions. A
+// single ridge in the paper can resemble a stroke, but provides only one
+// direction. The fallback carries contrast from the original gray pixels.
+function _recoverFaintInk(layer, x, y, p, strength, mask, width) {
+  if (!layer?.contrast[p] || layer.tiles[_inkTileIndex(x, y, layer.cols)] !== _INK_DIRECTIONS) return 255;
+  // Keep the edge of existing ink clear. Its coverage has already passed
+  // the threshold; adding gray around it can close tiny gaps in a glyph.
+  if (mask && (mask[p - 1] || mask[p + 1] || mask[p - width] || mask[p + width])) return 255;
+  const amount = 4 - 2 * (strength ?? 0.5);
+  return 255 - Math.min(115, Math.round(layer.contrast[p] * amount));
+}
+
+function _thinStrokeDirection(data, w, x, y, value, median) {
+  const p = (y * w + x) * 4;
+  for (const [dx, dy] of _STROKE_DIRECTIONS) {
+    const along = (dx + dy * w) * 4;
+    const across = (dy - dx * w) * 4;
+    if (Math.min(data[p - across], data[p + across]) < value + _STROKE_CONTRAST) continue;
+    const ink = median - _STROKE_CONTRAST;
+    const prev = p - along;
+    const next = p + along;
+    const before = data[prev] <= ink && Math.min(data[prev - across], data[prev + across]) >= data[prev] + _STROKE_CONTRAST;
+    const after = data[next] <= ink && Math.min(data[next - across], data[next + across]) >= data[next] + _STROKE_CONTRAST;
+    if ((before && after)
+      || (before && data[p - 2 * along] <= ink)
+      || (after && data[p + 2 * along] <= ink)) {
+      if (dy === 0) return _INK_HORIZONTAL;
+      if (dx === 0) return _INK_VERTICAL;
+      return _STROKE_DIAGONAL;
+    }
+  }
+  return 0;
+}
+
+function _medianFilterGray(data, w, h, preserveStrokes = false, faintInk) {
   const out = new Uint8ClampedArray(w * h);
   const win = new Uint8Array(9);
   for (let y = 0; y < h; y++) {
@@ -665,21 +734,33 @@ function _medianFilterGray(data, w, h) {
         while (b >= 0 && win[b] > key) { win[b + 1] = win[b]; b--; }
         win[b + 1] = key;
       }
-      out[y * w + x] = win[n >> 1];
+      const pixel = y * w + x;
+      const median = win[n >> 1];
+      const value = data[pixel * 4];
+      const inside = x >= 2 && x < w - 2 && y >= 2 && y < h - 2;
+      const contrast = median - value;
+      const direction = preserveStrokes && inside && contrast >= _STROKE_CONTRAST
+        ? _thinStrokeDirection(data, w, x, y, value, median) : 0;
+      out[pixel] = direction ? value : median;
+      if (faintInk && (direction & _INK_DIRECTIONS)) {
+        faintInk.contrast[pixel] = contrast;
+        faintInk.tiles[_inkTileIndex(x, y, faintInk.cols)] |= direction;
+      }
     }
   }
   return out;
 }
 
-function _applyMedianFilter(grayCanvas) {
+function _applyMedianFilter(grayCanvas, preserveStrokes, recoverFaintInk = false) {
   const w = grayCanvas.width, h = grayCanvas.height;
   const ctx = grayCanvas.getContext('2d');
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
-  const med = _medianFilterGray(d, w, h);
+  const faintInk = recoverFaintInk ? _faintInkLayer(w, h) : null;
+  const med = _medianFilterGray(d, w, h, preserveStrokes, faintInk);
   for (let i = 0, p = 0; i < d.length; i += 4, p++) d[i] = d[i + 1] = d[i + 2] = med[p];
   ctx.putImageData(img, 0, 0);
-  return grayCanvas;
+  return faintInk;
 }
 
 // Unsharp mask — local contrast boost so soft/anti-aliased text edges read
@@ -868,7 +949,7 @@ function _despeckleMask(mask, w, h, minDarkNeighbors) {
   return out;
 }
 
-function _applyClean(canvas, strength) {
+function _applyClean(canvas, strength, faintInk) {
   const w = canvas.width, h = canvas.height;
   const ctx = canvas.getContext('2d');
   const img = ctx.getImageData(0, 0, w, h);
@@ -890,9 +971,12 @@ function _applyClean(canvas, strength) {
     }
   }
   mask = _despeckleMask(mask, w, h, _MIN_DARK_NEIGHBORS);
+  if (faintInk) _selectFaintInkTiles(faintInk, mask, w);
 
   for (let p = 0, i = 0; p < n; p++, i += 4) {
-    if (!mask[p]) { d[i] = d[i + 1] = d[i + 2] = 255; }
+    if (!mask[p]) {
+      d[i] = d[i + 1] = d[i + 2] = _recoverFaintInk(faintInk, p % w, Math.floor(p / w), p, strength, mask, w);
+    }
     else {
       const v = d[i];
       const t = Math.max(localT[p], 1);
