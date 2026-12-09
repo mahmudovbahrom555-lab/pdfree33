@@ -87,7 +87,7 @@
     "husky": "^9.1.7",
     "jszip": "^3.10.2",
     "libdeflate-wasm": "1.0.0",
-    "mupdf": "1.28.1",
+    "mupdf": "1.28.6",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "4.10.38",
     "playwright": "^1.65.0",
