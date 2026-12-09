@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!--
+    ════════════════════════════════════════════════════════════════
+    Content Security Policy — defence-in-depth against XSS
+    ════════════════════════════════════════════════════════════════
+  -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src  'self'
+                'wasm-unsafe-eval'
+                blob:
+                https://cdnjs.cloudflare.com
+                https://esm.sh
+                https://pagead2.googlesyndication.com
+                https://static.cloudflareinsights.com;
+    style-src   'self' 'unsafe-inline';
+    font-src    'self';
+    img-src     'self' data: blob: https:;
+    connect-src 'self'
+                https://cdnjs.cloudflare.com
+                https://*.workers.dev
+                https://pagead2.googlesyndication.com
+                https://www.googletagservices.com
+                https://*.doubleclick.net
+                https://cloudflareinsights.com;
+    frame-src   https://googleads.g.doubleclick.net
+                https://tpc.googlesyndication.com;
+    worker-src  'self' blob:;
+    object-src  'none';
+  ">
+  <title>在线 PDF 绘图 — 免费给 PDF 添加批注 | PDFree</title>
+  <meta name="description" content="免费在线 PDF 绘图 — 添加箭头、手绘线条、文字、图形和标记。无需上传，无需账号，在浏览器中处理。">
+  <meta property="og:title"       content="在线 PDF 绘图 — 免费给 PDF 添加批注 | PDFree">
+  <meta property="og:description" content="用箭头、文字和图形给 PDF 添加批注 — 直接在浏览器中完成，无需上传，无需服务器。">
+  <meta property="og:type"        content="website">
+  <meta property="og:url"         content="https://pdfree.io/zh/pdf-huatu/">
+  <meta property="og:site_name"   content="PDFree">
+  <meta property="og:locale"      content="zh_CN">
+  <meta property="og:image"       content="https://pdfree.io/icons/og-image.jpg">
+  <meta property="og:image:width"  content="1200">
+  <meta property="og:image:height" content="633">
+  <meta property="og:image:alt"    content="在线 PDF 绘图 — 免费给 PDF 添加批注 | PDFree">
+  <meta name="twitter:card"        content="summary_large_image">
+  <meta name="twitter:site"        content="@pdfree_io">
+  <meta name="twitter:image"       content="https://pdfree.io/icons/og-image.jpg">
+  <meta name="twitter:title"       content="在线 PDF 绘图 — 免费给 PDF 添加批注 | PDFree">
+  <meta name="twitter:description" content="用箭头、文字和图形给 PDF 添加批注 — 直接在浏览器中完成，无需上传，无需服务器。">
+  <link rel="canonical" href="https://pdfree.io/zh/pdf-huatu/">
+  <link rel="alternate" hreflang="en" href="https://pdfree.io/draw-on-pdf/">
+  <link rel="alternate" hreflang="de" href="https://pdfree.io/de/pdf-zeichnen/">
+  <link rel="alternate" hreflang="es" href="https://pdfree.io/es/dibujar-en-pdf/">
+  <link rel="alternate" hreflang="fr" href="https://pdfree.io/fr/dessiner-sur-pdf/">
+  <link rel="alternate" hreflang="pt" href="https://pdfree.io/pt/desenhar-no-pdf/">
+  <link rel="alternate" hreflang="id" href="https://pdfree.io/id/gambar-pdf/">
+  <link rel="alternate" hreflang="vi" href="https://pdfree.io/vi/ve-pdf/">
+  <link rel="alternate" hreflang="ru" href="https://pdfree.io/ru/risovat-pdf/">
+  <link rel="alternate" hreflang="ja" href="https://pdfree.io/zh/pdf-huatu/">
+  <link rel="alternate" hreflang="it" href="https://pdfree.io/it/disegna-pdf/">
+  <link rel="alternate" hreflang="ko" href="https://pdfree.io/ko/pdf-geurigi/">
+  <link rel="alternate" hreflang="nl" href="https://pdfree.io/nl/pdf-tekenen/">
+  <link rel="alternate" hreflang="pl" href="https://pdfree.io/pl/rysuj-pdf/">
+  <link rel="alternate" hreflang="tr" href="https://pdfree.io/tr/pdf-ciz/">
+  <link rel="alternate" hreflang="zh-CN" href="https://pdfree.io/zh/pdf-huatu/">
+  <link rel="alternate" hreflang="x-default" href="https://pdfree.io/draw-on-pdf/">
+
+  <!-- PWA -->
+  <link rel="manifest" href="../../manifest.json">
+  <meta name="theme-color" content="#2D7A4F">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="PDFree">
+  <link rel="apple-touch-icon" href="../../icons/icon-192.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="96x96" href="/icons/icon-96.png">
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+
+  <link rel="preconnect" href="https://static.cloudflareinsights.com">
+  <link rel="preload" href="../../fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../css/fonts.css">
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/animations.css">
+  <link rel="stylesheet" href="../../css/layout.css">
+  <link rel="stylesheet" href="../../css/components.css">
+
+  <script src="../../js/theme.js"></script>
+  <script src="../../js/priorityNav.js" defer></script>
+
+  <script type="application/ld+json">
+  {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "PDF 绘图",
+  "description": "用箭头、文字和图形给 PDF 添加批注 — 直接在浏览器中完成，无需上传，无需服务器。",
+  "url": "https://pdfree.io/zh/pdf-huatu/",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires a modern browser with JavaScript enabled",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "featureList": [
+    "No file upload required",
+    "文件在您的设备上处理 — files processed locally",
+    "No registration required",
+    "Free forever"
+  ],
+  "dateModified": "2026-08-14",
+  "provider": {
+    "@type": "Organization",
+    "name": "PDFree",
+    "url": "https://pdfree.io",
+    "description": "PDFree is a free, privacy-first PDF toolkit that runs entirely in the browser — files are processed locally and never uploaded to a server.",
+    "logo": "https://pdfree.io/icons/icon-512.png"
+  }
+}
+  </script>
+  <script type="application/ld+json">
+  {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "文件会上传到服务器吗？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "不会。PDFree 完全在浏览器中处理所有文件，文档不会离开您的设备。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "文件大小或页数有限制吗？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "页数和文件大小没有固定上限。所有处理都在您的设备上进行，因此非常大的文件在电脑上会比在旧手机上处理得更快。"
+      }
+    }
+  ]
+}
+  </script>
+  <script type="application/ld+json">
+  {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "PDFree",
+      "item": "https://pdfree.io/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "JA",
+      "item": "https://pdfree.io/zh/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "PDF 绘图",
+      "item": "https://pdfree.io/zh/pdf-huatu/"
+    }
+  ]
+}
+  </script>
+  <style>
+    /* ── Editor shell ───────────────────────────────────────── */
+    #editorShell {
+      display: flex;
+      gap: 0;
+      width: 100%;
+      height: calc(100dvh - 56px);   /* explicit height for iOS sticky fix */
+    }
+    /* Without this, CSS display:flex overrides the HTML hidden attribute —
+       editor shell would always be visible even before a file is loaded. */
+    #editorShell[hidden] { display: none; }
+
+    /* canvas-col fills remaining space beside toolbar.
+       Without flex:1 the div shrinks to ~300px and JS reads that
+       small clientWidth — PDF renders tiny on desktop. */
+    .canvas-col {
+      flex: 1;
+      min-width: 0;    /* horizontal: prevents flex-item overflow blowout */
+      min-height: 0;   /* vertical:   defensive guard for nested flex contexts */
+      display: flex;
+      flex-direction: column;
+      background: var(--surface2);
+    }
+
+    /* ── Toolbar ─────────────────────────────────────────────── */
+    #drawToolbar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 56px;
+      min-width: 56px;
+      padding: 8px 4px;
+      background: var(--surface);
+      border-right: 1px solid var(--border, #e5e7eb);
+      position: sticky;
+      top: 56px;
+      height: calc(100dvh - 56px);
+      overflow-y: auto;
+    }
+
+    .tool-btn {
+      width: 40px;
+      height: 40px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: none;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .tool-btn:hover                { background: var(--surface2); }
+    .tool-btn:active               { transform: scale(0.96); }
+    .tool-btn[aria-pressed="true"] {
+      background: var(--green-light);
+      border-color: var(--green);
+    }
+
+    .toolbar-sep {
+      width: 32px;
+      border: none;
+      border-top: 1px solid var(--border, #e5e7eb);
+      margin: 4px 0;
+    }
+
+    /* On desktop: transparent column wrapper — items stack in the vertical sidebar */
+    .toolbar-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    /* Touch hardening for Android WebView / Telegram browser */
+    .tool-btn,
+    #colorPicker {
+      box-sizing: border-box;
+      flex-shrink: 0;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    #colorPicker {
+      width: 36px;
+      height: 36px;
+      border: none;
+      border-radius: 50%;
+      padding: 0;
+      cursor: pointer;
+      background: none;
+    }
+
+    #widthSlider {
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 6px;
+      height: 80px;
+      cursor: pointer;
+    }
+
+    /* ── Canvas area ─────────────────────────────────────────── */
+    #canvasArea {
+      flex: 1;
+      min-height: 0;                  /* flexbox fix: prevents overflow blowout */
+      width: 100%;
+      max-width: 1100px;              /* reading-column cap; JS reads clientWidth from here */
+      margin-inline: auto;            /* centers reading column when .canvas-col is wider */
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;            /* centers #canvasWrap so box-shadow wraps canvas, not the container */
+      padding: 16px;
+      overflow: auto;
+      scrollbar-gutter: stable;       /* Windows: reserves scrollbar space so clientWidth is stable */
+      background: var(--surface2);
+    }
+
+    #canvasWrap {
+      position: relative;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+      border-radius: 2px;
+    }
+
+    #pdfCanvas  { display: block; }
+
+    #drawCanvas {
+      position: absolute;
+      top: 0; left: 0;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Cursor changes per active tool — driven by data-draw-tool attribute on canvas */
+    #drawCanvas[data-draw-tool="text"]  { cursor: text; }
+    #drawCanvas[data-draw-tool="erase"] { cursor: cell; }
+    #drawCanvas[data-draw-tool="eye"]   { cursor: crosshair; }
+
+    /* Prevent SVG nodes from intercepting clicks on tool buttons */
+    .tool-btn svg { pointer-events: none; }
+
+    /* Loading overlay */
+    #canvasLoading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.85);
+      font-size: 14px;
+      color: var(--text2);
+      border-radius: 2px;
+    }
+    #canvasLoading[hidden] { display: none; }   /* must block pointer events when hidden */
+
+    /* ── Page navigation ─────────────────────────────────────── */
+    #pageNav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+      font-size: 14px;
+      color: var(--text2);
+    }
+
+    .nav-btn {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--border, #e5e7eb);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+    }
+    .nav-btn:disabled { opacity: 0.35; cursor: default; }
+
+    /* ── Floating text input (text tool) ────────────────────── */
+    /* position:fixed so clientX/Y work directly without offset math */
+    #textInputOverlay {
+      position: fixed;
+      display: none;
+      z-index: 200;
+      background: var(--surface);
+      color: var(--text, #111);
+      border: 2px solid var(--green);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      padding: 8px;
+      min-width: 200px;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+    }
+    .text-size-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .text-size-btn {
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--border, #e5e7eb);
+      border-radius: 4px;
+      background: none;
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text, #111);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .text-size-btn:hover { background: var(--surface2); }
+    .text-size-btn:disabled { opacity: 0.35; cursor: default; }
+    #textSizeLabel {
+      font-size: 12px;
+      min-width: 36px;
+      text-align: center;
+      color: var(--text2);
+    }
+    #floatingTextInput {
+      display: block;
+      resize: none;
+      border: 1px solid var(--border, #e5e7eb);
+      border-radius: 4px;
+      outline: none;
+      font-size: 16px;            /* 16px min — prevents iOS auto-zoom */
+      font-family: system-ui, sans-serif;
+      line-height: 1.25;          /* matches canvas lineHeight = size * 1.25 */
+      width: 180px;
+      height: 72px;
+      max-height: 160px;
+      overflow-y: auto;
+      padding: 4px 6px;
+      background: var(--surface2);
+      color: var(--text, #111);
+      box-sizing: border-box;
+    }
+    #floatingTextInput:focus { border-color: var(--green); }
+    .text-input-hint {
+      font-size: 11px;
+      color: var(--text2);
+      margin: 3px 0 0;
+    }
+    .text-input-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .text-input-actions button {
+      padding: 4px 12px;
+      cursor: pointer;
+      border-radius: 4px;
+      border: 1px solid var(--border, #e5e7eb);
+      font-size: 13px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #textInputCancel { background: transparent; color: var(--text2); }
+    #textInputOk     { background: var(--green); color: #fff; border-color: var(--green); }
+
+    /* ── Text & highlight selection mini toolbars ───────────── */
+    #textSelectToolbar,
+    #hlSelectToolbar {
+      position: fixed;
+      display: none;
+      z-index: 201;
+      background: var(--surface);
+      color: var(--text, #111);
+      border: 2px solid var(--green);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      padding: 4px 6px;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      align-items: center;
+      gap: 4px;
+      contain: layout paint;
+    }
+    .sel-btn {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--border, #e5e7eb);
+      border-radius: 4px;
+      background: none;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text, #111);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .sel-btn:hover  { background: var(--surface2); }
+    .sel-btn:active { transform: scale(0.96); }
+    .sel-btn:disabled { opacity: 0.35; cursor: default; }
+    #selDelete,
+    #hlDelete        { color: #dc2626; border-color: #fecaca; }
+    #selDelete:hover,
+    #hlDelete:hover  { background: #fef2f2; }
+    #selColorPicker,
+    #hlColorPicker {
+      width: 32px;
+      height: 32px;
+      border: 2px solid var(--border, #e5e7eb);
+      border-radius: 4px;
+      padding: 2px;
+      cursor: pointer;
+      box-sizing: border-box;
+      background: transparent;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      flex-shrink: 0;
+    }
+    .sel-sep { width: 1px; height: 20px; background: var(--border, #e5e7eb); flex-shrink: 0; }
+
+    /* ── Download button ─────────────────────────────────────── */
+    #downloadPdfBtn {
+      margin-top: 16px;
+      padding: 10px 28px;
+      background: var(--green);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #downloadPdfBtn:hover    { opacity: 0.9; }
+    #downloadPdfBtn:disabled { opacity: 0.4; cursor: default; }
+
+    /* ── Mobile: toolbar moves to bottom ─────────────────────── */
+    @media (max-width: 600px) {
+      #editorShell { flex-direction: column-reverse; height: auto; min-height: calc(100dvh - 56px); }
+      #drawToolbar {
+        flex-direction: column;
+        width: 100%;
+        min-width: unset;
+        height: auto;
+        position: sticky;
+        bottom: 0;
+        top: unset;
+        z-index: 10;
+        border-right: none;
+        border-top: 1px solid var(--border, #e5e7eb);
+        background: var(--surface);
+        overflow: hidden;
+        overscroll-behavior: contain;
+        padding: 4px 6px max(4px, env(safe-area-inset-bottom));
+        gap: 2px;
+      }
+      /* Rows become horizontal strips; overflow-x:auto is a safety net
+         if a future tool or locale pushes the row over 360px */
+      .toolbar-row {
+        position: relative;
+        flex-direction: row;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 0;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .toolbar-row::-webkit-scrollbar { display: none; }
+      /* Scroll-edge fade hints — shown only while a row actually has more
+         content past that edge (toggled via .scroll-fade-left/-right by
+         drawUI.js), so a row too wide for the screen doesn't silently end
+         with no indication more tools are reachable by swiping. */
+      .toolbar-row::before,
+      .toolbar-row::after {
+        content: '';
+        position: absolute;
+        top: 0; bottom: 0;
+        width: 20px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity .15s ease;
+        z-index: 1;
+      }
+      .toolbar-row::before { left: 0;  background: linear-gradient(to right, var(--surface), transparent); }
+      .toolbar-row::after  { right: 0; background: linear-gradient(to left,  var(--surface), transparent); }
+      .toolbar-row.scroll-fade-left::before  { opacity: 1; }
+      .toolbar-row.scroll-fade-right::after  { opacity: 1; }
+      .primary-tools   { justify-content: center; }
+      .secondary-tools,
+      .settings-tools  { justify-content: flex-start; }
+      .toolbar-sep { display: none; }
+      .tool-btn { width: 44px; height: 44px; font-size: 18px; border-radius: 8px; }
+      #colorPicker {
+        width: 36px;
+        height: 36px;
+        border: 2px solid var(--border, #e5e7eb);
+        border-radius: 8px;
+        padding: 2px;
+      }
+      #widthSlider {
+        writing-mode: horizontal-tb;
+        direction: ltr;
+        flex: 1;
+        min-width: 40px;
+        max-width: 120px;
+        height: 6px;
+      }
+      #canvasArea { padding: 8px; contain: layout paint; }
+
+      /* ── Mobile FAB stack ──────────────────────────────────── */
+      :root { --toolbar-height: 132px; }
+      #fabStack {
+        position: fixed;
+        right: 16px;
+        bottom: calc(var(--toolbar-height) + max(16px, env(safe-area-inset-bottom, 0px)));
+        z-index: 9;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        padding: 0;
+        transform-origin: bottom right;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+      }
+      #fabStack.is-hidden {
+        opacity: 0;
+        transform: translateY(8px) scale(0.96);
+        pointer-events: none !important;
+      }
+      #fabStack > button { user-select: none; -webkit-user-select: none; }
+      #fabUp, #fabDown {
+        display: flex;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background-color: var(--surface);
+        color: var(--text, #111);
+        border: 1px solid var(--border, #e5e7eb);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+      #downloadPdfBtn {
+        padding: 10px 16px;
+        font-size: 13px;
+        border-radius: 999px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.22);
+      }
+      #fabUp.fab-edge-hidden,
+      #fabDown.fab-edge-hidden { visibility: hidden; }
+    }
+
+    /* ── Desktop: #fabStack becomes a sticky footer bar ─────────── */
+    /* On desktop, #canvasArea fills .canvas-col with flex:1, which would push
+       #fabStack out of the viewport — give it a fixed footer slot instead. */
+    @media (min-width: 601px) {
+      #fabStack {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-shrink: 0;          /* never crushed by #canvasArea flex:1 */
+        padding: 10px 16px;
+        background: var(--surface);
+        border-top: 1px solid var(--border, #e5e7eb);
+      }
+      #fabUp, #fabDown { display: none; }   /* scroll assist is mobile-only */
+      #fabStack #downloadPdfBtn { margin-top: 0; }
+    }
+
+    /* ── Mobile text sheet ───────────────────────────────────────── */
+    #mtsBackdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 299;
+      touch-action: none;
+    }
+    #mtsBackdrop[hidden] { display: none; }
+
+    #mobileTextSheet {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 300;
+      max-height: 90vh;           /* landscape / small phones / huge Samsung keyboard */
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 -4px 24px rgba(0,0,0,0.18);
+      padding: 0 16px max(16px, env(safe-area-inset-bottom));
+    }
+    #mobileTextSheet[hidden] { display: none; }
+
+    /* Scroll lock: prevents PDF from scrolling under open sheet */
+    body.mts-open { overflow: hidden; touch-action: none; }
+
+    .mts-bar {
+      width: 40px; height: 4px;
+      background: var(--border, #e5e7eb);
+      border-radius: 2px;
+      margin: 12px auto 10px;
+    }
+    .mts-header {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text, #111);
+      margin-bottom: 10px;
+    }
+    #mtsTextarea {
+      display: block;
+      width: 100%;
+      min-height: 80px;
+      max-height: 40vh;
+      border: 1px solid var(--border, #e5e7eb);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 16px;              /* prevents iOS auto-zoom */
+      font-family: system-ui, sans-serif;
+      line-height: 1.4;
+      resize: none;
+      box-sizing: border-box;
+      background: var(--surface2);
+      color: var(--text, #111);
+      overflow-y: auto;
+      overscroll-behavior: contain; /* prevents textarea scroll from leaking to sheet */
+    }
+    #mtsTextarea:focus { outline: none; border-color: var(--green); }
+
+    .mts-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0 8px;
+    }
+    .mts-size-btn {
+      width: 44px; height: 44px;
+      border: 1px solid var(--border, #e5e7eb);
+      border-radius: 8px;
+      background: none;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text, #111);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      flex-shrink: 0;
+    }
+    .mts-size-btn:active { background: var(--surface2); }
+
+    #mtsSizeLabel {
+      min-width: 38px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text2);
+    }
+    #mtsColor {
+      width: 44px; height: 44px;
+      border: 2px solid var(--border, #e5e7eb);
+      border-radius: 8px;
+      padding: 3px;
+      cursor: pointer;
+      box-sizing: border-box;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      flex-shrink: 0;
+    }
+    .mts-delete-btn {
+      width: 44px; height: 44px;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      background: none;
+      cursor: pointer;
+      color: #dc2626;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .mts-delete-btn[hidden] { display: none; }
+    .mts-delete-btn:active { background: #fef2f2; }
+
+    .mts-actions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .mts-actions button {
+      flex: 1;
+      height: 44px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      border: 1px solid var(--border, #e5e7eb);
+    }
+    #mtsCancel { background: transparent; color: var(--text2); }
+    #mtsOk     { background: var(--green); color: #fff; border-color: var(--green); }
+  </style>
+</head>
+<body data-tool="draw-pdf">
+
+  <nav>
+    <a href="/zh/" class="logo" id="logo" style="text-decoration:none"><span class="logo-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="logo-text">PDF<span>ree</span></span></a>
+    <div class="nav-links">
+      <a href="/zh/hebing-pdf/" class="nav-link" data-tool="merge">合并</a>
+      <a href="/zh/chaifen-pdf/" class="nav-link" data-tool="split">拆分</a>
+      <a href="/zh/yasuo-pdf/" class="nav-link" data-tool="compress">压缩</a>
+      <a href="/zh/jpg-zhuan-pdf/" class="nav-link" data-tool="jpg2pdf">JPG→PDF</a>
+      <a href="/zh/pdf-zhuan-jpg/" class="nav-link" data-tool="pdf2jpg">PDF→JPG</a>
+      <a href="/zh/shuiyin-pdf/" class="nav-link" data-tool="watermark">水印</a>
+      <a href="/zh/yema-pdf/" class="nav-link" data-tool="pagenum">页码</a>
+      <a href="/zh/tiqu-pdf/" class="nav-link" data-tool="extract">提取</a>
+      <a href="/zh/pdf-huatu/" class="nav-link" data-tool="draw-pdf" aria-current="page">绘图</a>
+      <a href="/zh/xuanzhuan-pdf/" class="nav-link" data-tool="rotate">旋转</a>
+      <a href="/zh/zhengli-pdf/" class="nav-link" data-tool="organize">整理</a>
+      <a href="/zh/baohu-pdf/" class="nav-link" data-tool="protect">加密</a>
+      <a href="/zh/pdf-wenzi-shibie/" class="nav-link" data-tool="ocr">OCR</a>
+      <a href="/zh/pdf-zhuan-word/" class="nav-link" data-tool="pdf2word">PDF→Word</a>
+      <a href="/zh/duibi-pdf/" class="nav-link" data-tool="compare">对比</a>
+    </div>
+    <details class="nav-more" id="navMore">
+      <summary>更多 <span class="nav-more__badge"></span></summary>
+      <div class="nav-more__menu"></div>
+    </details>
+    <details class="lang-switch" id="langSwitch">
+      <summary><span class="sr-only">切换语言：</span>🌐 ZH-CN</summary>
+      <div class="lang-switch__menu" role="menu">
+        <a href="https://pdfree.io/draw-on-pdf/" role="menuitem">English</a>
+        <a href="https://pdfree.io/de/pdf-zeichnen/" role="menuitem">Deutsch</a>
+        <a href="https://pdfree.io/es/dibujar-en-pdf/" role="menuitem">Español</a>
+        <a href="https://pdfree.io/fr/dessiner-sur-pdf/" role="menuitem">Français</a>
+        <a href="https://pdfree.io/pt/desenhar-no-pdf/" role="menuitem">Português</a>
+        <a href="https://pdfree.io/id/gambar-pdf/" role="menuitem">Bahasa Indonesia</a>
+        <a href="https://pdfree.io/vi/ve-pdf/" role="menuitem">Tiếng Việt</a>
+        <a href="https://pdfree.io/ru/risovat-pdf/" role="menuitem">Русский</a>
+        <a href="https://pdfree.io/zh/pdf-huatu/" role="menuitem">日本語</a>
+        <a href="https://pdfree.io/it/disegna-pdf/" role="menuitem">Italiano</a>
+        <a href="https://pdfree.io/ko/pdf-geurigi/" role="menuitem">한국어</a>
+        <a href="https://pdfree.io/nl/pdf-tekenen/" role="menuitem">Nederlands</a>
+        <a href="https://pdfree.io/pl/rysuj-pdf/" role="menuitem">Polski</a>
+        <a href="https://pdfree.io/tr/pdf-ciz/" role="menuitem">Türkçe</a>
+        <a href="https://pdfree.io/zh/pdf-huatu/" role="menuitem" aria-current="true">中文</a>
+      </div>
+    </details>
+    <button id="themeToggle" class="theme-toggle" aria-label="切换深色主题" title="切换深色主题" data-light-label="切换浅色主题" data-dark-label="切换深色主题"></button>
+  </nav>
+
+  <!-- processor.js compatibility nodes (required IDs, hidden) -->
+  <div  id="toast"         class="toast" hidden></div>
+  <div  id="progressBar"   hidden><div id="progressFill"></div></div>
+  <span id="progressLabel" hidden></span>
+  <div  id="successCard"   hidden><a id="downloadBtn" href="#"></a></div>
+  <button id="cancelBtn"   type="button" hidden></button>
+
+  <!-- ── Tool area ───────────────────────────────────────────── -->
+  <main id="toolArea">
+
+    <div id="preEditorArea" class="main-area">
+    <div class="tool-header">
+      <div class="tool-header-icon" aria-hidden="true">✏️</div>
+      <div class="tool-header-text">
+        <h1>在 PDF 上绘图、添加批注</h1>
+        <p>添加箭头、标记、高亮、文字和图形 — 无需上传，无需安装软件</p>
+      </div>
+    </div>
+
+    <!-- Drop zone (before file is loaded) -->
+    <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="将 PDF 拖放到此处，或选择文件">
+      <input id="fileInput" type="file" accept=".pdf" aria-hidden="true">
+      <span class="drop-icon" aria-hidden="true">📂</span>
+      <div class="drop-title">将 PDF 拖放到此处</div>
+      <div class="drop-sub">或点击选择文件</div>
+      <label class="drop-btn" id="chooseFilesBtn" for="fileInput">选择文件</label>
+      <!-- Hidden stubs required by check_dom.py -->
+      <ul   id="fileList"  hidden></ul>
+      <span id="fileCount" hidden></span>
+      <button id="mergeBtn" type="button" hidden></button>
+    </div>
+    </div><!-- /#preEditorArea -->
+
+    <!-- Floating text input — shown by text tool, hidden by default -->
+    <div id="textInputOverlay">
+      <div class="text-size-row">
+        <button type="button" class="text-size-btn" id="textSizeDown" title="缩小" aria-label="缩小字号">A−</button>
+        <span id="textSizeLabel" aria-live="polite">16px</span>
+        <button type="button" class="text-size-btn" id="textSizeUp"   title="放大"  aria-label="放大字号">A+</button>
+      </div>
+      <textarea id="floatingTextInput" rows="3" placeholder="输入文字…" aria-label="文字输入"
+        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <p class="text-input-hint">Enter — 换行 · Ctrl+Enter — 确定</p>
+      <div class="text-input-actions">
+        <button type="button" id="textInputCancel">取消</button>
+        <button type="button" id="textInputOk">OK</button>
+      </div>
+    </div>
+
+    <!-- Text selection toolbar — shown on long-press of existing text annotation -->
+    <div id="textSelectToolbar" role="toolbar" aria-label="文字批注选项">
+      <input  type="color" id="selColorPicker" title="更改颜色" aria-label="文字颜色">
+      <div class="sel-sep" aria-hidden="true"></div>
+      <button type="button" class="sel-btn" id="selSizeDown" title="缩小" aria-label="缩小文字">A−</button>
+      <button type="button" class="sel-btn" id="selSizeUp"   title="放大"  aria-label="放大文字">A+</button>
+      <div class="sel-sep" aria-hidden="true"></div>
+      <button type="button" class="sel-btn" id="selDelete" title="删除" aria-label="删除文字"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg></button>
+    </div>
+
+    <!-- Highlight selection toolbar — shown on tap of existing highlight annotation -->
+    <div id="hlSelectToolbar" role="toolbar" aria-label="高亮选项">
+      <input  type="color" id="hlColorPicker" value="#facc15" title="更改颜色" aria-label="高亮颜色">
+      <div class="sel-sep" aria-hidden="true"></div>
+      <button type="button" class="sel-btn" id="hlDelete" title="删除" aria-label="删除高亮"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg></button>
+    </div>
+
+    <!-- Mobile text sheet — bottom sheet for text tool on touch devices.
+         Desktop uses #textInputOverlay (floating, position:fixed).
+         JS picks via _isTouchDevice(); both elements always present in DOM. -->
+    <div id="mtsBackdrop" hidden></div>
+    <div id="mobileTextSheet" hidden role="dialog" aria-label="文字批注">
+      <div class="mts-bar" aria-hidden="true"></div>
+      <div class="mts-header"><span id="mtsTitle">添加文字</span></div>
+      <textarea id="mtsTextarea" rows="3" placeholder="输入文字…" aria-label="文字输入"
+        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="mts-controls">
+        <button type="button" class="mts-size-btn" id="mtsSizeDown" aria-label="缩小字号">A−</button>
+        <span   id="mtsSizeLabel" aria-live="polite">16px</span>
+        <button type="button" class="mts-size-btn" id="mtsSizeUp"   aria-label="放大字号">A+</button>
+        <input  type="color" id="mtsColor" aria-label="文字颜色">
+        <button type="button" id="mtsDelete" class="mts-delete-btn" hidden aria-label="删除批注">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg>
+        </button>
+      </div>
+      <div class="mts-actions">
+        <button type="button" id="mtsCancel">取消</button>
+        <button type="button" id="mtsOk">添加</button>
+      </div>
+    </div>
+
+    <!-- Editor (revealed by drawUI.js after file loads) -->
+    <div id="editorShell" hidden>
+
+      <!-- Toolbar -->
+      <aside id="drawToolbar" aria-label="绘图工具">
+        <!-- Primary: most-used tools and actions — always visible on mobile -->
+        <div class="toolbar-row primary-tools">
+          <button type="button" class="tool-btn" id="btnPen"   data-draw-tool="pen"   title="画笔"    aria-label="画笔"    aria-pressed="true" >✏️</button>
+          <button type="button" class="tool-btn" id="btnErase" data-draw-tool="erase" title="橡皮擦" aria-label="橡皮擦"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8.086 2.207a2 2 0 0 1 2.828 0l3.879 3.879a2 2 0 0 1 0 2.828l-5.5 5.5A2 2 0 0 1 7.879 15H5.12a2 2 0 0 1-1.414-.586l-2.5-2.5a2 2 0 0 1 0-2.828zm.66 11.34L3.453 8.254 1.914 9.793a1 1 0 0 0 0 1.414l2.5 2.5a1 1 0 0 0 .707.293H7.88a1 1 0 0 0 .707-.293z"/></svg></button>
+          <input  type="color" id="colorPicker" value="#e53e3e" title="线条颜色" aria-label="线条颜色">
+          <button type="button" class="tool-btn" id="btnUndo"  title="撤销 (Ctrl+Z)"   aria-label="撤销">↩</button>
+          <button type="button" class="tool-btn" id="btnRedo"  title="重做 (Ctrl+Y)"   aria-label="重做">↪</button>
+          <button type="button" class="tool-btn" id="btnClear" title="清除本页" aria-label="清除页面">🗑️</button>
+        </div>
+        <hr class="toolbar-sep">
+        <!-- Secondary: shape and annotation tools -->
+        <div class="toolbar-row secondary-tools">
+          <button type="button" class="tool-btn" id="btnMarker"    data-draw-tool="marker"    title="记号笔"    aria-label="记号笔"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 15 L15 3" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></button>
+          <button type="button" class="tool-btn" id="btnArrow"     data-draw-tool="arrow"     title="箭头"     aria-label="箭头"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><line x1="3" y1="15" x2="13" y2="5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><polygon points="13,5 7,5 13,11"/></svg></button>
+          <button type="button" class="tool-btn" id="btnLine"      data-draw-tool="line"      title="直线"      aria-label="直线">╱</button>
+          <button type="button" class="tool-btn" id="btnRect"      data-draw-tool="rect"      title="矩形" aria-label="矩形">□</button>
+          <button type="button" class="tool-btn" id="btnOval"      data-draw-tool="oval"      title="椭圆"      aria-label="椭圆">○</button>
+          <button type="button" class="tool-btn" id="btnText"      data-draw-tool="text"      title="文字"      aria-label="文字">T</button>
+          <button type="button" class="tool-btn" id="btnHighlight" data-draw-tool="highlight" title="高亮" aria-label="高亮">🖍️</button>
+          <button type="button" class="tool-btn" id="btnLasso" data-draw-tool="lasso" title="选择" aria-label="选择" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.7c3.6 0 6.3 2.1 6.3 5.1 0 2.8-2.5 5.1-5.6 5.1-.6 0-1 .5-.8 1 .3.7-.2 1.4-.9 1.4-3 0-5.2-2.2-5.2-4.9C1.8 5.9 4.4 1.7 8 1.7z" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2.3 2"/><circle cx="3.6" cy="13.2" r="1.1" fill="currentColor"/></svg></button>
+          <button type="button" class="tool-btn" id="btnImage" data-draw-tool="image" title="图片" aria-label="图片" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="5.5" cy="6" r="1.3" stroke="currentColor" stroke-width="1.3"/><path d="M2 11.5l3.5-3.5c.4-.4 1-.4 1.4 0L9 10.2l1.6-1.6c.4-.4 1-.4 1.4 0l2 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <input type="file" id="signatureImageInput" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <hr class="toolbar-sep">
+        <!-- Settings: stroke width and eyedropper -->
+        <div class="toolbar-row settings-tools">
+          <button type="button" class="tool-btn" id="btnEye" data-draw-tool="eye" title="选择颜色" aria-label="选择颜色"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.354.646a1.207 1.207 0 0 0-1.708 0L8.5 3.793l-.646-.647a.5.5 0 1 0-.708.708L8.293 5l-7.146 7.146A.5.5 0 0 0 1 12.5v1.793l-.854.853a.5.5 0 1 0 .708.707L1.707 15H3.5a.5.5 0 0 0 .354-.146L11 7.707l1.146 1.147a.5.5 0 0 0 .708-.708l-.647-.646 3.147-3.146a1.207 1.207 0 0 0 0-1.708z"/></svg></button>
+          <input  type="range" id="widthSlider" min="1" max="20" value="3" title="线条粗细" aria-label="线条粗细">
+        </div>
+      </aside>
+
+      <!-- canvas-col: flex:1, position:relative, min-width:0 prevents flex overflow -->
+      <div class="canvas-col">
+
+        <div id="canvasArea">
+          <div id="canvasWrap">
+            <canvas id="pdfCanvas"></canvas>
+            <canvas id="drawCanvas" data-draw-tool="pen"></canvas>
+            <div    id="canvasLoading">正在加载 PDF…</div>
+          </div>
+          <nav id="pageNav" aria-label="PDF 页面导航">
+            <button type="button" class="nav-btn" id="btnPrev" title="上一页" disabled>‹</button>
+            <span   id="pageLabel">1 / 1</span>
+            <button type="button" class="nav-btn" id="btnNext" title="下一页"     disabled>›</button>
+          </nav>
+        </div>
+
+        <!-- FAB stack: fixed on mobile, footer on desktop.
+             Outside #canvasArea → position:fixed bypasses contain:layout.
+             pointer-events:none on wrapper — only child buttons receive touch. -->
+        <div id="fabStack">
+          <button type="button" id="fabUp" aria-label="向上滚动" title="向上滚动">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+              <path fill-rule="evenodd" d="M7.646 4.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 5.707l-5.646 5.647a.5.5 0 0 1-.708-.708z"/>
+            </svg>
+          </button>
+          <button type="button" id="fabDown" aria-label="向下滚动" title="向下滚动">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+              <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+            </svg>
+          </button>
+          <button type="button" id="downloadPdfBtn" disabled>✏️ 下载已批注的 PDF</button>
+        </div>
+
+      </div><!-- /.canvas-col -->
+
+    </div><!-- /editorShell -->
+  </main>
+
+  <!-- SEO article -->
+  <section class="seo-article" aria-labelledby="seoArticleTitle">
+    <div class="seo-article__inner">
+      <h2 id="seoArticleTitle" style="font-size:28px; color:var(--text); margin:0 0 20px; font-weight:700;">在线 PDF 绘图 — 免费给 PDF 添加批注</h2>
+      <p>使用 PDFree，可直接在浏览器中给 PDF 添加批注 — 箭头、文字、图形和手绘线条。无需上传，无需服务器，无需注册。</p>
+
+      <h3 style="font-size:20px; color:var(--text); margin:32px 0 16px; font-weight:600;">常见问题</h3>
+      <dl class="seo-faq">
+        <dt>文件会上传到服务器吗？</dt>
+        <dd>不会。PDFree 完全在浏览器中处理所有文件，文档不会离开您的设备。</dd>
+        <dt>文件大小或页数有限制吗？</dt>
+        <dd>页数和文件大小没有固定上限。所有处理都在您的设备上进行，因此非常大的文件在电脑上会比在旧手机上处理得更快。</dd>
+      </dl>
+    </div>
+  </section>
+
+  <footer>
+    PDFree · <strong>所有处理 100% 在浏览器中完成</strong> · <strong>不会上传</strong><br>
+    <span style="color:var(--green)">🔒</span> 文档不会离开您的设备 &nbsp;·&nbsp;
+    <span style="color:var(--green)">♥</span> 对所有人永久免费<br>
+    <span style="font-size:11px;margin-top:8px;display:inline-block;color:var(--text3)">
+      开源（许可证：
+      <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener" style="color:var(--green)">GNU AGPLv3</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/mahmudovbahrom555-lab/pdfree33" target="_blank" rel="noopener" style="color:var(--green)">在 GitHub 上查看源代码</a>
+    </span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="../../js/locales/zh-CN.js"></script>
+  <!-- tool detected via body data-tool attr — no inline script needed -->
+  <script type="module" src="../../js/app.js"></script>
+<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "5cbef445bc6d4370af5d5ad3d9633534"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
