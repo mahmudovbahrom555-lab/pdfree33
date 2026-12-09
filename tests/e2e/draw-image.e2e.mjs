@@ -14,6 +14,7 @@
 import { chromium } from 'playwright';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { PDFDocument } from 'pdf-lib';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE_URL = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
@@ -99,6 +100,42 @@ try {
     const r = await pasteAndRead('signature');
     if (!r) throw new Error('nothing was placed');
     if (r.transparent < 0.8) throw new Error(JSON.stringify(r));
+  });
+
+  // Draw on PDF in Chinese (2026-12-09): 107 tool opens a month from China
+  // landed on the English page — there was none. The page speaks Chinese and
+  // the tool works the same: a pasted signature, an annotated PDF out.
+  await test('the Chinese page /zh/pdf-huatu/: Chinese interface, a pasted signature, the annotated PDF keeps its 5 pages', async () => {
+    const zh = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+    try {
+      await zh.addInitScript(() => {
+        const orig = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = b => { if (b instanceof Blob && b.type === 'application/pdf') window.__pdf = b; return orig(b); };
+      });
+      await zh.goto(BASE_URL + '/zh/pdf-huatu/', { waitUntil: 'load' });
+      const head = await zh.evaluate(() => ({ lang: document.documentElement.lang, h1: document.querySelector('h1')?.textContent || '', btn: document.querySelector('#downloadPdfBtn')?.textContent || '', draw: document.querySelector('nav [data-tool="draw-pdf"]')?.getAttribute('href') }));
+      if (head.lang !== 'zh-CN' || !/批注|绘图/.test(head.h1) || !/下载/.test(head.btn) || head.draw !== '/zh/pdf-huatu/') throw new Error(JSON.stringify(head));
+      await zh.setInputFiles('#fileInput', path.join(__dirname, '..', 'fixtures', 'nup', 'five-pages.pdf'));
+      await zh.evaluate(async () => {
+        const ui = await import('/js/drawUI.js');
+        for (let i = 0; i < 300 && !ui.getPageCount(); i++) await new Promise(r => setTimeout(r, 100));
+        if (!ui.getPageCount()) throw new Error('the PDF never opened');
+        const c = document.createElement('canvas'); c.width = 200; c.height = 120;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 200, 120);
+        g.strokeStyle = '#1a237e'; g.lineWidth = 5; g.beginPath(); g.moveTo(20, 80); g.bezierCurveTo(60, 10, 120, 110, 180, 40); g.stroke();
+        const dt = new DataTransfer();
+        dt.items.add(new File([await new Promise(r => c.toBlob(r, 'image/png'))], 'sig.png', { type: 'image/png' }));
+        document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        for (let i = 0; i < 40 && !ui.getEffectiveCommands().some(x => x.type === 'image'); i++) await new Promise(r => setTimeout(r, 100));
+        if (!ui.getEffectiveCommands().some(x => x.type === 'image')) throw new Error('nothing was placed');
+      });
+      await zh.waitForFunction(() => !document.querySelector('#downloadPdfBtn').disabled, null, { timeout: 15000 });
+      await zh.click('#downloadPdfBtn');
+      await zh.waitForFunction(() => window.__pdf, null, { timeout: 60000 });
+      const bytes = Buffer.from(await zh.evaluate(async () => [...new Uint8Array(await window.__pdf.arrayBuffer())]));
+      const pages = (await PDFDocument.load(bytes)).getPageCount();
+      if (pages !== 5) throw new Error(`${pages} pages in the annotated PDF`);
+    } finally { await zh.context().close(); }
   });
 } finally {
   await browser.close();
