@@ -267,6 +267,7 @@ window.PDFREE_LOCALE = {
   file_choose_again: "Yeniden seç",
   err_file_unreadable_marked: "\"{name}\" okunamıyor — listede yeniden seçin (diğer dosyalar kalır).",
   err_worker_load: "Araç başlatılamadı — kodu yüklenmeden bağlantı kesildi. İnternet bağlantınızı kontrol edip düğmeye yeniden basın; dosyalarınız hâlâ burada.",
+  err_reload_needed: "Bu sayfanın PDF okuyucusu çalışmayı durdurdu. Sayfayı yenilemek için buraya dokunun, ardından dosyanızı yeniden seçin.",
   err_unlock_wrong_password: 'Parola yanlış. Lütfen tekrar deneyin.',
   err_unlock_failed: "Bu PDF'nin kilidi burada açılamadı ve sorun parolada değil. Yeniden deneyin; tekrar olursa sayfayı yenileyin.",
   err_docx_legacy_or_encrypted: 'Bu dosya parola korumalı görünüyor veya .docx yerine eski .doc biçiminde. Word→PDF, şifrelenmemiş, modern bir .docx dosyası gerektirir — Word\'de parolayı kaldırın (Dosya → Bilgi → Belgeyi Koru) veya Dosya → Farklı Kaydet → Word Belgesi (.docx) kullanın, ardından tekrar deneyin.',

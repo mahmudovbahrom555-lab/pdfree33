@@ -11,7 +11,7 @@ import { t, tp } from './i18n.js';
 import { setProgress, hideProgress, setButtonProcessing, setButtonReady,
          showCancelBtn, hideCancelBtn, showToast, startLongOpHint, clearLongOpHint } from './ui.js';
 import { selectedFiles, setFilesLocked, renderList, markUnreadable, removeFile } from './files.js';
-import { trackToolError, trackBatchStart, trackBatchSuccess, trackRepair, trackFileUnreadable } from './analytics.js';
+import { trackToolError, trackBatchStart, trackBatchSuccess, trackRepair, trackFileUnreadable, trackToolNotice } from './analytics.js';
 import { TOOLS } from './config.js';
 import { maxFileMb, isLargeDevice, imageLanes } from './fileLimits.js';
 import { getRunner, getWorkerTool } from './toolRegistry.js';
@@ -8305,6 +8305,14 @@ function _handleError(tool, message, errorType = null) {
   ) {
     friendly   = t('err_out_of_memory');
     errorType  = 'out_of_memory';
+  } else if (/Setting up fake worker failed|Failed to fetch dynamically imported module|Cannot load script at/.test(message || '')) {
+    // pdf.js could not start its worker, and its main-thread fallback failed
+    // too: every later press fails the same way until the page is reloaded
+    // (a Chinese Android user pressed 8 times in a row after cancelling a
+    // 10–50 MB file, 2026-12-02; 4 sessions in 90 days, PDF→PowerPoint and
+    // PDF→Word). The tap reloads the page — the one thing that helps.
+    friendly   = t('err_reload_needed');
+    errorType  = 'pdfjs_worker_failed';
   } else if (message?.includes('Unexpected result')) {
     errorType  = 'worker_crash';
   } else if (message?.toLowerCase().includes('worker error') || message?.toLowerCase().includes('worker crash')) {
@@ -8351,6 +8359,14 @@ function _handleError(tool, message, errorType = null) {
       12000,
       () => _repairAndRetry(tool, { message: friendly, errorId }),
     );
+    return;
+  }
+  // pdf.js can't start again in this page: the tap reloads it (counted)
+  if (resolvedType === 'pdfjs_worker_failed') {
+    showToast(friendly + '  ' + t('error_id_label', { id: errorId }), 20000, () => {
+      trackToolNotice(tool, 'reload_after_worker_failed');
+      setTimeout(() => location.reload(), 150);   // the count leaves first (keepalive)
+    });
     return;
   }
   // Clickable toast: the moment of an actual failure is the highest-signal

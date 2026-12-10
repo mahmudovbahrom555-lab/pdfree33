@@ -268,6 +268,7 @@ window.PDFREE_LOCALE = {
   file_choose_again: "Chọn lại",
   err_file_unreadable_marked: "Không đọc được \"{name}\" — hãy chọn lại trong danh sách (các tệp khác vẫn giữ nguyên).",
   err_worker_load: "Công cụ không khởi động được — kết nối bị gián đoạn trước khi mã của nó tải xong. Hãy kiểm tra kết nối internet và nhấn nút lại; các tệp của bạn vẫn còn đây.",
+  err_reload_needed: "Trình đọc PDF của trang này đã ngừng hoạt động. Chạm vào đây để tải lại trang, rồi chọn lại tệp của bạn.",
   err_unlock_wrong_password: 'Mật khẩu không đúng. Vui lòng thử lại.',
   err_unlock_failed: 'Không thể mở khóa PDF này ở đây, và không phải do mật khẩu. Hãy thử lại; nếu vẫn xảy ra, hãy tải lại trang.',
   err_docx_legacy_or_encrypted: 'Tệp này có vẻ được bảo vệ bằng mật khẩu, hoặc ở định dạng .doc cũ thay vì .docx. Word→PDF cần một tệp .docx hiện đại, không mã hóa — trong Word, hãy gỡ mật khẩu (File → Info → Protect Document) hoặc dùng File → Save As → Word Document (.docx), rồi thử lại.',

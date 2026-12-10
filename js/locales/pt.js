@@ -267,6 +267,7 @@ window.PDFREE_LOCALE = {
   file_choose_again: "Escolher de novo",
   err_file_unreadable_marked: "Não é possível ler \"{name}\" — escolha-o de novo na lista (os outros arquivos continuam).",
   err_worker_load: "A ferramenta não conseguiu iniciar — a conexão caiu antes de o código terminar de carregar. Verifique sua conexão com a internet e pressione o botão de novo; seus arquivos continuam aqui.",
+  err_reload_needed: "O leitor de PDF desta página parou de funcionar. Toque aqui para recarregar a página e escolha o arquivo novamente.",
   err_unlock_wrong_password: 'A senha está incorreta. Tente novamente.',
   err_unlock_failed: 'Não foi possível desbloquear este PDF aqui, e não é a senha. Tente de novo; se acontecer outra vez, recarregue a página.',
   err_docx_legacy_or_encrypted: 'Este arquivo parece estar protegido por senha, ou está no formato antigo .doc em vez de .docx. O Word→PDF precisa de um arquivo .docx moderno e sem criptografia — no Word, remova a senha (Arquivo → Informações → Proteger Documento) ou use Arquivo → Salvar Como → Documento do Word (.docx) e tente novamente.',

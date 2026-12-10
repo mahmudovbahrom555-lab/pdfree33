@@ -126,6 +126,38 @@ try {
     if (error.errorType !== 'worker_load_failed') throw new Error(`type ${error.errorType}`);
     if (!/connection/i.test(error.message) || /Worker error/.test(error.message)) throw new Error(`message: ${error.message}`);
   });
+
+  // pdf.js whose worker can't start: its main-thread fallback fails too
+  // ("Setting up fake worker failed"), and every later press failed the same
+  // way until a reload — a Chinese Android user pressed 8 times (2026-12-02).
+  // Now the message says to reload, and the tap does (counted).
+  await test('pdf.js worker blocked: "reload the page" — the tap reloads it, counted; not the raw "fake worker" text', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const events = [];
+    await ctx.route('**/api/analytics', r => {
+      const d = JSON.parse(r.request().postData() || '{}');
+      if (d.event === 'Tool Error' || d.event === 'Tool Notice') events.push(d.props.error_type || d.props.notice);
+      return r.fulfill({ status: 204, body: '' });
+    });
+    await ctx.route(/pdf\.worker/, r => r.abort());
+    await ctx.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    try {
+      const page = await ctx.newPage();
+      await page.goto(BASE_URL + '/pdf-to-powerpoint/', { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', path.join(__dirname, '..', 'fixtures', 'pdf2ppt', 'slide.pdf'));
+      await page.waitForFunction(() => !document.querySelector('#mergeBtn').disabled, null, { timeout: 30000 });
+      await page.waitForTimeout(1000);
+      await page.click('#mergeBtn');
+      await page.waitForFunction(() => /reload/i.test(document.querySelector('#toast.show')?.textContent || ''), null, { timeout: 30000 });
+      const text = await page.locator('#toast').textContent();
+      if (/fake worker/i.test(text)) throw new Error(`raw text shown: ${text}`);
+      if (!events.includes('pdfjs_worker_failed')) throw new Error(`error counted as: ${events.join()}`);
+      const reloaded = page.waitForNavigation({ timeout: 10000 }).then(() => true, () => false);
+      await page.click('#toast');
+      if (!(await reloaded)) throw new Error('the tap did not reload the page');
+      if (!events.includes('reload_after_worker_failed')) throw new Error(`tap not counted: ${events.join()}`);
+    } finally { await ctx.close(); }
+  });
 } finally {
   await browser.close();
 }
