@@ -4157,30 +4157,39 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
 
 .fb-row {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
   padding: 12px 28px;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
 
+/* Full-size buttons (owner, 2026-12-10): they were 12 px grey text on a
+   ~30 px pill — below the 44 px tap target and easy to miss under a result */
 .fb-row-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
-  border-radius: 20px;
-  border: 1.5px solid var(--border);
-  background: transparent;
-  color: var(--text2);
-  font-size: 12px;
-  font-weight: 500;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 22px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
   font-family: var(--font-sans);
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, color 0.15s;
   white-space: nowrap;
 }
 .fb-row-btn:hover { background: var(--surface2); }
+/* on a phone the three share the row, each a wide target */
+@media (max-width: 480px) {
+  .fb-row { padding: 12px 16px; gap: 8px; }
+  .fb-row-btn { flex: 1 1 0; gap: 4px; padding: 8px 4px; font-size: 13px; white-space: normal; text-align: center; line-height: 1.25; word-break: keep-all; }
+}
 
 /* Known issues and fixes for this tool (/fixes/) — under the feedback row and in the tool's article */
 .fb-row-link {
