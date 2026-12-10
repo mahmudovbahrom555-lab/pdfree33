@@ -42,6 +42,7 @@
 import { detectTables, looksLikeProseNotData, looksLikeEnumeratedList } from './pdf2wordTables.js';
 import { pageIsRtl, linesInRegion } from './pdf2wordColumns.js';
 import { detectTableGrids, lineInGrid, gridRowsOfLines, gridHoldsTable } from './pdf2wordBorders.js';
+import { markTaggedHeadings } from './pdf2wordHeadings.js';
 import { applyDigitFix, markDrawnDigits } from './pdfDigitFix.js';
 import { BULLET_RE, NUMBERED_RE, LETTERED_RE, BOLD_FONT_NAME_RE, MONEY_TOKEN_RE,
          _visualRTLToLogical, rtlItemsAreVisual, reorderVisualRtlLine, toArabicBaseLetters, toUnifiedIdeographs, _splitCrossColumnLines, textLayerLooksBroken, joinSpacedItems, dropCjkGapSpaces, applyActualText, restoreDroppedSpaces, restoreGlyphOrder, joinSplitNumbers, dropOverprintedText, markLetterSpacing } from './textLayoutUtils.js';
@@ -766,7 +767,7 @@ export function _layerWantsOcr(layerText, opList, view) {
   return (letters <= 20 || codes >= letters) && _rasterCover(opList, view) >= 0.5;
 }
 
-export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCancelled = () => false, ocrPage = null, actualText = null, digitFix = null } = {}) {
+export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCancelled = () => false, ocrPage = null, actualText = null, digitFix = null, useTaggedHeadings = false } = {}) {
   const YTOL = 6;   // px — items within 6px on Y → same line (was 4; increased to group
                    //  characters with slight baseline variation, e.g. Cyrillic in some PDFs)
 
@@ -810,8 +811,9 @@ export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCance
     // page.commonObjs.get(fontName).name correctly gave
     // "CAAAAA+NotoSans-Bold" vs "DAAAAA+NotoSans-Regular").
     const upright = uprightMatrix(page);
+    const includeMarkedContent = !!actualText || useTaggedHeadings;
     const [content, borderGrids, opList] = await Promise.all([
-      page.getTextContent({ normalizeWhitespace: false, includeMarkedContent: !!actualText }),
+      page.getTextContent({ normalizeWhitespace: false, includeMarkedContent }),
       detectTableGrids(page, { paintedOnly: true, matrix: upright }).catch(() => []),
       page.getOperatorList().catch(() => {}),
     ]);
@@ -825,7 +827,7 @@ export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCance
     // a run of plain Arabic letters among presentation forms — and keep the
     // ligatures whole for toArabicBaseLetters, which decomposes them in order.
     if (content.items.some(_hasSplitLigature)) {
-      const raw = await page.getTextContent({ normalizeWhitespace: false, includeMarkedContent: !!actualText, disableNormalization: true }).catch(() => null);
+      const raw = await page.getTextContent({ normalizeWhitespace: false, includeMarkedContent, disableNormalization: true }).catch(() => null);
       if (raw && raw.items.length === content.items.length) {
         content.items.forEach((it, k) => { if (it.dir === 'rtl' && typeof raw.items[k].str === 'string') it.str = raw.items[k].str; });
       }
@@ -846,6 +848,11 @@ export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCance
     if (digitFix) {
       digits = await digitFix(p).catch(() => null);
       content.items = applyDigitFix(content.items, baseFontOf, digits?.fixes ?? null);
+    }
+    // The Word converter uses explicit heading roles for pages containing
+    // Han text. Resolve IDs before ActualText processing removes the markers.
+    if (useTaggedHeadings && content.items.some(i => /\p{Script=Han}/u.test(i.str ?? ''))) {
+      markTaggedHeadings(content.items, await page.getStructTree().catch(() => null));
     }
     // Right-to-left scripts, presentation forms, unmapped glyphs (\0) and
     // vowel marks: where Chrome and LibreOffice put the real letters in
@@ -938,6 +945,7 @@ export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCance
           italic:   /italic|oblique/.test(fam),
           fontFamily: _pptxSafeFontFace(_rawFontName(item.fontName), fam),
           ...(item.drawnDigits ? { drawnDigits: item.drawnDigits } : {}),
+          ...(item.taggedHeading ? { taggedHeading: item.taggedHeading } : {}),
         };
       });
 

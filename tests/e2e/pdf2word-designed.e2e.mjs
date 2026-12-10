@@ -34,7 +34,7 @@ async function test(name, fn) {
 const browser = await chromium.launch();
 
 // word/document.xml of the .docx PDF→Word makes of `pdf` (bytes)
-async function docxXml(pdf) {
+async function docxXml(pdf, slug = '/pdf-to-word/') {
   const ctx = await browser.newContext({ serviceWorkers: 'block' });
   try {
     const page = await ctx.newPage();
@@ -42,11 +42,11 @@ async function docxXml(pdf) {
       const orig = URL.createObjectURL.bind(URL);
       URL.createObjectURL = blob => { if (blob instanceof Blob) window.__blob = blob; return orig(blob); };
     });
-    await page.goto(`${BASE_URL}/pdf-to-word/`, { waitUntil: 'load' });
+    await page.goto(`${BASE_URL}${slug}`, { waitUntil: 'load' });
     await page.setInputFiles('#fileInput', { name: 'page.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf) });
     await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled
       && !/Analys/.test(document.querySelector('#toast')?.textContent || '')
-      && /Output mode/.test(document.querySelector('#pdf2wordOptions')?.textContent || ''), null, { timeout: 60000 });
+      && document.querySelector('#pdf2wordOptions input[name="p2wMode"]'), null, { timeout: 60000 });
     await page.evaluate(() => { window.__blob = null; });
     await page.click('#mergeBtn');
     await page.waitForFunction(() => window.__blob && /officedocument/.test(window.__blob.type), null, { timeout: 90000 });
@@ -243,6 +243,52 @@ await test('no offer the first time, nor for another file the second time', asyn
     if (offerSeen.join() !== '0,0') throw new Error(`offer after the runs: ${offerSeen.join()}`);
     if (notices.includes('layout_offer')) throw new Error('counted an offer that was not shown');
   } finally { await ctx.close(); }
+});
+
+await test('Chinese report keeps same-size H1 and H2 as editable Word headings when its PDF has tags', async () => {
+  const page = await browser.newPage();
+  const discover = `${BASE_URL}/chinese-heading-fixture.html`;
+  await page.route(discover, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html>
+    <html lang="zh-CN"><meta charset="utf-8"><title>验收报告</title><style>
+    @font-face { font-family: TestChinese; src: url('/js/vendor/noto/notosanssc-v40.ttf'); }
+    body { margin: 60px; font: normal 16px/1.5 TestChinese; }
+    h1, h2, h3, p { font: inherit; margin: 0 0 6px; }
+    .inline > * { display: inline; }
+    </style>
+    <p>本报告汇总本季度的业务安排和项目进度。各部门按照本报告要求提交材料。</p>
+    <h1>一、项目进度</h1>
+    <p>本季度按计划完成第一阶段的验收，后续工作以负责人签字确认的文件为准。</p>
+    <h2>（一）验收范围</h2>
+    <p>验收包括产品数量、金额及合同编号。所有项目均需留存完整记录。</p>
+    <div class="inline"><h3>附注</h3><p>：原始记录由负责人保管。</p></div>
+    </html>` }));
+  try {
+    await page.goto(discover);
+    await page.evaluate(() => document.fonts.ready.then(() => {
+      if (!document.fonts.check('16px TestChinese', '项目进度')) throw new Error('Chinese test font did not load');
+    }));
+    for (const tagged of [true, false]) {
+      const xml = await docxXml(await page.pdf({ format: 'A4', tagged }), '/zh/pdf-zhuan-word/');
+      const ps = paragraphs(xml);
+      const paragraphOf = (text) => {
+        const p = ps.find(p => textOf(p).includes(text));
+        if (!p) throw new Error(`Missing editable text: ${text}`);
+        return p;
+      };
+      const styleOf = p => p.match(/<w:pStyle w:val="([^"]+)"/)?.[1];
+      for (const text of ['本报告汇总', '本季度按计划', '验收包括', '附注', '原始记录']) {
+        if (styleOf(paragraphOf(text))?.startsWith('Heading')) throw new Error(`Prose became a heading: ${text}`);
+      }
+      for (const [text, style] of [['一、项目进度', 'Heading1'], ['（一）验收范围', 'Heading2']]) {
+        const paragraph = paragraphOf(text);
+        const actual = styleOf(paragraph);
+        if (actual !== (tagged ? style : undefined)) throw new Error(`Tagged=${tagged}: ${text} style ${actual}, expected ${tagged ? style : 'body'}`);
+        if (tagged && textOf(paragraph) !== text) throw new Error(`Heading shares a paragraph with other text: ${textOf(paragraph)}`);
+      }
+    }
+  } finally {
+    await page.close();
+  }
 });
 fs.rmSync(tmp, { recursive: true, force: true });
 

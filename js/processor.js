@@ -41,6 +41,7 @@ import { BULLET_RE, NUMBERED_RE, LETTERED_RE, BOLD_FONT_NAME_RE, MONEY_TOKEN_RE,
          lineEndsParagraph, lineRunsToEdge, endsSentence, continuesWrappedHeading, isContentsEntry } from './textLayoutUtils.js';
 import { _p2mdExtractText, _p2mdRender, _detectPageImages, browserCanvasFactory } from './pdf2mdCore.js';
 import { _p2wBuildPageData, uprightMatrix, uprightBox } from './pdf2readCore.js';
+import { taggedHeadingLevel } from './pdf2wordHeadings.js';
 import { createOcrLayer } from './pdf2wordOcr.js';
 import { createActualTextReader } from './pdfActualText.js';
 import { createDigitFixReader, loadDigitTemplates } from './pdfDigitFix.js';
@@ -3616,7 +3617,7 @@ async function _runBatch(tool, filesSnapshot, extraParams, signal) {
  * @returns {Promise<{ blob: Blob, atlasEri: object|null, confidence: object|null,
  *   effectivePages: number, totalPages: number }>}
  */
-export async function _buildPdf2WordDocxBlob(file, { mode = 'text', dpi = 150, stripMetadata = true, preserveNumericFields = false, onProgress, isCancelled } = {}) {
+export async function _buildPdf2WordDocxBlob(file, { mode = 'text', dpi = 150, stripMetadata = true, preserveNumericFields = false, useTaggedHeadings = false, onProgress, isCancelled } = {}) {
   onProgress?.(5, 'Loading libraries…');
 
   // JSZip with docx, before the work, not after it: loaded at the end, a
@@ -3690,6 +3691,7 @@ export async function _buildPdf2WordDocxBlob(file, { mode = 'text', dpi = 150, s
         ocrPage:     ocr.ocrPage,
         actualText:  createActualTextReader(pdfDoc),
         digitFix:    createDigitFixReader(pdfDoc, loadDigitTemplates),
+        useTaggedHeadings,
       }));
     } finally {
       await ocr.close();
@@ -3798,7 +3800,7 @@ async function _runPdf2Word(filesSnapshot, { mode = 'text', dpi = 150, stripMeta
   let result;
   try {
     result = await _buildPdf2WordDocxBlob(file, {
-      mode, dpi, stripMetadata,
+      mode, dpi, stripMetadata, useTaggedHeadings: true,
       onProgress:  (pct, label) => setProgress(pct, label),
       isCancelled: () => !isProcessing,
     });
@@ -6214,7 +6216,7 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
 
   // Flushes the buffered lines as a single Paragraph, then clears the buffer.
   // Called before tables, grids, and at end of each page's event loop.
-  const _flushPara = () => {
+  const _flushPara = (taggedLevel = 0) => {
     if (!_paraBuffer.length) return;
 
     // Suppress repeated watermark / header / footer lines (e.g. "CamScanner").
@@ -6234,12 +6236,12 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
     const maxSize = Math.max(..._paraBuffer.flatMap(ln => ln.items.map(i => i.fontSize)));
     const hasRtl  = _paraBuffer.some(ln => ln.rtl);
 
-    let heading;
+    let heading = taggedLevel ? HeadingLevel[`HEADING_${taggedLevel}`] : undefined;
     // Only promote to heading if the total text is long enough to be a real
     // heading. CamScanner OCR noise ("EE", "cs]") sometimes carries a large
     // fontSize on a 1–3 character fragment — that should stay as body text.
     const allTextTrimmed = allText.replace(/\s+/g, '');
-    if (allTextTrimmed.length > 3) {
+    if (!heading && allTextTrimmed.length > 3) {
       if      (maxSize >= median * 2.2) heading = HeadingLevel.HEADING_1;
       else if (maxSize >= median * 1.7) heading = HeadingLevel.HEADING_2;
       else if (maxSize >= h3Threshold(_paraBuffer[0])) heading = HeadingLevel.HEADING_3;
@@ -6603,6 +6605,14 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
           if ((lineIdx < 3 || lineIdx >= lines.length - 3) && !lineToTable.has(lineIdx)) {
             const raw = ln.items.map(i => i.str).join('').trim();
             if (_repeatPatternSet.has(_normDigits(_normWatermark(raw)))) continue;
+          }
+
+          const taggedLevel = taggedHeadingLevel(ln.items);
+          if (taggedLevel) {
+            _flushPara();
+            _paraBuffer.push(ln);
+            _flushPara(taggedLevel);
+            continue;
           }
 
           const maxFont = Math.max(...ln.items.map(i => i.fontSize));
