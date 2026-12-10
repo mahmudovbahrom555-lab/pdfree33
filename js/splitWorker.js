@@ -380,6 +380,39 @@ function _pruneUnreachable(doc) {
   }
 }
 
+// A document as PDFDocument.load() would give it again, made from one already
+// parsed: each output page used to parse the whole file anew, and a 155 MB
+// 660-page book took ~34 min that way (3.1 s a parse) — 20 % of the >50 MB
+// splits never got a file (2026-12-10). Dictionaries and arrays are copied all
+// the way down, since what follows edits them in place (removePage, the bookmark
+// filter, _pruneUnreachable cutting references to other pages); stream bytes,
+// which nothing edits, are shared. Same object numbers, so the same file.
+function _copyDoc(src) {
+  const { PDFDocument, PDFContext, PDFDict, PDFArray, PDFRawStream, PDFPageLeaf } = PDFLib;
+  const ctx = PDFContext.create();
+  ctx.header = src.context.header;
+  const copy = obj => {
+    if (obj instanceof PDFDict) {
+      const map = new Map();
+      for (const [key, value] of obj.entries()) map.set(key, copy(value));
+      return obj instanceof PDFPageLeaf
+        ? PDFPageLeaf.fromMapWithContext(map, ctx, obj.autoNormalizeCTM)
+        : obj.constructor.fromMapWithContext(map, ctx);
+    }
+    if (obj instanceof PDFArray) {
+      const array = PDFArray.withContext(ctx);
+      for (let i = 0; i < obj.size(); i++) array.push(copy(obj.get(i)));
+      return array;
+    }
+    if (obj instanceof PDFRawStream) return PDFRawStream.of(copy(obj.dict), obj.contents);
+    return obj;   // names, numbers, strings, refs, null: never edited
+  };
+  for (const [ref, obj] of src.context.enumerateIndirectObjects()) ctx.assign(ref, copy(obj));
+  ctx.largestObjectNumber = src.context.largestObjectNumber;
+  ctx.trailerInfo = { ...src.context.trailerInfo };
+  return new PDFDocument(ctx, true, true);   // load()'s own steps: ignoreEncryption, updateMetadata
+}
+
 // ── Split handler ────────────────────────────────────────────────────
 // 'single' branch is a verbatim copy of worker.js:630-685 (unchanged wire
 // shape). 'separate' branch is worker.js:693-716's same per-page algorithm,
@@ -390,9 +423,9 @@ function _pruneUnreachable(doc) {
 async function handleSplit(fileBuffer, options) {
   const { PDFDocument } = PDFLib;
 
-  // Measure page count before consuming fileBuffer in any load call.
-  // We peek via a temporary load; fileBuffer itself is not detached by pdf-lib.
-  const peekDoc   = await PDFDocument.load(fileBuffer, { ignoreEncryption: true });
+  // Parsed once; every output is a _copyDoc() of it. Not updated itself
+  // (updateMetadata: false) — each copy gets its own dates, as a fresh load did.
+  const peekDoc   = await PDFDocument.load(fileBuffer, { ignoreEncryption: true, updateMetadata: false });
   // AES-encrypted PDFs load without throwing (ignoreEncryption bypasses the header check)
   // but their content streams remain encrypted → saved output has white/blank pages.
   if (peekDoc.context.trailerInfo?.Encrypt) throw new Error('pdf-aes-encrypted');
@@ -410,7 +443,7 @@ async function handleSplit(fileBuffer, options) {
     // referenced at the /Pages node level), producing blank pages for many PDFs.
     // removePage() operates within the same document context so all inherited
     // resources remain reachable by the kept pages.
-    const srcDoc = await PDFDocument.load(fileBuffer, { ignoreEncryption: true });
+    const srcDoc = _copyDoc(peekDoc);
     // removePage() finds pages by /Count — a wrong one fails it (SPLIT-37EA)
     self.fixPageTreeCounts(srcDoc);
     if (options.removeWatermarks) _removeWatermarks(srcDoc);
@@ -467,12 +500,11 @@ async function handleSplit(fileBuffer, options) {
   } else {
     // ── Split: each selected page → individual PDF, streamed back one at a
     // time (the fix — see this file's header comment). Same resource-
-    // preservation approach as 'single': load a fresh doc per page and
-    // remove all others. fileBuffer is not detached by pdf-lib loads, so
-    // multiple loads from the same ArrayBuffer are safe.
+    // preservation approach as 'single': a fresh copy of the doc per page
+    // (_copyDoc, not a re-parse) with all other pages removed.
     for (let i = 0; i < pages.length; i++) {
       const pageNum = pages[i];
-      const pageDoc = await PDFDocument.load(fileBuffer, { ignoreEncryption: true });
+      const pageDoc = _copyDoc(peekDoc);
       self.fixPageTreeCounts(pageDoc);     // as in 'single' (SPLIT-37EA)
       if (options.removeWatermarks) _removeWatermarks(pageDoc);
       // Captured BEFORE removePage() — pdf-lib's getPages() is backed by a

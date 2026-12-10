@@ -239,6 +239,26 @@ await test('separate mode: \'page\' messages arrive in ascending index order', a
   expect(pages.every(p => p.total === 3)).toBeTruthy();
 });
 
+// A parse a page made a 155 MB 660-page book take ~34 min (2026-12-10).
+await test('the file is parsed once, not once per page (separate and single mode)', async () => {
+  let loads = 0;
+  class CountingDocument extends PDFLib.PDFDocument {
+    static load(...args) { loads++; return super.load(...args); }
+  }
+  global.PDFLib = { ...PDFLib, PDFDocument: CountingDocument };
+  try {
+    await handleSplit(normal3(), { pages: [1, 2, 3], mode: 'separate' });
+    expect(loads).toBe(1);
+    await handleSplit(normal3(), { pages: [3, 1], mode: 'single' });
+    expect(loads).toBe(2);
+  } finally {
+    global.PDFLib = PDFLib;
+  }
+  const got = [];
+  for (const m of pageMsgs()) got.push((await PDFLib.PDFDocument.load(m.buffer)).getPageCount());
+  expect(got.join()).toBe('1,1,1');
+});
+
 await test('separate mode: each per-page split of a bookmarked PDF keeps ONLY that page\'s own bookmark', async () => {
   const { PDFDocument } = PDFLib;
   await handleSplit(bookmarked3(), { pages: [1, 2, 3], mode: 'separate' });
