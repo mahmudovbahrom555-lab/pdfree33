@@ -268,6 +268,7 @@ window.PDFREE_LOCALE = {
   file_choose_again: "Pilih lagi",
   err_file_unreadable_marked: "\"{name}\" tidak bisa dibaca — pilih lagi di daftar (file lain tetap ada).",
   err_worker_load: "Alat tidak dapat dimulai — koneksi terputus sebelum kodenya selesai dimuat. Periksa koneksi internet Anda lalu tekan tombolnya lagi; file Anda masih ada di sini.",
+  err_reload_needed: "Pembaca PDF di halaman ini berhenti bekerja. Ketuk di sini untuk memuat ulang halaman, lalu pilih file Anda lagi.",
   err_unlock_wrong_password: 'Kata sandi salah. Silakan coba lagi.',
   err_unlock_failed: 'PDF ini tidak bisa dibuka kuncinya di sini, dan bukan karena kata sandinya. Coba lagi; jika terjadi lagi, muat ulang halaman.',
   err_docx_legacy_or_encrypted: 'File ini tampaknya dilindungi kata sandi, atau menggunakan format lama .doc, bukan .docx. Word→PDF memerlukan file .docx modern yang tidak terenkripsi — di Word, hapus kata sandi (File → Info → Lindungi Dokumen) atau gunakan File → Simpan Sebagai → Dokumen Word (.docx), lalu coba lagi.',

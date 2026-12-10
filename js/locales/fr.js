@@ -267,6 +267,7 @@ window.PDFREE_LOCALE = {
   file_choose_again: "Le choisir à nouveau",
   err_file_unreadable_marked: "« {name} » est illisible — choisissez-le à nouveau dans la liste (les autres fichiers restent).",
   err_worker_load: "L'outil n'a pas pu démarrer : la connexion a été coupée avant la fin du chargement de son code. Vérifiez votre connexion Internet et appuyez de nouveau sur le bouton ; vos fichiers sont toujours là.",
+  err_reload_needed: "Le lecteur PDF de cette page ne fonctionne plus. Touchez ici pour recharger la page, puis choisissez à nouveau votre fichier.",
   err_unlock_wrong_password: 'Le mot de passe est incorrect. Veuillez réessayer.',
   err_unlock_failed: "Ce PDF n'a pas pu être déverrouillé ici, et ce n'est pas le mot de passe. Réessayez ; si cela se reproduit, rechargez la page.",
   err_docx_legacy_or_encrypted: 'Ce fichier semble protégé par mot de passe, ou il est dans l\'ancien format .doc plutôt que .docx. Word→PDF nécessite un fichier .docx moderne et non chiffré — dans Word, retirez le mot de passe (Fichier → Informations → Protéger le document) ou utilisez Fichier → Enregistrer sous → Document Word (.docx), puis réessayez.',

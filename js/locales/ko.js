@@ -269,6 +269,7 @@ window.PDFREE_LOCALE = {
   file_choose_again: "다시 선택",
   err_file_unreadable_marked: "\"{name}\"을(를) 읽을 수 없습니다. 목록에서 다시 선택하세요(다른 파일은 그대로 유지됩니다).",
   err_worker_load: "도구를 시작할 수 없습니다 — 코드를 불러오는 중에 연결이 끊겼습니다. 인터넷 연결을 확인하고 버튼을 다시 누르세요. 파일은 그대로 남아 있습니다.",
+  err_reload_needed: "이 페이지의 PDF 리더가 작동을 멈췄습니다. 여기를 눌러 페이지를 새로 고친 뒤 파일을 다시 선택하세요.",
   err_unlock_wrong_password: '비밀번호가 올바르지 않습니다. 다시 시도하세요.',
   err_unlock_failed: '여기서 이 PDF의 잠금을 해제하지 못했습니다. 비밀번호 문제는 아닙니다. 다시 시도해 보세요. 다시 발생하면 페이지를 새로 고치세요.',
   err_docx_legacy_or_encrypted: '이 파일은 암호로 보호되어 있거나 .docx가 아닌 이전 .doc 형식인 것 같습니다. Word→PDF는 암호화되지 않은 최신 .docx 파일이 필요합니다. Word에서 암호를 제거하거나(파일 → 정보 → 문서 보호) 파일 → 다른 이름으로 저장 → Word 문서(.docx)로 저장한 후 다시 시도하세요.',
