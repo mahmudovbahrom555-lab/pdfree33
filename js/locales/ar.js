@@ -272,6 +272,8 @@ window.PDFREE_LOCALE = {
   file_unreadable_badge: "تتعذّر قراءته",
   j2p_remove_image: "إزالة {name}",
   merge_rotate_file: "تدوير {name} بمقدار 90°",
+  merge_pages_show: "الصفحات",
+  merge_rotate_page: "تدوير الصفحة {n} بمقدار 90°",
   merge_add_one_more: "أضف ملف PDF آخر للدمج.",
   file_choose_again: "اختره مجددًا",
   err_file_unreadable_marked: "تتعذّر قراءة «{name}» — اختره مجددًا في القائمة (تبقى الملفات الأخرى كما هي).",

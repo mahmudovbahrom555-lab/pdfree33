@@ -276,6 +276,40 @@ body[data-tool="quickEdit"] .file-item-info { flex: 1; }
 .file-item-rot:hover:not(:disabled) { background: var(--surface2); }
 .file-item-rot--on { color: var(--green-text); border-color: var(--green); font-weight: 600; }
 .file-item-rot:disabled { opacity: 0.5; cursor: default; }
+/* Merge: a file's pages, to turn single ones (mergePagesUI.js) — a strip under the row */
+.file-item:has(.mpages) { flex-wrap: wrap; }
+.file-item:has(.mpages) .file-item-info { flex: 1 1 0; }   /* the row's buttons stay on its first line */
+.file-item-pages {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 28px; margin-top: 2px; padding: 0 8px 0 0;
+  background: transparent; border: none; cursor: pointer;
+  color: var(--green-text); font: 600 13px var(--font-sans);
+  white-space: nowrap;
+}
+.file-item-pages:disabled { opacity: 0.5; cursor: default; }
+.mpages {
+  flex-basis: 100%;
+  display: flex; gap: 8px;
+  overflow-x: auto;
+  padding: 8px 2px 4px;
+  overscroll-behavior-x: contain;
+}
+.mpage {
+  flex: 0 0 auto;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 4px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface);
+  cursor: pointer; color: var(--text2); font: 12px var(--font-sans);
+}
+.mpage:hover { background: var(--surface2); }
+.mpage--on { border-color: var(--green); color: var(--green-text); font-weight: 600; }
+.mpage__img {
+  width: 64px; height: 64px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface2); border-radius: 4px; overflow: hidden;
+}
+.mpage__img img { max-width: 64px; max-height: 64px; transition: transform var(--transition-fast); pointer-events: none; }
+.mpage__num { white-space: nowrap; line-height: 1.2; }
 .file-item-batch-status {
   font-size: 13px;
   line-height: 1;

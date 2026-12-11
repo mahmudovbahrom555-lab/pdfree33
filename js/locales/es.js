@@ -264,6 +264,8 @@ window.PDFREE_LOCALE = {
   file_unreadable_badge: "no se puede leer",
   j2p_remove_image: "Quitar {name}",
   merge_rotate_file: "Girar {name} 90°",
+  merge_pages_show: "Páginas",
+  merge_rotate_page: "Girar la página {n} 90°",
   merge_add_one_more: "Añade otro PDF para combinar los archivos.",
   file_choose_again: "Elegirlo de nuevo",
   err_file_unreadable_marked: "No se puede leer «{name}»: elígelo de nuevo en la lista (los demás archivos se mantienen).",

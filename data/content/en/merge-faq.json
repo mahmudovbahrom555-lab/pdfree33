@@ -105,10 +105,10 @@
   },
   {
     "@type": "Question",
-    "name": "Can I rotate a file that's sideways before merging?",
+    "name": "Can I rotate a file or single pages before merging?",
     "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. Each file in the list has a ↻ button: every press turns all of that file's pages a quarter turn clockwise (90°, 180°, 270°, then back to upright), and the button shows the angle. Only the merged PDF is affected — your original file isn't changed. To turn single pages rather than a whole file, use Rotate PDF or Organize PDF."
+      "text": "Yes. Each file in the list has a ↻ button: every press turns all of that file's pages a quarter turn clockwise (90°, 180°, 270°, then back to upright), and the button shows the angle. Only the merged PDF is affected — your original file isn't changed. To turn only some pages, press Pages under the file: its pages appear as small pictures, and each tap on one turns just that page a quarter turn."
     }
   }
 ]

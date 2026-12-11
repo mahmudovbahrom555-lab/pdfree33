@@ -266,6 +266,8 @@ window.PDFREE_LOCALE = {
   file_unreadable_badge: "읽을 수 없음",
   j2p_remove_image: "{name} 삭제",
   merge_rotate_file: "{name} 90° 회전",
+  merge_pages_show: "페이지",
+  merge_rotate_page: "{n}페이지 90° 회전",
   merge_add_one_more: "병합하려면 PDF를 하나 더 추가하세요.",
   file_choose_again: "다시 선택",
   err_file_unreadable_marked: "\"{name}\"을(를) 읽을 수 없습니다. 목록에서 다시 선택하세요(다른 파일은 그대로 유지됩니다).",

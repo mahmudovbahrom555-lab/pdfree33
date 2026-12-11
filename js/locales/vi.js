@@ -265,6 +265,8 @@ window.PDFREE_LOCALE = {
   file_unreadable_badge: "không đọc được",
   j2p_remove_image: "Xóa {name}",
   merge_rotate_file: "Xoay {name} 90°",
+  merge_pages_show: "Trang",
+  merge_rotate_page: "Xoay trang {n} 90°",
   merge_add_one_more: "Thêm một tệp PDF nữa để ghép các tệp.",
   file_choose_again: "Chọn lại",
   err_file_unreadable_marked: "Không đọc được \"{name}\" — hãy chọn lại trong danh sách (các tệp khác vẫn giữ nguyên).",

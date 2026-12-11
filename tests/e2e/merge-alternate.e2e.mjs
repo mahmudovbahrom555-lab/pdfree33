@@ -52,7 +52,14 @@ async function merge(files, alternate, turns = {}) {
     if (await page.isVisible('#mergeBookmarksToggle + *, label:has(#mergeBookmarksToggle)')) throw new Error('bookmarks still shown in alternate mode');
   }
   for (const [index, presses] of Object.entries(turns)) {
+    if (index === 'pages') continue;
     for (let k = 0; k < presses; k++) await page.click(`#fileList [data-rot="${index}"]`);
+  }
+  // { pages: { file: [page indices to tap] } } — opens that file's strip first
+  for (const [file, taps] of Object.entries(turns.pages || {})) {
+    await page.click(`#fileList [data-pages="${file}"]`);
+    await page.waitForSelector(`#fileList [data-strip="${file}"] .mpage img`, { timeout: 30000 });
+    for (const p of taps) await page.click(`#fileList .mpage[data-file="${file}"][data-page="${p}"]`);
   }
   const labels = await page.$$eval('#fileList .file-item-rot', b => b.map(x => x.textContent.trim()).join('|'));
   await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled);
@@ -106,6 +113,10 @@ try {
     if (got.labels !== '↻|↻ 90°') throw new Error(`labels ${got.labels}`);
     if (got.after.card !== 'none' || got.after.mode !== 'process') throw new Error(`after a turn: ${JSON.stringify(got.after)}`);
     if (got.notices < 1) throw new Error('the turn was not counted');
+  });
+  await test('Pages on the first file: the strip shows its pages; a tap turns that page only, on top of the file\'s ↻', async () => {
+    const got = await merge(['fronts.pdf', 'backs-reversed.pdf'], false, { 0: 1, pages: { 0: [1, 1], 1: [2] } });
+    if (got.order !== '90,270,90,0,0,90') throw new Error(`rotations ${got.order}`);
   });
   await test('↻ three times, then Alternate pages: 270° follows each page of that file', async () => {
     const got = await merge(['fronts.pdf', 'backs-reversed.pdf'], true, { 0: 3 });
