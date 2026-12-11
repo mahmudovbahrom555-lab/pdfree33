@@ -271,6 +271,8 @@ window.PDFREE_LOCALE = {
   file_unreadable_badge: "无法读取",
   j2p_remove_image: "移除 {name}",
   merge_rotate_file: "将 {name} 旋转 90°",
+  merge_pages_show: "页面",
+  merge_rotate_page: "将第 {n} 页旋转 90°",
   merge_add_one_more: "再添加一个 PDF 文件即可合并。",
   file_choose_again: "重新选择",
   err_file_unreadable_marked: "无法读取“{name}”——请在列表中重新选择该文件（其他文件保持不变）。",

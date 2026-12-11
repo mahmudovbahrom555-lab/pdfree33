@@ -5,7 +5,7 @@
 //  files.js — File management: add, remove, render, reorder
 // ============================================================
 
-import { sniffFileType, esc, fmtSize, id, hide, isFileAccepted } from './utils.js';
+import { sniffFileType, esc, fmtSize, id, hide, isFileAccepted, isMergeImage } from './utils.js';
 import { showToast, acceptsPhotos } from './ui.js';
 import { ACCEPTED_MIME, TOOLS, getLocalizedTool } from './config.js';
 import { t, tp } from './i18n.js';
@@ -15,6 +15,7 @@ import { trackToolNotice, trackFileRejected } from './analytics.js';
 import { bindDragReorder } from './dragReorder.js';
 import { getWmRemove } from './watermarkRemoveUI.js';
 import { getMergeOrder } from './mergeOrderUI.js';
+import { pagesStripHtml, togglePages, turnPage, isPagesOpen, syncMergePages } from './mergePagesUI.js';
 
 // ── PDF encryption preflight ──────────────────────────────────
 //
@@ -563,6 +564,9 @@ export function renderList(keepSuccess = false) {
       selectedFiles.some((g, j) => j !== i && g.name === f.name);
 
     const pages = f._mergePageCount > 0 ? ` · ${f._mergePageCount}p` : '';
+    // a file's own pages, to turn single ones (mergePagesUI.js) — a PDF of 2+ pages that opens
+    const pagesBtn = _currentTool === 'merge' && f._mergePageCount > 1 && !isMergeImage(f) && !locked && !f._unreadable
+      ? `<button type="button" class="file-item-pages" data-pages="${i}" aria-expanded="${isPagesOpen(f)}" ${_locked ? 'disabled' : ''}>${isPagesOpen(f) ? '▾' : '▸'} ${esc(t('merge_pages_show'))}</button>` : '';
     el.innerHTML = `
       ${isDraggable ? '<span class="file-item-drag" aria-hidden="true">⠿</span>' : ''}
       <span style="font-size:16px;flex-shrink:0">${locked ? '🔒' : '📄'}</span>
@@ -573,6 +577,7 @@ export function renderList(keepSuccess = false) {
         ${f._unreadable ? `<span class="file-item-unreadable">⚠ ${esc(t('file_unreadable_badge'))}
           <button type="button" class="file-item-reselect" data-reselect="${i}" ${_locked ? 'disabled' : ''}>${esc(t('file_choose_again'))}</button>
         </span>` : ''}
+        ${pagesBtn}
         ${f._signed ? `<span class="file-item-signed" title="${esc(t('sig_badge_tip'))}">✍ ${esc(t('sig_badge'))}</span>` : ''}
         ${locked ? `<span class="file-item-enc-warn" title="${esc(lockTip)}">
           🔒 ${meta.aesVersion || 'AES'}-encrypted — editing blocked.
@@ -583,6 +588,7 @@ export function renderList(keepSuccess = false) {
       ${_batchStatusBadge(f._batchStatus)}
       ${_currentTool === 'merge' ? `<button type="button" class="file-item-rot${f._rotate ? ' file-item-rot--on' : ''}" data-rot="${i}" ${_locked ? 'disabled aria-disabled="true"' : ''}>↻${f._rotate ? ` ${f._rotate}°` : ''}</button>` : ''}
       <button class="file-item-del" data-i="${i}" ${_locked ? 'disabled aria-disabled="true"' : ''}>×</button>
+      ${pagesBtn ? pagesStripHtml(f, i) : ''}
     `;
 
     el.querySelector('.file-item-del').setAttribute('aria-label', t('j2p_remove_image', { name: f.name }));
@@ -590,6 +596,8 @@ export function renderList(keepSuccess = false) {
     if (rot) { rot.setAttribute('aria-label', t('merge_rotate_file', { name: f.name })); rot.title = rot.getAttribute('aria-label'); }
     list.appendChild(el);
   });
+
+  if (_currentTool === 'merge') syncMergePages(selectedFiles, list);
 
   if (_currentTool === 'merge' && !_locked) {
     bindDragReorder({
@@ -607,6 +615,19 @@ export function renderList(keepSuccess = false) {
     if (_locked) return;
     const btn = e.target.closest('.file-item-del');
     if (btn) { removeFile(+btn.dataset.i); return; }
+
+    const pagesToggle = e.target.closest('[data-pages]');
+    if (pagesToggle) {
+      togglePages(selectedFiles[+pagesToggle.dataset.pages]);
+      renderList(true);
+      return;
+    }
+    const page = e.target.closest('.mpage');
+    if (page) {
+      turnPage(selectedFiles[+page.dataset.file], +page.dataset.page, page);
+      document.dispatchEvent(new CustomEvent('pdfree:merge-file-rotated', { detail: { page: true } }));
+      return;
+    }
 
     // A file lying on its side (a scan, a phone photo): every page of it turns
     // a quarter more each press, in the merged file only (merge idea, 2026-12-11).

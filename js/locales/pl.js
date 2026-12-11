@@ -264,6 +264,8 @@ window.PDFREE_LOCALE = {
   file_unreadable_badge: "nie można odczytać",
   j2p_remove_image: "Usuń {name}",
   merge_rotate_file: "Obróć {name} o 90°",
+  merge_pages_show: "Strony",
+  merge_rotate_page: "Obróć stronę {n} o 90°",
   merge_add_one_more: "Dodaj jeszcze jeden plik PDF, aby połączyć pliki.",
   file_choose_again: "Wybierz ponownie",
   err_file_unreadable_marked: "Nie można odczytać „{name}” — wybierz go ponownie na liście (pozostałe pliki zostają).",

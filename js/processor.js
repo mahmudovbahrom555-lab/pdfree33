@@ -579,8 +579,9 @@ async function _runMerge(filesSnapshot, { removeWatermarks = false, outputFilena
   //     worker can include them in error reports for the "skipped files" toast.
   const names  = filesSnapshot.map(f => f.name);
   const rotations = filesSnapshot.map(f => f._rotate || 0);   // files.js's ↻ per file
+  const pageTurns = filesSnapshot.map(f => f._pageTurns?.some(Boolean) ? [...f._pageTurns] : null);   // mergePagesUI.js, per page
   const worker = _ensureMergeWorker();
-  worker.postMessage({ files: buffers, names, removeWatermarks, createBookmarks, insertBlankPages, order, reverseOthers, rotations }, buffers);
+  worker.postMessage({ files: buffers, names, removeWatermarks, createBookmarks, insertBlankPages, order, reverseOthers, rotations, pageTurns }, buffers);
 
   worker.onmessage = (e) => {
     const data = e.data;

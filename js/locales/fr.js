@@ -264,6 +264,8 @@ window.PDFREE_LOCALE = {
   file_unreadable_badge: "illisible",
   j2p_remove_image: "Retirer {name}",
   merge_rotate_file: "Faire pivoter {name} de 90°",
+  merge_pages_show: "Pages",
+  merge_rotate_page: "Faire pivoter la page {n} de 90°",
   merge_add_one_more: "Ajoutez un autre PDF pour fusionner les fichiers.",
   file_choose_again: "Le choisir à nouveau",
   err_file_unreadable_marked: "« {name} » est illisible — choisissez-le à nouveau dans la liste (les autres fichiers restent).",

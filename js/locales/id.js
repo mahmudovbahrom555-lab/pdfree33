@@ -265,6 +265,8 @@ window.PDFREE_LOCALE = {
   file_unreadable_badge: "tidak bisa dibaca",
   j2p_remove_image: "Hapus {name}",
   merge_rotate_file: "Putar {name} 90°",
+  merge_pages_show: "Halaman",
+  merge_rotate_page: "Putar halaman {n} 90°",
   merge_add_one_more: "Tambahkan satu PDF lagi untuk menggabungkan file.",
   file_choose_again: "Pilih lagi",
   err_file_unreadable_marked: "\"{name}\" tidak bisa dibaca — pilih lagi di daftar (file lain tetap ada).",

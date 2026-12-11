@@ -264,6 +264,8 @@ window.PDFREE_LOCALE = {
   file_unreadable_badge: "okunamıyor",
   j2p_remove_image: "{name} dosyasını kaldır",
   merge_rotate_file: "{name} dosyasını 90° döndür",
+  merge_pages_show: "Sayfalar",
+  merge_rotate_page: "{n}. sayfayı 90° döndür",
   merge_add_one_more: "Birleştirmek için bir PDF daha ekleyin.",
   file_choose_again: "Yeniden seç",
   err_file_unreadable_marked: "\"{name}\" okunamıyor — listede yeniden seçin (diğer dosyalar kalır).",
