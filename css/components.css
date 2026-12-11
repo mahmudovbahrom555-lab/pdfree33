@@ -230,9 +230,12 @@ button,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Keep a long book title from widening the viewport behind Quick Edit. */
-body[data-tool="quickEdit"] .file-item-info { flex: 1; min-width: 0; }
-body[data-tool="quickEdit"] .file-item-name { display: block; }
+/* A long file name is cut with "…" instead of pushing the row past the screen:
+   on a phone it hid × (and Merge's ↻) off the right edge, the page scrolling
+   sideways (first fixed for Quick Edit only, #301; every tool, 2026-12-11). */
+.file-item-info { flex: 0 1 auto; min-width: 0; }
+.file-item-info .file-item-name { display: block; }
+body[data-tool="quickEdit"] .file-item-info { flex: 1; }
 .file-item-size {
   color: var(--text3);
   font-family: var(--font-mono);
@@ -254,6 +257,25 @@ body[data-tool="quickEdit"] .file-item-name { display: block; }
   font-family: var(--font-sans);
 }
 .file-item-del:hover { background: #fee; color: #c00; }
+/* Merge: turn one file a quarter (files.js) — a labelled 32 px pill, the angle shown once turned */
+.file-item-rot {
+  min-width: 40px; min-height: 32px;
+  padding: 0 10px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text2);
+  font-size: 15px;
+  font-family: var(--font-sans);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+.file-item-rot:hover:not(:disabled) { background: var(--surface2); }
+.file-item-rot--on { color: var(--green-text); border-color: var(--green); font-weight: 600; }
+.file-item-rot:disabled { opacity: 0.5; cursor: default; }
 .file-item-batch-status {
   font-size: 13px;
   line-height: 1;

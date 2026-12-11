@@ -263,6 +263,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "Impossible de lire « {name} » : il n’est pas entièrement sur cet appareil (un fichier cloud OneDrive, iCloud ou Google Drive) ou il vient d’être déplacé ou modifié. Ouvrez-le une fois dans son dossier ou son application pour qu’il se télécharge, puis ajoutez-le à nouveau. Vos autres fichiers sont intacts.",
   file_unreadable_badge: "illisible",
   j2p_remove_image: "Retirer {name}",
+  merge_rotate_file: "Faire pivoter {name} de 90°",
   merge_add_one_more: "Ajoutez un autre PDF pour fusionner les fichiers.",
   file_choose_again: "Le choisir à nouveau",
   err_file_unreadable_marked: "« {name} » est illisible — choisissez-le à nouveau dans la liste (les autres fichiers restent).",

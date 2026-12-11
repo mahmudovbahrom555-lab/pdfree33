@@ -8,6 +8,8 @@
 //  backs reversed must give 1…6 — from two files, and from one scan that
 //  holds both stacks. The default (one file after another) is unchanged.
 //  Output read back with the page's own pdf.js.
+//  Also the ↻ on a file in the list (2026-12-11, a user idea: "it would be
+//  great if PDF can rotate"): that file's pages turn, the others don't.
 //  Run: node tests/e2e/merge-alternate.e2e.mjs   (dist/ served on :8934)
 // ============================================================
 
@@ -28,8 +30,15 @@ async function test(name, fn) {
 const browser = await chromium.launch();
 // Adds the files, optionally picks Alternate pages, merges; returns the
 // page numbers ("Sheet page N") of the result in order.
-async function merge(files, alternate) {
+async function merge(files, alternate, turns = {}) {
   const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+  const notices = [];
+  await page.route('**/api/analytics', r => {
+    const body = r.request().postData() || '';
+    if (body.includes('rotate_file')) notices.push(body);
+    r.fulfill({ status: 204, body: '' });
+  });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));   // count, as for a person
   await page.addInitScript(() => {
     const orig = URL.createObjectURL.bind(URL);
     URL.createObjectURL = b => { if (b instanceof Blob && /pdf/.test(b.type)) window.__pdf = b; return orig(b); };
@@ -42,20 +51,39 @@ async function merge(files, alternate) {
     if (!(await page.isVisible('#mergeReverseOthers + *, label:has(#mergeReverseOthers)'))) throw new Error('reverse option not shown');
     if (await page.isVisible('#mergeBookmarksToggle + *, label:has(#mergeBookmarksToggle)')) throw new Error('bookmarks still shown in alternate mode');
   }
+  for (const [index, presses] of Object.entries(turns)) {
+    for (let k = 0; k < presses; k++) await page.click(`#fileList [data-rot="${index}"]`);
+  }
+  const labels = await page.$$eval('#fileList .file-item-rot', b => b.map(x => x.textContent.trim()).join('|'));
   await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled);
   await page.waitForTimeout(1000);
   await page.click('#mergeBtn');
   await page.waitForFunction(() => window.__pdf, null, { timeout: 60000 });
-  return page.evaluate(async () => {
+  if (Object.keys(turns).length) {
+    const order = await read(page, 'rotate');
+    // a turn after the result: the result goes, the button merges again
+    await page.click('#fileList [data-rot="0"]');
+    const after = await page.evaluate(() => ({ card: getComputedStyle(document.getElementById('successCard')).display, mode: document.getElementById('mergeBtn').dataset.mode }));
+    await page.waitForTimeout(1500);   // analytics are sent in batches
+    return { order, labels, after, notices: notices.length };
+  }
+  return read(page, 'number');
+}
+
+// "number": the "Sheet page N" of each page; "rotate": each page's turn
+async function read(page, what) {
+  return page.evaluate(async what => {
     await (await import('/js/pdf2jpgUI.js')).loadPdfJs();
     const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
     const out = [];
     for (let i = 1; i <= doc.numPages; i++) {
-      const text = (await (await doc.getPage(i)).getTextContent()).items.map(t => t.str).join(' ');
+      const p = await doc.getPage(i);
+      if (what === 'rotate') { out.push(p.rotate); continue; }
+      const text = (await p.getTextContent()).items.map(t => t.str).join(' ');
       out.push(Number((text.match(/Sheet page (\d+)/) || [])[1]));
     }
     return out.join(',');
-  });
+  }, what);
 }
 
 console.log(`\nmerge — alternate pages E2E (${BASE_URL}):`);
@@ -71,6 +99,17 @@ try {
   await test('default stays one file after another', async () => {
     const got = await merge(['fronts.pdf', 'backs-reversed.pdf'], false);
     if (got !== '1,3,5,6,4,2') throw new Error(got);
+  });
+  await test('↻ on the second file: only its pages turn, by a quarter per press; a turn after the result resets it', async () => {
+    const got = await merge(['fronts.pdf', 'backs-reversed.pdf'], false, { 1: 1 });
+    if (got.order !== '0,0,0,90,90,90') throw new Error(`rotations ${got.order}`);
+    if (got.labels !== '↻|↻ 90°') throw new Error(`labels ${got.labels}`);
+    if (got.after.card !== 'none' || got.after.mode !== 'process') throw new Error(`after a turn: ${JSON.stringify(got.after)}`);
+    if (got.notices < 1) throw new Error('the turn was not counted');
+  });
+  await test('↻ three times, then Alternate pages: 270° follows each page of that file', async () => {
+    const got = await merge(['fronts.pdf', 'backs-reversed.pdf'], true, { 0: 3 });
+    if (got.order !== '270,0,270,0,270,0') throw new Error(`rotations ${got.order}`);
   });
 } finally {
   await browser.close();

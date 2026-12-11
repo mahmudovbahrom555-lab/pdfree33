@@ -263,6 +263,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "\"{name}\" okunamadı — dosya bu cihazda tam olarak yok (OneDrive, iCloud veya Google Drive bulut dosyası) ya da az önce taşındı veya değiştirildi. İndirilmesi için klasöründe veya uygulamasında bir kez açın, sonra yeniden ekleyin. Diğer dosyalarınızda sorun yok.",
   file_unreadable_badge: "okunamıyor",
   j2p_remove_image: "{name} dosyasını kaldır",
+  merge_rotate_file: "{name} dosyasını 90° döndür",
   merge_add_one_more: "Birleştirmek için bir PDF daha ekleyin.",
   file_choose_again: "Yeniden seç",
   err_file_unreadable_marked: "\"{name}\" okunamıyor — listede yeniden seçin (diğer dosyalar kalır).",

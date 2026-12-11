@@ -263,6 +263,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "No se pudo leer «{name}»: no está completo en este dispositivo (un archivo en la nube de OneDrive, iCloud o Google Drive) o se acaba de mover o cambiar. Ábrelo una vez en su carpeta o aplicación para que se descargue y vuelve a añadirlo. Tus otros archivos están bien.",
   file_unreadable_badge: "no se puede leer",
   j2p_remove_image: "Quitar {name}",
+  merge_rotate_file: "Girar {name} 90°",
   merge_add_one_more: "Añade otro PDF para combinar los archivos.",
   file_choose_again: "Elegirlo de nuevo",
   err_file_unreadable_marked: "No se puede leer «{name}»: elígelo de nuevo en la lista (los demás archivos se mantienen).",

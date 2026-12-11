@@ -15,8 +15,8 @@
     {
       "@type": "HowToStep",
       "position": 2,
-      "name": "Reorder if needed",
-      "text": "Drag and drop the file cards to set the exact order you want them merged in. Reorder as many times as you like before clicking Merge."
+      "name": "Reorder or rotate if needed",
+      "text": "Drag and drop the file cards to set the exact order you want them merged in. A file lying sideways? Press its ↻ button to turn it a quarter turn. Reorder as many times as you like before clicking Merge."
     },
     {
       "@type": "HowToStep",

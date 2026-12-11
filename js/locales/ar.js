@@ -271,6 +271,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "تعذّرت قراءة \"{name}\" — الملف غير موجود بالكامل على هذا الجهاز (ملف سحابي من OneDrive أو iCloud أو Google Drive) أو نُقل أو تغيّر للتو. افتحه مرة واحدة في مجلده أو تطبيقه ليتم تنزيله، ثم أضفه مرة أخرى. ملفاتك الأخرى سليمة.",
   file_unreadable_badge: "تتعذّر قراءته",
   j2p_remove_image: "إزالة {name}",
+  merge_rotate_file: "تدوير {name} بمقدار 90°",
   merge_add_one_more: "أضف ملف PDF آخر للدمج.",
   file_choose_again: "اختره مجددًا",
   err_file_unreadable_marked: "تتعذّر قراءة «{name}» — اختره مجددًا في القائمة (تبقى الملفات الأخرى كما هي).",

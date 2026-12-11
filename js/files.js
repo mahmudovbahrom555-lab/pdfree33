@@ -581,10 +581,13 @@ export function renderList(keepSuccess = false) {
       </div>
       <span class="file-item-size">${fmtSize(f.size)}${pages}</span>
       ${_batchStatusBadge(f._batchStatus)}
+      ${_currentTool === 'merge' ? `<button type="button" class="file-item-rot${f._rotate ? ' file-item-rot--on' : ''}" data-rot="${i}" ${_locked ? 'disabled aria-disabled="true"' : ''}>↻${f._rotate ? ` ${f._rotate}°` : ''}</button>` : ''}
       <button class="file-item-del" data-i="${i}" ${_locked ? 'disabled aria-disabled="true"' : ''}>×</button>
     `;
 
     el.querySelector('.file-item-del').setAttribute('aria-label', t('j2p_remove_image', { name: f.name }));
+    const rot = el.querySelector('.file-item-rot');
+    if (rot) { rot.setAttribute('aria-label', t('merge_rotate_file', { name: f.name })); rot.title = rot.getAttribute('aria-label'); }
     list.appendChild(el);
   });
 
@@ -604,6 +607,17 @@ export function renderList(keepSuccess = false) {
     if (_locked) return;
     const btn = e.target.closest('.file-item-del');
     if (btn) { removeFile(+btn.dataset.i); return; }
+
+    // A file lying on its side (a scan, a phone photo): every page of it turns
+    // a quarter more each press, in the merged file only (merge idea, 2026-12-11).
+    const rot = e.target.closest('[data-rot]');
+    if (rot) {
+      const f = selectedFiles[+rot.dataset.rot];
+      f._rotate = ((f._rotate || 0) + 90) % 360;
+      renderList(true);
+      document.dispatchEvent(new CustomEvent('pdfree:merge-file-rotated'));
+      return;
+    }
 
     const again = e.target.closest('[data-reselect]');
     if (again) {

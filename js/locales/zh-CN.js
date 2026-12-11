@@ -270,6 +270,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "无法读取“{name}”——该文件尚未完整保存在此设备上（OneDrive、iCloud 或 Google Drive 云端文件），或刚刚被移动或更改。请在其文件夹或应用中打开一次以完成下载，然后重新添加。您的其他文件不受影响。",
   file_unreadable_badge: "无法读取",
   j2p_remove_image: "移除 {name}",
+  merge_rotate_file: "将 {name} 旋转 90°",
   merge_add_one_more: "再添加一个 PDF 文件即可合并。",
   file_choose_again: "重新选择",
   err_file_unreadable_marked: "无法读取“{name}”——请在列表中重新选择该文件（其他文件保持不变）。",
