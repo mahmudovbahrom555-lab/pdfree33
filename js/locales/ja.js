@@ -266,6 +266,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "「{name}」を読み込めませんでした — このデバイスに完全には保存されていない（OneDrive・iCloud・Google Drive のクラウドファイル）か、直前に移動・変更されました。フォルダーやアプリで一度開いてダウンロードしてから、もう一度追加してください。ほかのファイルは問題ありません。",
   file_unreadable_badge: "読み取れません",
   j2p_remove_image: "{name} を削除",
+  merge_rotate_file: "{name} を90°回転",
   merge_add_one_more: "結合するには、PDFをもう1つ追加してください。",
   file_choose_again: "もう一度選択",
   err_file_unreadable_marked: "「{name}」を読み取れません。一覧でもう一度選択してください（ほかのファイルはそのままです）。",

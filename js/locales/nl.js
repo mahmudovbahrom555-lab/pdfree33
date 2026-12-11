@@ -263,6 +263,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "Kan \"{name}\" niet lezen — het staat niet volledig op dit apparaat (een cloudbestand van OneDrive, iCloud of Google Drive) of is net verplaatst of gewijzigd. Open het één keer in de map of app zodat het wordt gedownload en voeg het daarna opnieuw toe. Je andere bestanden zijn in orde.",
   file_unreadable_badge: "kan niet worden gelezen",
   j2p_remove_image: "{name} verwijderen",
+  merge_rotate_file: "{name} 90° draaien",
   merge_add_one_more: "Voeg nog een PDF toe om de bestanden samen te voegen.",
   file_choose_again: "Opnieuw kiezen",
   err_file_unreadable_marked: "‘{name}’ kan niet worden gelezen — kies het opnieuw in de lijst (de andere bestanden blijven).",

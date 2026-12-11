@@ -1026,6 +1026,13 @@ function initEvents() {
   // just on the next file add/remove.
   document.addEventListener('pdfree:wm-remove-changed', () => renderList(true));
   document.addEventListener('pdfree:merge-order-changed', () => renderList(true));
+  // A file turned in Merge's list: the merged file shown no longer matches it,
+  // and how many people turn a file says whether pages need it too (2026-12-11).
+  document.addEventListener('pdfree:merge-file-rotated', () => {
+    if (currentTool !== 'merge' || isProcessing) return;
+    invalidateResult('merge');
+    trackToolNotice('merge', 'rotate_file');
+  });
 
   document.addEventListener('pdfree:excel-format-changed', () => {
     if (currentTool === 'pdf2excel' && !isProcessing) invalidateResult('pdf2excel');

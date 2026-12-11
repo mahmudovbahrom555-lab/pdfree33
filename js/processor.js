@@ -578,8 +578,9 @@ async function _runMerge(filesSnapshot, { removeWatermarks = false, outputFilena
   //     Filenames are passed separately (plain strings, not Transferable) so the
   //     worker can include them in error reports for the "skipped files" toast.
   const names  = filesSnapshot.map(f => f.name);
+  const rotations = filesSnapshot.map(f => f._rotate || 0);   // files.js's ↻ per file
   const worker = _ensureMergeWorker();
-  worker.postMessage({ files: buffers, names, removeWatermarks, createBookmarks, insertBlankPages, order, reverseOthers }, buffers);
+  worker.postMessage({ files: buffers, names, removeWatermarks, createBookmarks, insertBlankPages, order, reverseOthers, rotations }, buffers);
 
   worker.onmessage = (e) => {
     const data = e.data;

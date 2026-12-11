@@ -25,7 +25,7 @@
 //  processor.js's onmessage plumbing needs no shape changes):
 //    in  → { files: ArrayBuffer[], names: string[], removeWatermarks,
 //            createBookmarks, insertBlankPages, order: 'append'|'alternate',
-//            reverseOthers }
+//            reverseOthers, rotations: number[] (quarter turns per file, degrees) }
 //    out → { type: 'progress', value, label }
 //        | { type: 'done', result, totalPages, fileErrors, mergedCount, pageCounts }
 //        | { type: 'error', message }
@@ -35,9 +35,9 @@ importScripts('./vendor/pdf-lib.min.js');
 
 self.onmessage = async (e) => {
   try {
-    const { files, names, removeWatermarks, createBookmarks, insertBlankPages, order, reverseOthers } = e.data;
-    if (order === 'alternate') await handleAlternate(files, names, removeWatermarks, reverseOthers);
-    else await handleMerge(files, names, removeWatermarks, createBookmarks, insertBlankPages);
+    const { files, names, removeWatermarks, createBookmarks, insertBlankPages, order, reverseOthers, rotations } = e.data;
+    if (order === 'alternate') await handleAlternate(files, names, removeWatermarks, reverseOthers, rotations);
+    else await handleMerge(files, names, removeWatermarks, createBookmarks, insertBlankPages, rotations);
   } catch (err) {
     self.postMessage({ type: 'error', message: err.message });
   }
@@ -329,7 +329,15 @@ function alternateOrder(counts, reverseOthers) {
   return out;
 }
 
-async function handleAlternate(files, names, removeWatermarks = false, reverseOthers = false) {
+// The quarter turns asked for a file in the list (files.js's ↻), added to
+// each page's own /Rotate: the page turns, its content is not touched.
+function _turnPages(pages, quarterTurns) {
+  if (!quarterTurns) return;
+  const { degrees } = PDFLib;
+  for (const page of pages) page.setRotation(degrees((((page.getRotation().angle + quarterTurns) % 360) + 360) % 360));
+}
+
+async function handleAlternate(files, names, removeWatermarks = false, reverseOthers = false, rotations = []) {
   const { PDFDocument } = PDFLib;
   const merged = await PDFDocument.create();
   const fileErrors = [];
@@ -341,7 +349,7 @@ async function handleAlternate(files, names, removeWatermarks = false, reverseOt
       if (pdf.context.trailerInfo?.Encrypt) throw new Error('pdf-aes-encrypted');
       if (removeWatermarks) _removeWatermarks(pdf);
       _flattenPageTreeResources(pdf);
-      loaded.push({ pdf, name: names?.[i] ?? `file${i + 1}.pdf` });
+      loaded.push({ pdf, name: names?.[i] ?? `file${i + 1}.pdf`, turn: rotations?.[i] || 0 });
     } catch (err) {
       fileErrors.push({ index: i + 1, name: names?.[i] ?? `file${i + 1}.pdf`, code: _classifyError(err), message: err?.message || String(err) });
     }
@@ -352,7 +360,11 @@ async function handleAlternate(files, names, removeWatermarks = false, reverseOt
 
   // copy each file's pages once, then add them in alternating order
   const copied = [];
-  for (const { pdf } of loaded) copied.push(await merged.copyPages(pdf, pdf.getPageIndices()));
+  for (const { pdf, turn } of loaded) {
+    const pages = await merged.copyPages(pdf, pdf.getPageIndices());
+    _turnPages(pages, turn);
+    copied.push(pages);
+  }
   self.postMessage({ type: 'progress', value: 75, label: 'Alternating pages…' });
   const order = alternateOrder(copied.map(c => c.length), reverseOthers);
   for (const [f, p] of order) merged.addPage(copied[f][p]);
@@ -374,7 +386,7 @@ async function handleAlternate(files, names, removeWatermarks = false, reverseOt
 
 // ── Merge handler ──────────────────────────────────────────────
 
-async function handleMerge(files, names, removeWatermarks = false, createBookmarks = false, insertBlankPages = 'none') {
+async function handleMerge(files, names, removeWatermarks = false, createBookmarks = false, insertBlankPages = 'none', rotations = []) {
   const { PDFDocument } = PDFLib;
   const merged = await PDFDocument.create();
   let totalPages = 0;
@@ -432,6 +444,7 @@ async function handleMerge(files, names, removeWatermarks = false, createBookmar
 
       const firstMergedIndex = merged.getPageCount();
       const pages = await merged.copyPages(pdf, pdf.getPageIndices());
+      _turnPages(pages, rotations?.[i] || 0);
       pages.forEach(p => merged.addPage(p));
       totalPages += pages.length;
       pageCounts.push({ name: names?.[i] ?? `file${i+1}.pdf`, pages: pages.length });

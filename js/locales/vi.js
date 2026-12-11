@@ -264,6 +264,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "Không đọc được \"{name}\" — tệp chưa nằm hoàn toàn trên thiết bị này (tệp đám mây OneDrive, iCloud hoặc Google Drive) hoặc vừa bị di chuyển hay thay đổi. Hãy mở tệp một lần trong thư mục hoặc ứng dụng để tệp được tải về, rồi thêm lại. Các tệp khác của bạn vẫn ổn.",
   file_unreadable_badge: "không đọc được",
   j2p_remove_image: "Xóa {name}",
+  merge_rotate_file: "Xoay {name} 90°",
   merge_add_one_more: "Thêm một tệp PDF nữa để ghép các tệp.",
   file_choose_again: "Chọn lại",
   err_file_unreadable_marked: "Không đọc được \"{name}\" — hãy chọn lại trong danh sách (các tệp khác vẫn giữ nguyên).",

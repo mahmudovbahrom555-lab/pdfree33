@@ -264,6 +264,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "Не удалось прочитать «{name}» — файл не полностью на этом устройстве (облачный файл OneDrive, iCloud или Google Drive) либо его только что переместили или изменили. Откройте его один раз в папке или приложении, чтобы он скачался, и добавьте снова. Остальные файлы в порядке.",
   file_unreadable_badge: "не читается",
   j2p_remove_image: "Удалить {name}",
+  merge_rotate_file: "Повернуть {name} на 90°",
   merge_add_one_more: "Добавьте ещё один PDF, чтобы объединить файлы.",
   file_choose_again: "Выбрать заново",
   err_file_unreadable_marked: "«{name}» не читается — выберите его заново в списке (остальные файлы остаются).",

@@ -102,5 +102,13 @@
       "@type": "Answer",
       "text": "Yes. Under Page order choose Alternate pages: pages are taken in turn — page 1 of each file, then page 2, and so on. If the backs were scanned as a turned-over stack (last page first), keep Backs in reverse order on. A single scan with all fronts followed by all backs works too: it is split in half and alternated."
     }
+  },
+  {
+    "@type": "Question",
+    "name": "Can I rotate a file that's sideways before merging?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Each file in the list has a ↻ button: every press turns all of that file's pages a quarter turn clockwise (90°, 180°, 270°, then back to upright), and the button shows the angle. Only the merged PDF is affected — your original file isn't changed. To turn single pages rather than a whole file, use Rotate PDF or Organize PDF."
+    }
   }
 ]

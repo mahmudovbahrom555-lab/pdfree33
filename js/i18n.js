@@ -243,6 +243,7 @@ export const EN = {
   err_file_unreadable_added: "Couldn't read \"{name}\" — it isn't fully on this device (a cloud-drive file such as OneDrive, iCloud or Google Drive), or it was moved or changed just now. Open it once in its folder or app so it downloads, then add it again. Your other files are fine.",
   file_unreadable_badge: "can't be read",
   j2p_remove_image: "Remove {name}",
+  merge_rotate_file: "Rotate {name} by 90°",
   merge_add_one_more: "Add one more PDF to merge.",
   file_choose_again: "Choose it again",
   err_file_unreadable_marked: "\"{name}\" can't be read — choose it again in the list (the other files stay).",

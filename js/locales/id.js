@@ -264,6 +264,7 @@ window.PDFREE_LOCALE = {
   err_file_unreadable_added: "Tidak dapat membaca \"{name}\" — file belum sepenuhnya ada di perangkat ini (file cloud OneDrive, iCloud, atau Google Drive) atau baru saja dipindahkan atau diubah. Buka sekali di folder atau aplikasinya agar terunduh, lalu tambahkan lagi. File Anda yang lain tidak bermasalah.",
   file_unreadable_badge: "tidak bisa dibaca",
   j2p_remove_image: "Hapus {name}",
+  merge_rotate_file: "Putar {name} 90°",
   merge_add_one_more: "Tambahkan satu PDF lagi untuk menggabungkan file.",
   file_choose_again: "Pilih lagi",
   err_file_unreadable_marked: "\"{name}\" tidak bisa dibaca — pilih lagi di daftar (file lain tetap ada).",
