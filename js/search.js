@@ -201,6 +201,11 @@ export function search(query, index) {
     const hits = _searchVariants(digitless, index, false);
     if (hits.length) return hits.map(hit => ({ ...hit, score: hit.score - 5 }));
   }
+  // pages and nothing else — "1-31" (Search Miss, 2026-11-30, with "只要前31页":
+  // only the first 31 pages): those pages taken out (Extract), or the file cut there (Split)
+  if (!digitless && /\d/.test(q)) {
+    return ['extract', 'split'].map((key, i) => index.find(e => e.key === key) && { ...index.find(e => e.key === key), score: 35 - i }).filter(Boolean);
+  }
   return _byWords(q, index);
 }
 
@@ -261,9 +266,13 @@ function _byWords(q, index) {
 // ministry's letterhead, a book's title and author. None of it is sent: a
 // file name, anything over 30 characters, a number of 6+ digits (an ID), an
 // address with @. null = send that a search found nothing, not what it was.
+// An address is not sent either: a house or flat number in Chinese — "8号",
+// "3单元", "202室" — or a number after a street word (a Chinese address and a
+// building's unit came in as Search Miss, 2026-12-09 and 12-15).
+const _ADDRESS_RE = /\d+\s*(?:号|號|单元|單元|栋|棟|幢|室|楼|樓|弄|座|层|層)|(?:路|街|巷|弄|村|小区|小區)\s*\d/;
 export function missText(query) {
   const q = query.trim();
-  if (q.length > 30 || /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|txt|epub|zip)\b/i.test(q) || /\d{6,}/.test(q) || q.includes('@')) return null;
+  if (q.length > 30 || /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|txt|epub|zip)\b/i.test(q) || /\d{6,}/.test(q) || q.includes('@') || _ADDRESS_RE.test(q)) return null;
   return q;
 }
 
