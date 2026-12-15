@@ -16,7 +16,7 @@
 //  tests/fixtures/unlock, tests/e2e/unlock-unicode.e2e.mjs.
 // ============================================================
 
-import { passwordAttempts, encryptionRevision } from '../js/decryptPdf.js';
+import { passwordAttempts, encryptionRevision, looksEncrypted } from '../js/decryptPdf.js';
 
 let passed = 0, failed = 0;
 
@@ -86,6 +86,16 @@ test('encryptionRevision reads /R of the Standard handler, not a reference', () 
   expect(encryptionRevision(pdf('trailer<</Encrypt 9 0 R>> 9 0 obj<</Filter/Standard/V 5/R 6/O<00>>>endobj'))).toBe(6);
   expect(encryptionRevision(pdf('9 0 obj<</R 7 0 R/Filter /Standard /V 2 /R 3>>endobj'))).toBe(3);
   expect(encryptionRevision(pdf('no encryption here'))).toBe(null);
+});
+
+// a decrypted Wikipedia PDF: a link to .../wiki/Encrypted and a bookmark named
+// Encryption_and_signatures, which Unlock took for encryption left (2026-12-15)
+test('looksEncrypted: the name /Encrypt, not a word it begins', () => {
+  const bytes = text => new TextEncoder().encode(text);
+  const yes = ['trailer << /Size 9 /Encrypt 5 0 R >>', '/Encrypt<</Filter/Standard>>', '/Root 1 0 R/Encrypt 7 0 R', '/Encrypt\n8 0 R', '/Encrypt[', '/Encrypt%c'];
+  const no = ['/URI (https://en.wikipedia.org/wiki/Encrypted)', '/Encryption_and_signatures [230 0 R /XYZ 7.5 0 0]', '/EncryptMetadata false', '/EncryptedPayload 4 0 R', 'no names here'];
+  for (const t of yes) if (!looksEncrypted(bytes(t))) throw new Error(`missed: ${t}`);
+  for (const t of no) if (looksEncrypted(bytes(t))) throw new Error(`false alarm: ${t}`);
 });
 
 console.log(`\n${'─'.repeat(50)}`);

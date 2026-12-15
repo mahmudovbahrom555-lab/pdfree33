@@ -11,7 +11,8 @@
 //  right Cyrillic or Chinese password was "incorrect" (2026-10-30).
 //  Fixtures: tests/fixtures/unlock (make.py, cases.json). Each must open with
 //  its password and the page text must come back; a wrong password must not.
-//  Plus a round trip: our Protect with a Cyrillic + Chinese password → Unlock.
+//  Plus a round trip: our Protect with a Cyrillic + Chinese password → Unlock,
+//  and an owner-locked file whose link names .../Encrypted (2026-12-15).
 //  Requires dist/ served at PDFREE_BASE_URL (default http://localhost:8934).
 //  Run: node tests/e2e/unlock-unicode.e2e.mjs
 // ============================================================
@@ -119,6 +120,15 @@ await test('round trip: Protect with "пароль密码" → Unlock with it', a
   const r = await run(browser, '/unlock-pdf/', protectedFile, p => p.fill('#unlockPwd', 'пароль密码'));
   if (r.toast !== undefined) throw new Error(`no file; toast: "${r.toast}"`);
   if (!r.text.includes('Unlock fixture')) throw new Error(`page text not back: "${r.text.slice(0, 80)}"`);
+});
+
+// An owner-locked file (no open password) whose page links to .../wiki/Encrypted:
+// decrypted, its link was taken for encryption left, "restrictions couldn't be
+// removed" and no file (an owner-locked Wikipedia PDF on pdfree.io, 2026-12-15).
+await test('owner-locked file with a link to .../Encrypted: unlocked, not "restrictions couldn\'t be removed"', async () => {
+  const r = await run(browser, '/unlock-pdf/', path.join(DIR, 'owner-locked-link-encrypted.pdf'), () => {});
+  if (r.toast !== undefined) throw new Error(`no file; toast: "${r.toast}"`);
+  if (!r.text.includes('Owner-locked page')) throw new Error(`page text not back: "${r.text.slice(0, 80)}"`);
 });
 
 await browser.close();
