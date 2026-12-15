@@ -806,6 +806,59 @@ await test('Watermark copies: upload button, three name columns joined, a long n
   }
 });
 
+// A page with /Rotate is shown turned; the watermark was laid out on the
+// unturned page — upside down on a 180° page, sideways on 90°/270°, while the
+// preview showed it upright (zh user, 2026-12-15: "预览时是正常的，为什么下载后文字就是反方向的呢").
+// Read in each page's own viewer frame: the same angle and the middle of the page.
+await test('Watermark on pages turned 0/90/180/270: upright as previewed, in the middle of each page', async () => {
+  const { PDFDocument, StandardFonts, degrees } = await import('pdf-lib');
+  const input = await PDFDocument.create();
+  const helv = await input.embedFont(StandardFonts.Helvetica);
+  for (const turn of [0, 90, 180, 270]) {
+    const sheet = input.addPage([595, 842]);
+    sheet.drawText(`turned ${turn}`, { x: 40, y: 60, size: 10, font: helv });
+    sheet.setRotation(degrees(turn));
+  }
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(() => {
+      window.__pdf = null;
+      const original = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = blob => { if (blob instanceof Blob && /pdf/.test(blob.type)) window.__pdf = blob; return original(blob); };
+    });
+    await page.goto(`${BASE_URL}/watermark-pdf/`);
+    await page.setInputFiles('#fileInput', { name: 'turned.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await input.save()) });
+    await page.locator('#wmText').waitFor();
+    await page.locator('#wmText').fill('SEEN UPRIGHT');
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.__pdf, null, { timeout: 60000 });
+    const seen = await page.evaluate(async () => {
+      const pdfjs = await import('/js/vendor/pdfjs-4.10.38/pdf.min.js');
+      pdfjs.GlobalWorkerOptions.workerSrc = '/js/vendor/pdfjs-4.10.38/pdf.worker.min.js';
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
+      const out = [];
+      for (let n = 1; n <= doc.numPages; n++) {
+        const p = await doc.getPage(n);
+        const vp = p.getViewport({ scale: 1 });   // as a reader shows it, /Rotate applied
+        const item = (await p.getTextContent()).items.find(i => i.str.includes('SEEN UPRIGHT'));
+        const m = pdfjs.Util.transform(vp.transform, item.transform);
+        const ang = Math.atan2(m[1], m[0]);
+        const half = item.width / 2;
+        // the middle of the text line, in the viewer (y down)
+        const mx = m[4] + half * Math.cos(ang), my = m[5] + half * Math.sin(ang);
+        out.push({ deg: Math.round(ang * 180 / Math.PI), x: mx / vp.width, y: my / vp.height });
+      }
+      return out;
+    });
+    for (const s of seen) {
+      if (s.deg !== seen[0].deg) throw new Error(`angle differs from page 1: ${JSON.stringify(seen)}`);
+      if (Math.abs(s.x - 0.5) > 0.1 || Math.abs(s.y - 0.5) > 0.1) throw new Error(`not in the middle: ${JSON.stringify(seen)}`);
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 await test('Quick Edit copies with a watermark: the name in the text and in the watermark of each copy', async () => {
   const page = await browser.newPage();
   try {

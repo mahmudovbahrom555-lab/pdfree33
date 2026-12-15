@@ -160,6 +160,26 @@ function _renderTextToPng(text, fontSize, colorRgb) {
   }));
 }
 
+// A page as the reader sees it. A page with /Rotate is shown turned
+// clockwise; the watermark was laid out on the unturned page, so on a page
+// turned 180° it came out upside down, on 90°/270° sideways — while the
+// preview (pdf.js, turned) showed it upright (zh user, 2026-12-15: "预览时是
+// 正常的，为什么下载后文字就是反方向的呢"). Laid out in the seen width and height,
+// each point is taken back to the page's own space (at) and every angle
+// gets the page's turn added (turn).
+function _seenPage(page) {
+  const { width, height } = _safeSize(page);
+  let turn = 0;
+  try { turn = ((page.getRotation().angle % 360) + 360) % 360; } catch { /* no usable /Rotate */ }
+  if (turn % 90) turn = 0;
+  const side = turn === 90 || turn === 270;
+  const at = turn === 90  ? (x, y) => [width - y, x]
+           : turn === 180 ? (x, y) => [width - x, height - y]
+           : turn === 270 ? (x, y) => [y, height - x]
+           : (x, y) => [x, y];
+  return { width: side ? height : width, height: side ? width : height, at, turn };
+}
+
 // The point a centre/top/bottom watermark is turned about (pt, y up)
 function _anchor(position, width, height) {
   return [width / 2, position === 'top' ? height - 50 : position === 'bottom' ? 30 : height / 2];
@@ -173,17 +193,18 @@ function _anchor(position, width, height) {
 function _drawVectorText(pages, { text, opacity, position, fontSize, font, rgb, degrees, color, rotation, layer }) {
   const [r, g, b] = WM_COLORS[color] || WM_COLORS.gray;
   for (const page of pages) {
-    const { width, height } = _safeSize(page);
+    const { width, height, at, turn } = _seenPage(page);
     if (position === 'tile') {
       const tileGapX = width / 2.5, tileGapY = 120;
       const cols = Math.ceil(width / tileGapX) + 2;
       const rows = Math.ceil(height / tileGapY) + 2;
-      const rot = degrees(_resolveRotationDeg(rotation, -25));
+      const rot = degrees(_resolveRotationDeg(rotation, -25) + turn);
       for (let row = -1; row < rows; row++)
-        for (let col = -1; col < cols; col++)
-          page.drawText(text, { x: col * tileGapX + (row % 2) * (tileGapX / 2),
-            y: row * tileGapY, size: fontSize * 0.7, font,
+        for (let col = -1; col < cols; col++) {
+          const [x, y] = at(col * tileGapX + (row % 2) * (tileGapX / 2), row * tileGapY);
+          page.drawText(text, { x, y, size: fontSize * 0.7, font,
             color: rgb(r, g, b), opacity, rotate: rot });
+        }
     } else {
       // Too long for the page → more lines (watermarkWrap.js); turned about
       // the anchor, line by line, as the preview draws it
@@ -194,8 +215,8 @@ function _drawVectorText(pages, { text, opacity, position, fontSize, font, rgb, 
       const a = deg * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
       lineBaselines(lines.length, size, position).forEach((ly, i) => {
         const lx = -font.widthOfTextAtSize(lines[i], size) / 2;
-        page.drawText(lines[i], { x: cx + lx * cos - ly * sin, y: cy + lx * sin + ly * cos,
-          size, font, color: rgb(r, g, b), opacity, rotate: degrees(deg) });
+        const [x, y] = at(cx + lx * cos - ly * sin, cy + lx * sin + ly * cos);
+        page.drawText(lines[i], { x, y, size, font, color: rgb(r, g, b), opacity, rotate: degrees(deg + turn) });
       });
     }
     if (layer === 'behind') _moveWatermarkBehind(page);
@@ -216,7 +237,7 @@ async function _drawImageText(pdf, pages, { text, fontSize, rgb255, opacity, pos
   const measure = str => probe.measureText(str).width / 100;
 
   for (const page of pages) {
-    const { width, height } = _safeSize(page);
+    const { width, height, at, turn } = _seenPage(page);
     if (position === 'tile') {
       if (!tile) {
         const png = await _renderTextToPng(text, fontSize, rgb255);
@@ -229,14 +250,12 @@ async function _drawImageText(pdf, pages, { text, fontSize, rgb255, opacity, pos
       // Tiled copies render smaller (0.7x, matching the vector tile's own
       // font-size scale-down) so the pattern reads as a repeat, not a wall.
       const w = imgW * 0.7, h = imgH * 0.7;
-      const rot = degrees(_resolveRotationDeg(rotation, -25));
+      const rot = degrees(_resolveRotationDeg(rotation, -25) + turn);
       for (let row = -1; row < rows; row++)
-        for (let col = -1; col < cols; col++)
-          page.drawImage(embeddedImage, {
-            x: col * gapX + (row % 2) * (gapX / 2) - w / 2,
-            y: row * gapY - h / 2,
-            width: w, height: h, opacity, rotate: rot,
-          });
+        for (let col = -1; col < cols; col++) {
+          const [x, y] = at(col * gapX + (row % 2) * (gapX / 2) - w / 2, row * gapY - h / 2);
+          page.drawImage(embeddedImage, { x, y, width: w, height: h, opacity, rotate: rot });
+        }
     } else {
       // Same lines and turn as the vector path; each line an image whose
       // middle sits 0.35 em above its baseline
@@ -254,8 +273,8 @@ async function _drawImageText(pdf, pages, { text, fontSize, rgb255, opacity, pos
         }
         const { image, width: iw, height: ih } = lineImages.get(key);
         const lx = -iw / 2, ly = baselines[i] + size * 0.35 - ih / 2;
-        page.drawImage(image, { x: cx + lx * cos - ly * sin, y: cy + lx * sin + ly * cos,
-          width: iw, height: ih, opacity, rotate: degrees(deg) });
+        const [x, y] = at(cx + lx * cos - ly * sin, cy + lx * sin + ly * cos);
+        page.drawImage(image, { x, y, width: iw, height: ih, opacity, rotate: degrees(deg + turn) });
       }
     }
     if (layer === 'behind') _moveWatermarkBehind(page);
