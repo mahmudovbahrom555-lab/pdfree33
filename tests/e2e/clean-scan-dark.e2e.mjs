@@ -9,9 +9,12 @@
 //  background". Such regions are now found (js/cleanScanWorker.js,
 //  _darkRegionMask) and OFFERED — a switch above the preview, off by default
 //  (the owner, 2026-11-04: turned over unasked, a photo on a book cover and
-//  letters by a dark scanner edge were lost). Checked here, Keep colours on
-//  (the default):
-//   - off (default): the switch is shown, the page is cleaned as before;
+//  letters by a dark scanner edge were lost). Since 2026-12-15 a page dark as
+//  a whole with no photo in it (sure) turns the switch on by itself and says
+//  so; a dark part of a page is still only offered. Checked here, Keep
+//  colours on (the default):
+//   - sure: on by itself, the file white, counted; turned off: as before;
+//   - unsure (a black box on a white page): offered, off;
 //   - on: the "after" preview changes, and in the downloaded PDF OCR reads
 //     ≥ 90 % of the text, nothing but white paper and dark ink is left, and
 //     the file is at most twice the size of the same text on white paper;
@@ -56,8 +59,15 @@ const browser = await chromium.launch();
 // returns whether the switch was offered, whether the "after" preview changed
 // with it, the output's size, its page as a PNG file (for OCR) and the shares
 // of white and in-between pixels.
-async function clean(file, { keep = true, invert = false, base = BASE_URL } = {}) {
-  const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+async function clean(file, { keep = true, invert, base = BASE_URL } = {}) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const notices = [];
+  await context.route('**/api/analytics', r => {
+    for (const m of (r.request().postData() || '').matchAll(/dark_[a-z_]+/g)) notices.push(m[0]);
+    r.fulfill({ status: 204, body: '' });
+  });
+  await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));   // counted, as for a person
+  const page = await context.newPage();
   await page.addInitScript(() => {
     const orig = URL.createObjectURL.bind(URL);
     URL.createObjectURL = b => { if (b instanceof Blob && /pdf/.test(b.type)) window.__pdf = b; return orig(b); };
@@ -67,10 +77,13 @@ async function clean(file, { keep = true, invert = false, base = BASE_URL } = {}
   await page.waitForSelector('#csKeepColor', { state: 'attached', timeout: 60000 });
   if (!keep) await page.click('label:has(#csKeepColor)');
   await page.waitForFunction(() => document.querySelector('#csAfterImg')?.src, null, { timeout: 60000 });
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(2500);   // a sure page turns the switch on and draws the preview again
   const offered = await page.isVisible('#csDarkHint').catch(() => false);
+  const auto = offered && await page.isChecked('#csLightOnDark');
+  const hint = offered ? (await page.locator('#csDarkHint small').innerText()).trim() : '';
+  // invert: true / false sets the switch by hand (a click only when it isn't so already)
   let previewChanged = null;
-  if (invert) {
+  if (invert !== undefined && offered && auto !== invert) {
     const before = await page.getAttribute('#csAfterImg', 'src');
     await page.click('label:has(#csLightOnDark)');
     await page.waitForFunction(b => document.querySelector('#csAfterImg')?.src !== b, before, { timeout: 30000 }).catch(() => {});
@@ -100,10 +113,11 @@ async function clean(file, { keep = true, invert = false, base = BASE_URL } = {}
     const vp1 = p.getViewport({ scale: 1 });
     return { w: Math.round(vp1.width), h: Math.round(vp1.height), size: bytes.length, white: white / n, between: 1 - (white + dark) / n, hash, png: c.toDataURL('image/png') };
   });
-  await page.context().close();
+  await page.waitForTimeout(1500);   // analytics go in batches
+  await context.close();
   const png = path.join(TMP, `${path.basename(file, '.pdf')}-${keep ? 'keep' : 'nokeep'}-${invert ? 'on' : 'off'}.png`);
   fs.writeFileSync(png, Buffer.from(r.png.split(',')[1], 'base64'));
-  return { ...r, offered, previewChanged, png };
+  return { ...r, offered, auto, hint, previewChanged, notices, png };
 }
 
 const norm = s => s.replace(/\s+/g, '').toLowerCase();
@@ -122,10 +136,31 @@ const ocr = (png, lang = 'eng') => execFileSync('tesseract', [png, '-', '-l', la
 
 console.log(`\nclean scan — light text on dark backgrounds (${BASE_URL}):`);
 try {
-  await test('off by default: the switch is offered on a dark-blue page, and the page is cleaned as before', async () => {
+  // 2026-12-15 (owner): a page that is dark as a whole — a board, a slide —
+  // turns the switch on by itself and says so; a dark part of a page is
+  // only offered (zh user: "底色是黑的，需要变白底" — off, the page came back blotchy)
+  await test('a dark page (sure): the switch is on by itself and says so, the file is white, counted dark_auto_on', async () => {
     const r = await clean(path.join(FIX, 'navy-white.pdf'));
-    if (!r.offered) throw new Error('the switch was not offered');
-    if (r.between < 0.1) throw new Error(`the background was removed without being asked (${(r.between * 100).toFixed(1)} % left)`);
+    if (!r.offered || !r.auto) throw new Error(`offered ${r.offered}, on ${r.auto}`);
+    if (!/made white/.test(r.hint)) throw new Error(`the hint doesn't say it: "${r.hint}"`);
+    if (r.between > 0.03) throw new Error(`${(r.between * 100).toFixed(1)} % of the page is neither paper nor ink`);
+    if (!r.notices.includes('dark_auto_on')) throw new Error(`counted: ${r.notices.join()}`);
+  });
+  await test('the same page, turned off by hand: cleaned as before, counted dark_auto_turned_off', async () => {
+    const r = await clean(path.join(FIX, 'navy-white.pdf'), { invert: false });
+    if (!r.previewChanged) throw new Error('the "after" preview did not change');
+    if (r.between < 0.1) throw new Error(`the background is gone though the switch is off (${(r.between * 100).toFixed(1)} % left)`);
+    if (!r.notices.includes('dark_auto_turned_off')) throw new Error(`counted: ${r.notices.join()}`);
+  });
+  await test('a phone photo of a green board (uneven light, noise, tilt): sure — on by itself, white', async () => {
+    const r = await clean(path.join(FIX, 'board-photo.pdf'));
+    if (!r.auto) throw new Error(`offered ${r.offered}, on ${r.auto}`);
+    if (r.between > 0.03) throw new Error(`${(r.between * 100).toFixed(1)} % of the page is neither paper nor ink`);
+  });
+  await test('a black box on a white page (unsure): offered, off, counted dark_offered', async () => {
+    const r = await clean(path.join(FIX, 'mixed-box.pdf'));
+    if (!r.offered || r.auto) throw new Error(`offered ${r.offered}, on ${r.auto}`);
+    if (!r.notices.includes('dark_offered')) throw new Error(`counted: ${r.notices.join()}`);
   });
 
   const cases = [['navy-white', true], ['navy-white', false], ['black-white', true], ['green-cream', true],
@@ -135,7 +170,7 @@ try {
       const r = await clean(path.join(FIX, `${name}.pdf`), { keep, invert: true });
       const twin = await clean(path.join(TMP, `${name}.pdf`), { keep });
       if (!r.offered) throw new Error('the switch was not offered');
-      if (!r.previewChanged) throw new Error('the "after" preview did not change');
+      if (!r.auto && !r.previewChanged) throw new Error('the "after" preview did not change');
       const rec = recall(TRUTH[name].text, ocr(r.png));
       if (rec < 0.9) throw new Error(`OCR read ${(rec * 100).toFixed(1)} % of the text`);
       if (r.between > 0.03) throw new Error(`${(r.between * 100).toFixed(1)} % of the page is neither paper nor ink (background left)`);
