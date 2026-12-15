@@ -28,7 +28,12 @@ let _strength     = 0.5;        // 0..1, nudges the auto (Otsu) baseline
 let _quality      = 'standard'; // 'standard' | 'high' — export render scale
 let _straighten   = false;      // deskew each page (off by default: no change for current users)
 let _keepColor    = true;       // coloured stamps and signatures keep their colour
-let _lightOnDark  = false;      // turn light-on-dark regions over — offered when the preview page has one
+let _lightOnDark  = false;      // turn light-on-dark regions over: false, true (by hand) or 'sure' (by itself)
+// A dark page — a board, a slide, a dark screenshot — sure: the switch turns
+// itself on and says so; unsure: offered, off (owner, 2026-12-15: "底色是黑的，
+// 需要变白底" — off, a dark page came back blotchy). Once touched, left alone.
+let _darkTouched  = false;
+let _darkCounted  = false;      // one notice a file: dark_auto_on or dark_offered
 let _hasDark      = false;      // the preview page has a region of light text on a dark background
 let _pageCount    = 0;
 let _pdfJsDoc     = null;
@@ -114,7 +119,7 @@ export async function initCleanScanOptions(file) {
     if (_pageCount === 0) { showToast(t('no_pages_pdf')); _hide(container); return; }
 
     _previewPage = 1;
-    _lightOnDark = false; _hasDark = false; // a new file starts as it is
+    _lightOnDark = false; _hasDark = false; _darkTouched = false; _darkCounted = false; // a new file starts as it is
     await _checkLooksDigital(gen);
     if (gen !== _initGen) return;
     _render(file);
@@ -134,7 +139,7 @@ export function hideCleanScanOptions() {
   if (container) { container.style.display = 'none'; container.innerHTML = ''; }
   _mode = 'clean'; _strength = 0.5; _quality = 'standard'; _straighten = false; _keepColor = true; _lightOnDark = false;
   _pageCount = 0; _pdfJsDoc = null; _previewPage = 1;
-  _hasColor = false; _looksDigital = false; _hasDark = false;
+  _hasColor = false; _looksDigital = false; _hasDark = false; _darkTouched = false; _darkCounted = false;
 }
 
 // ── Non-scanned-PDF detection ─────────────────────────────────
@@ -272,6 +277,16 @@ async function _updatePreview() {
     bitmap = null;
     if (myGen !== _previewGen) return;
     _hasDark = result.dark;
+    if (result.dark && !_darkCounted) {
+      _darkCounted = true;
+      trackToolNotice('cleanScan', result.dark === 'sure' ? 'dark_auto_on' : 'dark_offered');
+    }
+    if (result.dark === 'sure' && !_lightOnDark && !_darkTouched) {
+      _lightOnDark = 'sure';
+      _syncWarnings();
+      _schedulePreview();   // the preview again, white
+      return;
+    }
     _syncWarnings();
     for (const name of ['csBeforeImg', 'csAfterImg']) {
       const img = id(name);
@@ -409,7 +424,12 @@ function _syncWarnings() {
   // light text on a dark background: offered, never turned over unasked —
   // it can lose a photo under a title (see js/cleanScanWorker.js)
   const dark = id('csDarkHint');
-  if (dark) dark.style.display = (_mode === 'clean' && (_hasDark || _lightOnDark)) ? 'block' : 'none';
+  if (dark) {
+    dark.style.display = (_mode === 'clean' && (_hasDark || _lightOnDark)) ? 'block' : 'none';
+    const box = id('csLightOnDark'), sub = dark.querySelector('small');
+    if (box) box.checked = !!_lightOnDark;
+    if (sub) sub.textContent = t(_lightOnDark === 'sure' ? 'cs_dark_auto_sub' : 'cs_dark_sub');
+  }
 }
 
 function _syncChips(name, value) {
@@ -443,7 +463,11 @@ function _bindEvents() {
       _schedulePreview();
     }
     if (e.target.id === 'csLightOnDark') {
+      if (!e.target.checked && _lightOnDark === 'sure') trackToolNotice('cleanScan', 'dark_auto_turned_off');
+      else if (e.target.checked) trackToolNotice('cleanScan', 'dark_turned_on');
       _lightOnDark = e.target.checked;
+      _darkTouched = true;
+      _syncWarnings();
       _schedulePreview();
     }
     if (e.target.id === 'csStraighten') {

@@ -18,8 +18,9 @@
 //  Message contract:
 //    in  → { type: 'processPage', index, bitmap: ImageBitmap, mode: 'clean'|'enhance', strength: 0..1, straighten, keepColor, lightOnDark, detectDark, preview }
 //    out → { type: 'pageDone', index, bytes: ArrayBuffer, format: 'png'|'jpeg', width, height, dark }
-//    lightOnDark: turn light-on-dark regions over before cleaning (off by default —
-//    see _darkRegionMask); detectDark: only look for them; dark: one was found
+//    lightOnDark: turn light-on-dark regions over before cleaning — true every
+//    region, 'sure' only sure ones (see _darkRegionMask); detectDark: only look
+//    for them; dark: 'sure', true (one was found) or false
 //
 //    in  → { type: 'assemble', pages: [{index, bytes, format, width, height}], pageSizes: [{width, height}] }
 //    out → { type: 'progress', value, label } | { type: 'done', result, pageCount } | { type: 'error', message }
@@ -126,7 +127,15 @@ async function handleProcessPage(index, bitmap, mode, strength, straighten = fal
 const _DARK_BLOCKS = 16, _DARK_BG = 110, _DARK_LIFT = 70, _DARK_MIN_AREA = 0.04;
 const _DARK_LIGHT_MIN = 0.01, _DARK_LIGHT_MAX = 0.4, _DARK_THICK = 0.15, _DARK_GAP_ROWS = 0.2, _DARK_GAP_LIT = 0.02, _DARK_AREA = 140;
 const _DARK_MID = 20, _DARK_PHOTO = 0.005;
-function _darkRegionMask(d, w, h) {
+// Sure (the switch turns itself on, 2026-12-15, owner): a dark page — the
+// region half the page or more — with no photo grey at all (under
+// _DARK_SURE_PHOTO, a fifth of the refusal line): boards, slides, dark
+// screenshots. Below it a region is only offered. Measured: boards and
+// slides 0–0.0005; a cover with a photo offered at 0.0030 (2258842), refused
+// at 0.0056 (2119505); of 773 corpus first pages two were sure, both dark
+// Chinese lecture slides. `onlySure`: the mask holds sure regions only.
+const _DARK_SURE_AREA = 0.5, _DARK_SURE_PHOTO = 0.001;
+function _darkRegionMask(d, w, h, onlySure = false) {
   const n = w * h, long = Math.max(w, h);
   const lum = new Uint8Array(n);
   for (let p = 0, i = 0; p < n; p++, i += 4) lum[p] = (77 * d[i] + 150 * d[i + 1] + 29 * d[i + 2]) >> 8;
@@ -145,6 +154,17 @@ function _darkRegionMask(d, w, h) {
     }
   }
   const blockOf = p => Math.floor((p / w | 0) / B) * cols + Math.floor((p % w) / B);
+  // the background under a pixel: the block medians blended between block
+  // centres — a phone photo's light falls off across a board or a slide,
+  // and against one median per block that slope read as a photo's grey
+  // (2026-12-15: every phone photo of a board or a slide was refused)
+  const bgAt = (x, y) => {
+    const fx = Math.min(cols - 1, Math.max(0, x / B - 0.5)), fy = Math.min(rows - 1, Math.max(0, y / B - 0.5));
+    const x0 = fx | 0, y0 = fy | 0, x1 = Math.min(cols - 1, x0 + 1), y1 = Math.min(rows - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+    const top = med[y0 * cols + x0] * (1 - tx) + med[y0 * cols + x1] * tx;
+    const bottom = med[y1 * cols + x0] * (1 - tx) + med[y1 * cols + x1] * tx;
+    return top * (1 - ty) + bottom * ty;
+  };
   // a pixel's neighbourhood mean (a window ~1/140 of the long edge), from an integral image
   const W1 = w + 1, ii = new Uint32Array(W1 * (h + 1));
   for (let y = 0; y < h; y++) {
@@ -157,6 +177,7 @@ function _darkRegionMask(d, w, h) {
     return (ii[yb * W1 + xb] - ii[ya * W1 + xb] - ii[yb * W1 + xa] + ii[ya * W1 + xa]) / ((xb - xa) * (yb - ya));
   };
   const keep = new Uint8Array(nb), seen = new Uint8Array(nb);
+  let sure = false;
   const e = Math.max(2, Math.round(long / 250));
   for (let s = 0; s < nb; s++) {
     if (med[s] >= _DARK_BG || seen[s]) continue;
@@ -170,6 +191,10 @@ function _darkRegionMask(d, w, h) {
       }
     }
     if (comp.length * B * B < _DARK_MIN_AREA * n) continue;
+    // a dark page (half of it or more: a board, a slide): its background blended; a smaller
+    // region (a header band, a photo) keeps the block medians — blended, 8 more of 773 corpus
+    // first pages offered the switch, newspapers and covers with photos (2026-12-15)
+    const dark = comp.length * B * B >= _DARK_SURE_AREA * n;
     const inComp = new Uint8Array(nb);
     comp.forEach(b => { inComp[b] = 1; });
     // the region's light pixels, on its bounding box
@@ -184,7 +209,7 @@ function _darkRegionMask(d, w, h) {
         const p = y * w + x, b = blockOf(p);
         if (!inComp[b] || around(x, y) >= _DARK_AREA) continue;
         rowPx++;
-        const v = lum[p] - med[b];
+        const v = lum[p] - (dark ? bgAt(x, y) : med[b]);
         if (v > _DARK_LIFT) { light[(y - Y0) * RW + x - X0] = 1; rowLit++; }
         else if (v > _DARK_MID) { midtone[(y - Y0) * RW + x - X0] = 1; mids++; }
       }
@@ -194,7 +219,11 @@ function _darkRegionMask(d, w, h) {
     }
     if (lit < _DARK_LIGHT_MIN * total || lit > _DARK_LIGHT_MAX * total || gapRows < _DARK_GAP_ROWS * rowsIn) continue;
     if (_erodedShare(light, RW, RH, e) >= _DARK_THICK) continue;
-    if (mids && _erodedShare(midtone, RW, RH, Math.max(1, Math.round(long / 840))) * mids >= _DARK_PHOTO * total) continue;
+    const photo = mids ? _erodedShare(midtone, RW, RH, Math.max(1, Math.round(long / 840))) * mids / total : 0;
+    if (photo >= _DARK_PHOTO) continue;
+    const isSure = dark && photo < _DARK_SURE_PHOTO;
+    if (onlySure && !isSure) continue;
+    sure ||= isSure;
     comp.forEach(b => { keep[b] = 1; });
   }
   if (!keep.some(Boolean)) return null;
@@ -219,6 +248,7 @@ function _darkRegionMask(d, w, h) {
       }
     }
   }
+  mask.sure = sure;
   return mask;
 }
 
@@ -245,7 +275,9 @@ function _erodedShare(m, w, h, e) {
   return set ? kept / set : 0;
 }
 
-// Whether the page has such a region; turned over only when `apply`.
+// Whether the page has such a region — 'sure', true (offered) or false;
+// turned over only when `apply`: true turns every region over (the switch
+// turned on by hand), 'sure' only sure regions (turned on by itself).
 // Judged on a copy of the page _DARK_SIZE on its long edge, whatever the
 // render: the preview (900 px wide) and the export (2× or 3×) then agree —
 // judged at their own sizes, the preview offered the switch on pages the
@@ -260,8 +292,9 @@ function _invertDarkRegions(canvas, apply) {
   sctx.imageSmoothingEnabled = true;
   sctx.imageSmoothingQuality = 'high';
   sctx.drawImage(canvas, 0, 0, sw, sh);
-  const mask = _darkRegionMask(sctx.getImageData(0, 0, sw, sh).data, sw, sh);
-  if (!mask || !apply) return !!mask;
+  const mask = _darkRegionMask(sctx.getImageData(0, 0, sw, sh).data, sw, sh, apply === 'sure');
+  const verdict = mask ? (mask.sure ? 'sure' : true) : false;
+  if (!mask || !apply) return verdict;
   const img = ctx.getImageData(0, 0, w, h), d = img.data;
   const col = new Uint32Array(w);
   for (let x = 0; x < w; x++) col[x] = Math.min(sw - 1, Math.floor(x * sw / w));
@@ -275,7 +308,7 @@ function _invertDarkRegions(canvas, apply) {
     }
   }
   ctx.putImageData(img, 0, 0);
-  return true;
+  return verdict;
 }
 
 // Enhance stays continuous-tone (no binarization) — the coarse flat-field
