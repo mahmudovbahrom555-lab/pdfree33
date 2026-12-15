@@ -90,13 +90,21 @@ async function _init() {
 // producer writing a longer first section would slip past 1 KB — never
 // decrypted, pdf-lib reading ciphertext, "unusual or corrupted structure"
 // (EXTRACT-85E1, a homeschool math worksheet; the cause not yet confirmed).
+// The name /Encrypt itself, not every word it begins: a link to
+// ".../wiki/Encrypted" or a bookmark named "Encryption_and_signatures" in a
+// decrypted file made Unlock say its restrictions couldn't be removed (an
+// owner-locked Wikipedia PDF on pdfree.io, 2026-12-15; 9 Unlock sessions in
+// two weeks, all Chinese files — their cause not seen). A PDF name ends at
+// white space or a delimiter (PDF 32000-1 §7.2.2).
+const ENCRYPT_NAME = /\/Encrypt(?![^\s()<>[\]{}/%])/;
+
 export function looksEncrypted(bytes) {
   const dec = new TextDecoder('latin1');
   const tail = dec.decode(bytes.subarray(Math.max(0, bytes.length - 65536)));
-  if (tail.includes('/Encrypt')) return true;
+  if (ENCRYPT_NAME.test(tail)) return true;
   if (bytes.length > 65536) {
     const head = dec.decode(bytes.subarray(0, 65536));
-    if (head.includes('/Encrypt')) return true;
+    if (ENCRYPT_NAME.test(head)) return true;
   }
   return false;
 }
