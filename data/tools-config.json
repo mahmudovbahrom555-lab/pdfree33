@@ -512,14 +512,14 @@
         "fr": "Divisez un PDF en fichiers séparés — par plage de pages ou extrayez des pages spécifiques. Aucun envoi. Sans inscription, résultat immédiat.",
         "id": "Pisahkan PDF online tanpa upload ke server mana pun. Ekstrak halaman atau rentang halaman — semua diproses di browser Anda, file tetap di perangkat Anda.",
         "vi": "Tách PDF trực tuyến không cần tải lên bất kỳ server nào. Trích xuất trang chính xác — xử lý trong trình duyệt, tệp ở lại trên thiết bị của bạn. Miễn phí, không cần đăng ký.",
-        "ru": "Разделяйте PDF без загрузки на сервер — извлекайте страницы или диапазоны, всё в браузере, конфиденциально.",
+        "ru": "Разделяйте PDF без загрузки на сервер — извлекайте страницы или диапазоны, всё в браузере, конфиденциально. Бесплатно, без регистрации, на телефоне и ПК.",
         "ja": "PDFをサーバーにアップロードせずに分割できます。ページや範囲を抽出 — すべてブラウザ内で処理、ファイルは端末内で処理。",
         "it": "Dividi PDF gratis — separa pagine o estrai sezioni specifiche. Elaborato nel browser, nessun upload. I file restano sul tuo dispositivo, senza registrazione.",
         "ko": "PDF를 무료로 나누기 — 원하는 페이지나 범위만 정확히 추출. 브라우저에서 처리, 업로드 없음, 가입 불필요. 파일은 기기에서 처리, 오프라인에서도 작동합니다.",
         "nl": "PDF splitsen gratis — pagina's scheiden of specifieke secties extraheren. Verwerkt in de browser, geen upload. Bestanden blijven op je apparaat.",
         "pl": "Podziel PDF za darmo — oddziel strony lub wyodrębnij konkretne sekcje. Przetwarzane w przeglądarce, bez przesyłania. Pliki zostają na Twoim urządzeniu.",
         "tr": "PDF böl ücretsiz — sayfaları ayır veya belirli bölümleri çıkar. Tarayıcıda işlenir, yükleme yok. Dosyalar cihazınızda kalır.",
-        "zh-CN": "免费 PDF 拆分工具 — 在线精确提取页面或页面范围，无需上传，无需注册。所有处理均在您的浏览器中完成。",
+        "zh-CN": "免费 PDF 拆分工具 — 在线精确提取页面或页面范围，无需上传，无需注册。所有处理均在您的浏览器中完成。手机、电脑均可使用，无需安装软件。",
         "ar": "تقسيم ملف PDF مجانًا: افصل الصفحات إلى ملفات منفصلة أو استخرج الصفحات التي تحتاجها. لا يُرفع ملفك إلى أي خادم — يعمل داخل متصفحك. بدون تسجيل، بدون حد يومي."
       },
       "ogTitles": {
@@ -722,7 +722,7 @@
         "nl": "PDF-bestand 20–80% kleiner maken zonder kwaliteitsverlies — gratis PDF-compressor in de browser. Niets geüpload of opgeslagen, geen aanmelding.",
         "pl": "Zmniejsz rozmiar PDF o 20–80% bez utraty jakości — darmowy kompresor PDF w przeglądarce. Nic nie przesyłane ani przechowywane, bez rejestracji.",
         "tr": "PDF boyutunu %20–80 küçültün — tarayıcıda çalışan ücretsiz PDF sıkıştırıcı. Yükleme yok, depolama yok, kayıt yok.",
-        "zh-CN": "将 PDF 文件体积缩小 20–80%，不损失画质 —— 免费的浏览器端 PDF 压缩工具。不上传、不存储、无需注册、无限制。",
+        "zh-CN": "将 PDF 文件体积缩小 20–80%，不损失画质 —— 免费的浏览器端 PDF 压缩工具。不上传、不存储、无需注册、无限制。手机、电脑均可使用，无需安装软件。",
         "ar": "ضغط ملف PDF مجانًا: قلّل حجمه بنسبة 20–80% بدون فقدان الجودة. لا يُرفع ملفك إلى أي خادم — يعمل داخل متصفحك. بدون تسجيل، بدون حد يومي."
       },
       "ogTitles": {
@@ -926,7 +926,7 @@
         "ko": "잘못된 방향의 PDF 페이지 수정 — 90°, 180°, 270° 회전, 무료. 브라우저에서 실행, 업로드 없음, 저장 없음. 가입 없음, 제한 없음.",
         "nl": "Verkeerd georiënteerde PDF-pagina's corrigeren — 90°, 180° of 270° draaien, gratis. In de browser, niets geüpload of opgeslagen. Geen aanmelding.",
         "pl": "Popraw orientację stron PDF — obróć o 90°, 180° lub 270°, za darmo. W przeglądarce, nic nie przesyłane ani przechowywane. Bez rejestracji.",
-        "zh-CN": "修正侧向或颠倒的 PDF 页面 —— 免费旋转 90°、180° 或 270°。在浏览器中运行，不上传、不存储。无需注册，无限制。",
+        "zh-CN": "修正侧向或颠倒的 PDF 页面 —— 免费旋转 90°、180° 或 270°。在浏览器中运行，不上传、不存储。无需注册，无限制。手机、电脑均可使用，无需安装软件。",
         "ar": "أصلح صفحات PDF المائلة أو المقلوبة — دوّرها 90° أو 180° أو 270° مجانًا. يعمل في متصفحك، لا رفع ولا تخزين. بدون تسجيل، بدون قيود."
       },
       "ogTitles": {
@@ -1129,8 +1129,8 @@
         "nl": "Herschik, verwijder en draai PDF-pagina's door miniaturen te slepen — gratis. In de browser, niets geüpload. Geen aanmelding.",
         "pl": "Zmieniaj kolejność, usuwaj i obracaj strony PDF, przeciągając miniatury — za darmo. W przeglądarce, nic nie przesyłane. Bez rejestracji.",
         "tr": "Küçük resimleri sürükleyerek PDF sayfalarını yeniden sıralayın, silin ve döndürün — ücretsiz. Tarayıcıda, yükleme yok. Kayıt yok.",
-        "zh-CN": "通过拖动缩略图重新排序、删除并旋转 PDF 页面 —— 免费。在浏览器中运行，不上传、不存储。无需注册，无限制。",
-        "ar": "أعد ترتيب صفحات PDF واحذفها ودوّرها بسحب الصور المصغّرة — مجانًا. في متصفحك، بدون رفع. بدون تسجيل، بدون قيود."
+        "zh-CN": "通过拖动缩略图重新排序、删除并旋转 PDF 页面 —— 免费。在浏览器中运行，不上传、不存储。无需注册，无限制。手机、电脑均可使用，无需安装软件。",
+        "ar": "أعد ترتيب صفحات PDF واحذفها ودوّرها بسحب الصور المصغّرة — مجانًا. في متصفحك، بدون رفع. بدون تسجيل، بدون قيود. يعمل على الهاتف والكمبيوتر."
       },
       "ogTitles": {
         "en": "Organize PDF Free — Reorder, Delete & Rotate Pages",
@@ -1332,7 +1332,7 @@
         "nl": "Pas elke PDF aan naar A4, Letter, Legal, A3 of A5 formaat om af te drukken — in de browser, niets geüpload. Geen aanmelding, geen limieten.",
         "pl": "Dopasuj dowolny PDF do formatu A4, Letter, Legal, A3 lub A5 do druku — w przeglądarce, nic nie przesyłane. Bez rejestracji, bez limitów.",
         "tr": "Herhangi bir PDF'yi yazdırmak için A4, Letter, Legal, A3 veya A5 boyutuna uydurun — tarayıcıda, yükleme yok. Kayıt yok, günlük limit yok.",
-        "zh-CN": "将任意 PDF 适配为 A4、Letter、Legal、A3 或 A5 以便打印 —— 在浏览器中运行，不上传、不存储。无需注册，无限制。",
+        "zh-CN": "将任意 PDF 适配为 A4、Letter、Legal、A3 或 A5 以便打印 —— 在浏览器中运行，不上传、不存储。无需注册，无限制。手机、电脑均可使用，无需安装软件。",
         "ar": "غيّر حجم أي PDF ليلائم A4 أو Letter أو Legal أو A3 أو A5 للطباعة — يعمل في متصفحك، بدون رفع. بدون تسجيل، بدون قيود."
       },
       "ogTitles": {
@@ -1738,7 +1738,7 @@
         "nl": "Maak grijze, vergeelde of schaduwrijke achtergronden van gescande pagina's wit — in de browser, niets geüpload. Geen aanmelding, geen limieten.",
         "pl": "Rozjaśnij szare, pożółkłe lub zacienione tło zeskanowanych stron — w przeglądarce, nic nie przesyłane. Bez rejestracji, bez limitów.",
         "tr": "Taranan sayfaların gri, sararmış veya gölgeli arka planını beyazlatın — tarayıcıda, yükleme yok. Kayıt yok, günlük limit yok.",
-        "zh-CN": "让发灰、泛黄或有阴影的扫描页面背景变白，同时保持文字清晰——在浏览器中运行，不上传或保存任何内容。无需注册，无限制。",
+        "zh-CN": "让发灰、泛黄或有阴影的扫描页面背景变白，同时保持文字清晰——在浏览器中运行，不上传或保存任何内容。无需注册，无限制。手机、电脑均可使用，无需安装软件。",
         "ar": "بيّض خلفية الصفحات الممسوحة الرمادية أو المصفرّة أو المظلَّلة مع إبقاء النص حادًا — يعمل في متصفحك، دون رفع أو تخزين أي شيء. بدون تسجيل، بدون حدود."
       },
       "ogTitles": {
@@ -1941,7 +1941,7 @@
         "nl": "Scan documenten met je camera of bestaande foto's — automatische randdetectie, rechtzetten en opslaan als PDF. Bestanden blijven op je apparaat, er wordt niets geüpload, geen account nodig.",
         "pl": "Skanuj dokumenty aparatem lub istniejącymi zdjęciami — automatyczne wykrywanie krawędzi, prostowanie i zapis do PDF. Pliki zostają na Twoim urządzeniu, nic nie jest wysyłane, bez konta.",
         "tr": "Belgeleri kamerayla veya mevcut fotoğraflarla tarayın — otomatik kenar algılama, düzeltme ve PDF olarak kaydetme. Dosyalar cihazınızda kalır, hiçbir şey yüklenmez, hesap gerekmez.",
-        "zh-CN": "用相机或已有照片扫描文档——自动检测边缘、拉直并保存为 PDF。文件留在您的设备上，不上传任何内容，无需账户。",
+        "zh-CN": "用相机或已有照片扫描文档——自动检测边缘、拉直并保存为 PDF。文件留在您的设备上，不上传任何内容，无需账户。手机、电脑均可使用，无需安装软件。",
         "ar": "امسح المستندات بالكاميرا أو بصور لديك — اكتشاف تلقائي للحواف وتقويم وحفظ بصيغة PDF. تبقى الملفات على جهازك، لا يُرفع شيء، ولا حاجة إلى حساب."
       },
       "ogTitles": {
@@ -2162,7 +2162,7 @@
         "nl": "Snijd brede marges automatisch bij en verbeter het contrast voor Kindle, Kobo & reMarkable — in de browser, niets geüpload. Geen aanmelding, geen limieten.",
         "pl": "Automatycznie przytnij szerokie marginesy i popraw kontrast dla Kindle, Kobo i reMarkable — w przeglądarce, nic nie przesyłane. Bez rejestracji, bez limitów.",
         "tr": "Kindle, Kobo ve reMarkable için geniş kenar boşluklarını otomatik kırpın ve kontrastı artırın — tarayıcıda, yükleme yok. Kayıt yok, günlük limit yok.",
-        "zh-CN": "自动裁剪宽页边距并为 Kindle、Kobo 和 reMarkable 增强对比度——在浏览器中运行，不上传任何内容。无需注册，无限制。",
+        "zh-CN": "自动裁剪宽页边距并为 Kindle、Kobo 和 reMarkable 增强对比度——在浏览器中运行，不上传任何内容。无需注册，无限制。手机、电脑均可使用，无需安装软件。",
         "ar": "قص الهوامش العريضة تلقائيًا وعزِّز التباين لأجهزة Kindle وKobo وreMarkable — يعمل في متصفحك، دون رفع أي شيء. بدون تسجيل، بدون حدود."
       },
       "ogTitles": {
@@ -2569,8 +2569,8 @@
         "nl": "PDF beveiligen gratis — RC4-128-versleuteling, verwerkt in de browser. Geen upload, bestanden blijven op je apparaat, zonder registratie.",
         "pl": "Zabezpiecz PDF za darmo — szyfrowanie RC4-128, przetwarzane w przeglądarce. Bez przesyłania, pliki zostają na Twoim urządzeniu, bez rejestracji.",
         "tr": "PDF'yi parolayla koru ücretsiz — RC4-128 şifreleme, tarayıcıda işlenir. Yükleme yok, dosyalar cihazınızda kalır, kayıt yok.",
-        "zh-CN": "免费为 PDF 设置密码保护 —— RC4-128 加密，在浏览器中处理。不上传，文件留在您的设备上，无需注册。",
-        "ar": "احمِ PDF بكلمة مرور مجانًا — تشفير RC4-128، يعالج في متصفحك. بدون رفع، خصوصية 100%، بدون تسجيل."
+        "zh-CN": "免费为 PDF 设置密码保护 —— RC4-128 加密，在浏览器中处理。不上传，文件留在您的设备上，无需注册。手机、电脑均可使用，无需安装软件。",
+        "ar": "احمِ PDF بكلمة مرور مجانًا — تشفير RC4-128، يعالج في متصفحك. بدون رفع، خصوصية 100%، بدون تسجيل. يعمل على الهاتف والكمبيوتر دون تثبيت أي برنامج."
       },
       "ogTitles": {
         "en": "Encrypt PDF with RC4-128 — Your Password Never Reaches Any Server",
@@ -2773,7 +2773,7 @@
         "ko": "PDF에서 민감한 텍스트와 이미지를 영구적으로 삭제. 100% 로컬 처리 — 업로드 없음, 서버에 저장 없음. 불투명 블록 내장. 오프라인 작동.",
         "nl": "Bewerk gevoelige tekst en afbeeldingen permanent uit PDF's. 100% lokaal — niets geüpload of opgeslagen op servers. Ondoorzichtige blokken ingebakken. Werkt offline.",
         "pl": "Trwale redaguj poufny tekst i obrazy z PDF-ów. 100% lokalnie — nic nie przesyłane ani przechowywane na serwerach. Nieprzezroczyste bloki wbudowane.",
-        "zh-CN": "永久涂黑 PDF 中的敏感文字和图片。100% 本地处理 —— 不上传，不存储在任何服务器上。遮盖框永久写入。支持离线使用。",
+        "zh-CN": "永久涂黑 PDF 中的敏感文字和图片。100% 本地处理 —— 不上传，不存储在任何服务器上。遮盖框永久写入。支持离线使用。手机、电脑均可使用，无需安装软件。",
         "ar": "عتّم النصوص والصور الحساسة من ملفات PDF بشكل دائم. محلي 100% — لا شيء يُرفع أو يُخزَّن على أي خادم. مربعات معتمة مدمجة. يعمل دون اتصال."
       },
       "ogTitles": {
@@ -3180,7 +3180,7 @@
         "ko": "PDF의 모든 페이지 또는 페이지 범위를 새 파일로 저장. 브라우저에서 실행 — 파일은 기기를 벗어나지 않으며 어떤 서버에도 저장되지 않습니다. 가입 없음.",
         "nl": "Sla willekeurige pagina's of paginabereiken op als nieuw PDF-bestand. In de browser — bestanden verlaten nooit je apparaat en worden nergens opgeslagen. Geen aanmelding.",
         "pl": "Zapisz dowolne strony lub zakresy stron z PDF jako nowy plik. W przeglądarce — pliki nigdy nie opuszczają Twojego urządzenia. Bez rejestracji.",
-        "zh-CN": "将 PDF 中的任意页面或页面范围另存为新文件。在浏览器中运行 —— 文件永不离开您的设备，也不会存储在任何服务器上。无需注册。",
+        "zh-CN": "将 PDF 中的任意页面或页面范围另存为新文件。在浏览器中运行 —— 文件永不离开您的设备，也不会存储在任何服务器上。无需注册。手机、电脑均可使用，无需安装软件。",
         "ar": "احفظ أي صفحات أو نطاق صفحات من ملف PDF كملف جديد. يعمل في متصفحك — الملفات لا تغادر جهازك أبدًا، ولا تُخزَّن على أي خادم. بدون تسجيل."
       },
       "ogTitles": {
@@ -3383,7 +3383,7 @@
         "nl": "Bekijk en bewerk PDF-metadata — titel, auteur, trefwoorden. Werkt offline in je browser, nooit geüpload. Verwijder persoonlijke info voor het delen. Gratis.",
         "pl": "Wyświetlaj i edytuj metadane PDF — tytuł, autor, słowa kluczowe. Nigdy nie przesyłane. Usuń dane osobowe przed udostępnieniem. Za darmo.",
         "tr": "PDF meta verilerini ücretsiz düzenleyin — Yazar, Başlık, Konu, Anahtar Kelimeler. Yükleme yok, kayıt gerekmez.",
-        "zh-CN": "免费查看并编辑 PDF 元数据——标题、作者、主题、关键词。离线在浏览器中运行，从不上传。分享前删除个人信息。",
+        "zh-CN": "免费查看并编辑 PDF 元数据——标题、作者、主题、关键词。离线在浏览器中运行，从不上传。分享前删除个人信息。手机、电脑均可使用，无需安装软件。",
         "ar": "اعرض وعدّل بيانات PDF الوصفية — العنوان، المؤلف، الكلمات المفتاحية. يعمل دون اتصال، لا يُرفع أبدًا. احذف بياناتك الشخصية قبل المشاركة."
       },
       "ogTitles": {
@@ -3586,7 +3586,7 @@
         "nl": "JPG naar PDF converteren gratis — zonder uploaden. Ondersteunt JPG, PNG, WEBP. Verwerkt in de browser, bestanden blijven op je apparaat.",
         "pl": "JPG do PDF za darmo — bez przesyłania. Obsługuje JPG, PNG, WEBP. Przetwarzane w przeglądarce, pliki zostają na Twoim urządzeniu.",
         "tr": "JPG'den PDF'ye ücretsiz — yükleme yok. JPG, PNG, WEBP destekler. Tarayıcıda işlenir, dosyalar cihazınızda kalır.",
-        "zh-CN": "免费将 JPG、PNG 和 WebP 图片转换为 PDF —— 无需上传，在浏览器中处理。即时将多张照片合并成一个 PDF。支持离线使用。",
+        "zh-CN": "免费将 JPG、PNG 和 WebP 图片转换为 PDF —— 无需上传，在浏览器中处理。即时将多张照片合并成一个 PDF。支持离线使用。手机、电脑均可使用，无需安装软件。",
         "ar": "حوّل صور JPG وPNG وWebP إلى PDF مجانًا — بدون رفع، تتم المعالجة في متصفحك. ادمج عدة صور في PDF واحد فورًا. يعمل دون اتصال."
       },
       "ogTitles": {
@@ -3789,7 +3789,7 @@
         "nl": "PDF naar JPG converteren gratis — hoge kwaliteit afbeeldingen extraheren. Verwerkt in de browser, geen upload. Bestanden blijven op je apparaat.",
         "pl": "PDF do JPG za darmo — wyodrębnij obrazy wysokiej jakości. Przetwarzane w przeglądarce, bez przesyłania. Pliki zostają na Twoim urządzeniu.",
         "tr": "PDF'den JPG'ye ücretsiz — yüksek kaliteli resimler çıkar. Tarayıcıda işlenir, yükleme yok. Dosyalar cihazınızda kalır.",
-        "zh-CN": "在浏览器中将 PDF 页面转换为 JPG 或 PNG —— 从不上传。可选 72、150 或 300 DPI。多页导出为 ZIP。支持离线使用，无需账号。",
+        "zh-CN": "在浏览器中将 PDF 页面转换为 JPG 或 PNG —— 从不上传。可选 72、150 或 300 DPI。多页导出为 ZIP。支持离线使用，无需账号。手机、电脑均可使用，无需安装软件。",
         "ar": "تحويل PDF إلى JPG مجانًا: كل صفحة صورة JPG أو PNG بجودة عالية حتى 300 DPI. لا يُرفع ملفك إلى أي خادم — يعمل داخل متصفحك. بدون تسجيل، بدون علامات مائية."
       },
       "ogTitles": {
@@ -3992,7 +3992,7 @@
         "nl": "Vul gratis elk PDF-formulier in en onderteken het — typ in velden, voeg je handtekening toe. In de browser, niets geüpload of opgeslagen. Geen aanmelding.",
         "pl": "Wypełnij i podpisz dowolny formularz PDF za darmo — wpisuj w pola, dodaj podpis. W przeglądarce, nic nie przesyłane ani przechowywane. Bez rejestracji.",
         "tr": "PDF formunu ücretsiz doldurun ve imzalayın — alanlara yazın, kutuları işaretleyin, imza ekleyin. Tarayıcıda, yükleme yok, depolama yok. Kayıt yok.",
-        "zh-CN": "免费填写并签署任意 PDF 表单 —— 输入字段、勾选复选框、添加签名，然后下载。在浏览器中运行，不上传、不存储。无需注册。",
+        "zh-CN": "免费填写并签署任意 PDF 表单 —— 输入字段、勾选复选框、添加签名，然后下载。在浏览器中运行，不上传、不存储。无需注册。手机、电脑均可使用，无需安装软件。",
         "ar": "عبّئ ووقّع أي نموذج PDF مجانًا — اكتب في الحقول، حدد مربعات الاختيار، أضف توقيعك، ونزّل. في متصفحك، بدون رفع أو تخزين. بدون تسجيل."
       },
       "ogTitles": {
@@ -4602,7 +4602,7 @@
         "ko": "PDF를 Word(.docx)로 브라우저에서 무료 변환 — 업로드 없음, 저장되지 않음. 표, RTL 텍스트, 15개 이상 언어 지원, 가입 불필요.",
         "nl": "Converteer PDF naar Word (.docx) in je browser — geen upload, niets opgeslagen. Ondersteuning voor tabellen, RTL-tekst en meer dan 15 talen.",
         "pl": "Konwertuj PDF do Word (.docx) w przeglądarce — bez przesyłania, bez przechowywania. Obsługa tabel, tekstu RTL i ponad 15 języków.",
-        "zh-CN": "在浏览器中将 PDF 转换为 Word（.docx）—— 不上传、不存储任何内容。支持表格、从右到左文字以及 15 种以上语言。",
+        "zh-CN": "在浏览器中将 PDF 转换为 Word（.docx）—— 不上传、不存储任何内容。支持表格、从右到左文字以及 15 种以上语言。手机、电脑均可使用，无需安装软件。",
         "ar": "حوّل ملف PDF إلى Word (‎.docx‏) قابل للتحرير مجانًا وبدون تسجيل — يعمل داخل متصفحك دون رفع الملف. يحافظ على النص العربي والفقرات والجداول."
       },
       "ogTitles": {
@@ -5414,7 +5414,7 @@
         "ko": "PDF 비밀번호 보호 무료 해제 — 올바른 비밀번호를 입력하고 잠금 해제된 파일을 다운로드. 브라우저에서 실행, 업로드 없음, 저장 없음. 계정 불필요.",
         "nl": "Verwijder PDF-wachtwoordbeveiliging gratis — voer het juiste wachtwoord in en download het ontgrendelde bestand. In de browser, niets geüpload of opgeslagen.",
         "pl": "Usuń ochronę hasłem z PDF za darmo — wprowadź poprawne hasło i pobierz odblokowany plik. W przeglądarce, nic nie przesyłane ani przechowywane. Bez konta.",
-        "zh-CN": "免费移除 PDF 密码保护 —— 输入密码，下载解锁后的文件。在浏览器中运行，不上传、不存储。无需账号。",
+        "zh-CN": "免费移除 PDF 密码保护 —— 输入密码，下载解锁后的文件。在浏览器中运行，不上传、不存储。无需账号。手机、电脑均可使用，无需安装软件。",
         "ar": "أزل حماية كلمة مرور PDF مجانًا — أدخل كلمة المرور، نزّل الملف المفكوك. يعمل في متصفحك، بدون رفع أو تخزين. بدون حساب."
       },
       "ogTitles": {
@@ -6056,7 +6056,7 @@
         "it": "Modifica il testo di un PDF gratis — correggi un refuso, una data o un nome senza uscire dal browser. I file restano sul tuo dispositivo, senza upload, senza account.",
         "fr": "Modifiez le texte d'un PDF gratuitement — corrigez une faute de frappe, une date ou un nom sans quitter votre navigateur. Les fichiers restent sur votre appareil, sans envoi, sans compte.",
         "ja": "PDF内のテキストを無料で編集 — ブラウザを離れずに誤字や日付、名前を修正。ファイルは端末内で処理、アップロード不要、登録不要。",
-        "zh-CN": "免费在线编辑 PDF 文字 —— 修正错字、日期或姓名，无需离开浏览器。100% 本地处理，无需上传，无需注册。",
+        "zh-CN": "免费在线编辑 PDF 文字 —— 修正错字、日期或姓名，无需离开浏览器。100% 本地处理，无需上传，无需注册。手机、电脑均可使用，无需安装软件。",
         "vi": "Chỉnh sửa văn bản trong PDF miễn phí — sửa lỗi gõ, ngày tháng hoặc tên mà không cần rời khỏi trình duyệt. Tệp ở lại trên thiết bị của bạn, không tải lên, không cần tài khoản.",
         "ko": "PDF 안의 텍스트를 무료로 편집하세요 — 오타, 날짜, 이름을 브라우저를 벗어나지 않고 고칠 수 있습니다. 파일은 기기에서 처리, 업로드 없음, 계정 불필요.",
         "nl": "Bewerk tekst in een PDF gratis — herstel een typefout, datum of naam zonder je browser te verlaten. Bestanden blijven op je apparaat, geen upload, geen account.",
