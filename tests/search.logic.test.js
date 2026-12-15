@@ -693,6 +693,22 @@ test('text over 30 characters is not', () => expect(missText('МІНІСТЕРС
 test('a number of 6+ digits (an ID) is not', () => expect(missText('passport 4512887')).toBe(null));
 test('an e-mail address is not', () => expect(missText('ivan@mail.ru')).toBe(null));
 test('page numbers are kept', () => expect(missText('拆分52到110')).toBe('拆分52到110'));
+// a Chinese address and a building's unit came in as Search Miss (2026-12-09, 12-15)
+test('an address is not', () => {
+  for (const q of ['金丰蓝庭三期8号202', '3单元', '5栋202室', '中山路12']) expect(missText(q)).toBe(null);
+  expect(missText('只要前31页')).toBe('只要前31页');
+});
+
+// Search Miss since 2026-11-29, each now finding its tool
+test('requests that found nothing find their tool (Search Miss 2026-11-30 … 12-15)', () => {
+  const zh = buildIndex(TOOLS, 'zh-CN', loadLocaleSearchTags('zh-CN'));
+  const ru = buildIndex(TOOLS, 'ru', loadLocaleSearchTags('ru'));
+  for (const [q, key, idx] of [['1-31', 'extract', zh], ['只要前31页', 'extract', zh], ['插入页面', 'merge', zh], ['修改文字', 'quickEdit', zh],
+    ['scanclean', 'cleanScan', zh], ['把PDF处理成【纸张纯白、字迹纯黑、去掉黑影灰底】操作', 'cleanScan', zh], ['организовать pdf', 'organize', ru]]) {
+    const got = topKey(q, idx);
+    if (got !== key) throw new Error(`"${q}" → ${got}, expected ${key}`);
+  }
+});
 
 // ── Summary ───────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -272,7 +272,7 @@ export const TOOLS = {
     icon:   '🧼',
     title:  'Clean Scan',
     desc:   'Whiten scanned-page backgrounds and sharpen text — 100% in your browser',
-    tags:   ['clean scan', 'whiten background', 'scan cleanup', 'remove gray background',
+    tags:   ['clean scan', 'scanclean', 'scan clean', 'whiten background', 'scan cleanup', 'remove gray background',
              'brighten scan', 'scanned pdf background white', 'clean scanned document', 'shadow removal scan',
              'deskew', 'straighten pdf', 'straighten scanned pages', 'fix tilted scan', 'crooked scan',
              'whiten scan', 'remove grey color', 'remove grey background', 'enhance scanned pdf', 'improve scan quality',
