@@ -4649,6 +4649,14 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learned
     rest.push({ ...line, items });
   });
   const consumedLines = new Set();
+  // A printed page number can line up with the table's columns. Keep an
+  // explicit page label in the margin available to the Text sheet, including
+  // when the table has a repeated ID column for joining across pages.
+  const availableLines = rest.map(line => {
+    const text = line.items.map(item => item.str).join(' ').trim();
+    const atEdge = pageView && (line.y <= pageView[1] + edgeMargin || line.y >= pageView[3] - edgeMargin);
+    return atEdge && /^[-–—\s]*\p{L}/u.test(text) && _P2E_PAGE_NUMBER_RE.test(text) ? { ...line, items: [] } : line;
+  });
   // Prose that merely lines up is not a table — the same two guards pdf2word and
   // pdf2md apply to detectTables(). Justified text set word by word (Chromium
   // prints of Wikipedia) aligns into 10+ "columns" of single words: 23 such
@@ -4658,7 +4666,7 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learned
   // A statement's money columns are right-aligned under their headings, so
   // left-edge column detection splits them apart (a bank statement came out
   // as one text column, 2026-11-16); read those first, by right edges.
-  for (const ledger of _p2eLedgerTables(rest)) {
+  for (const ledger of _p2eLedgerTables(availableLines)) {
     for (let i = ledger.startIdx; i <= ledger.endIdx; i++) consumedLines.add(restIdx[i]);
     tables.push({
       // Two amount columns ending at their headings' right edges (3 pt) and
@@ -4671,8 +4679,8 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learned
   }
   // The detector receives one page. A matching row here can be another record;
   // repeated print headings are handled when pages are stitched together.
-  const availableLines = rest.map((line, i) => consumedLines.has(restIdx[i]) ? { ...line, items: [] } : line);
-  const textTables = detectTables(availableLines, { keepRepeatedRows: true })
+  const textTables = detectTables(availableLines.map((line, i) => consumedLines.has(restIdx[i]) ? { ...line, items: [] } : line),
+    { keepRepeatedRows: true })
     .filter(t => !(looksLikeProseNotData(t.rows) && !_p2eHasDataColumns(t.rows)) && !looksLikeEnumeratedList(t.rows));
   const inOtherTable = (i, self) => textTables.some(t => t !== self && i >= t.startIdx && i <= t.endIdx);
   for (const tbl of textTables) {
@@ -4866,13 +4874,12 @@ function _p2eJoinRun(run, sameCols, sameRows) {
   if (widths.some(w => w != null)) table.columnWidths = widths;
   for (let k = 0; k < K; k++) {
     // Matched row positions alone cannot tell a repeat from data in another band.
-    const repeated = k === 0 ? [] : bands.filter(b => {
-      const original = heading(b[0]);
-      return original && heading(b[k]) === original;
-    });
-    if (repeated.length && (repeated.length !== bands.length ||
-      bands.some(b => b[k].merges?.some(m => m.row === 0 && m.rowSpan > 1)))) return null;
-    const skip = repeated.length ? 1 : 0;
+    const repeatsHeading = b => heading(b[0]) != null && heading(b[k]) === heading(b[0]);
+    const skip = k > 0 && bands.some(repeatsHeading) ? 1 : 0;
+    // A printed group heading may have no label over one of the column bands.
+    const emptyGroupRow = b => [b[0], b[k]].every(t => t.rows[0].every(text => !text.trim()));
+    if (skip && bands.some(b => (!repeatsHeading(b) && !emptyGroupRow(b)) ||
+      b[k].merges?.some(m => m.row === 0 && m.rowSpan > 1))) return null;
     for (let r = skip; r < bands[0][k].rows.length; r++) {
       const row = [], styles = [];
       let offset = 0;
@@ -4902,9 +4909,9 @@ function _p2eJoinRun(run, sameCols, sameRows) {
 // join couldn't (2026-11-26: one band had lost a row, 172 vs 173, and the
 // table stayed two sheets, every ID twice). A table joins the one before when
 // its pages come later, both start with a heading whose first label is the
-// same, their other labels share nothing, both tables' keys are unique and nonempty,
-// and ≥ 95 % of the second's keys are present in the first. Rows are matched by key; a
-// key missing on one side leaves that side's cells empty.
+// same, their other labels share nothing, both tables' data keys are unique and
+// nonempty, and ≥ 95 % of the second's keys are present in the first. Rows are
+// matched by key; a key missing on one side leaves that side's cells empty.
 export function _p2eJoinBandsByKey(tables) {
   const out = [];
   for (const tbl of tables) {
@@ -4929,12 +4936,24 @@ function _p2eKeyJoin(a, b) {
   if (Math.min(...(b.sourcePages ?? [b.page])) <= Math.max(...(a.sourcePages ?? [a.page]))) return null;
   const restA = new Set(ha.slice(1).filter(Boolean));
   if (hb.slice(1).some(h => h && restA.has(h))) return null;
-  const keyA = a.rows.slice(1).map(r => (r[0] ?? '').trim()), keyB = b.rows.slice(1).map(r => (r[0] ?? '').trim());
-  const setA = new Set(keyA), setB = new Set(keyB);
-  if (setA.has('') || setB.has('') || setA.size !== keyA.length || setB.size !== keyB.length) return null;
-  const inA = keyB.filter(k => setA.has(k)).length;
-  if (inA < 0.95 * setB.size || inA < 0.9 * setA.size) return null;
-  const byKey = new Map(b.rows.slice(1).map((r, i) => [keyB[i], i + 1]));
+  const keyA = a.rows.slice(1).map(r => (r[0] ?? '').trim());
+  const setA = new Set(keyA);
+  if (setA.has('') || setA.size !== keyA.length) return null;
+  const byKey = new Map();
+  let inA = 0;
+  for (let j = 1; j < b.rows.length; j++) {
+    const row = b.rows[j];
+    if (!row.some(text => text?.trim())) continue;
+    const key = (row[0] ?? '').trim();
+    // A blank group row can precede a reprinted column heading. Recognize
+    // the complete, bold heading before treating its label as another ID.
+    if (key === hb[0] && row.length === hb.length && b.boldRows?.has(j + lb) && !b.rows[j - 1].some(text => text?.trim()) &&
+      row.every((text, c) => (text ?? '').replace(/\s+/g, ' ').trim() === hb[c])) continue;
+    if (!key || byKey.has(key)) return null;
+    byKey.set(key, j);
+    if (setA.has(key)) inA++;
+  }
+  if (inA < 0.95 * byKey.size || inA < 0.9 * setA.size) return null;
   const width = hb.length - 1;
   const rows = [[...a.rows[0], ...b.rows[0].slice(1)]];
   const cellStyles = [[...(a.cellStyles?.[0] ?? []), ...(b.cellStyles?.[0] ?? []).slice(1)]];

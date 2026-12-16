@@ -526,6 +526,21 @@ test('fractions without a leading zero remain usable numbers', () => {
 console.log('\n_p2eExtractPage + _p2eStitchTables — a printed spreadsheet:');
 const SHEET_VIEW = [0, 0, 595, 842];
 const at = (y, cells) => ({ y, items: cells.map(([str, x, right]) => ({ str, x, width: right - x, fontSize: 10 })) });
+test('a page footer aligned to the columns is kept as text outside the table', () => {
+  const cols = (y, a, b, c) => at(y, [[a, 35, 65], [b, 135, 170], [c, 240, 265]]);
+  const lines = [
+    at(160, [['ID', 35, 45], ['Item', 135, 155], ['Total', 240, 274]]),
+    cols(140, '1201', 'Cable', '48'),
+    cols(120, '1202', 'Case', '57'),
+    cols(100, '1203', 'Adapter', '60'),
+    cols(32, 'Page', '1 of', '12'),
+  ];
+  const { tables, textRows } = _p2eExtractPage(lines, [], 1, SHEET_VIEW);
+  expect(tables.length).toBe(1);
+  expect(tables[0].rows.length).toBe(4);
+  expect(tables[0].rows[3]).toEqual(['1203', 'Adapter', '60']);
+  expect(textRows).toEqual([{ page: 1, text: 'Page 1 of 12' }]);
+});
 const SHEET_HEAD = y => at(y, [['ID', 55, 66.6], ['Date', 132.7, 156.2], ['Category', 210.4, 255.3], ['Amount', 288.1, 328.5], ['Qty', 365.8, 383.3], ['Rate', 443.5, 466.5]]);
 const SHEET_ROWS = (y0, n, first) => Array.from({ length: n }, (_, k) => at(y0 - 15 * k, [
   [String(first + k), 108.4, 130.6], [`2025-02-${String(10 + k).padStart(2, '0')}`, 157, 208.3], [k % 2 ? 'Food' : 'Software', 210.4, 250.4],
@@ -731,6 +746,14 @@ test('a wide sheet skips the repeated heading only when all bands repeat it', ()
   parts[3].boldRows.clear();
   expect(_p2eJoinColumnBands(parts).flatMap(t => t.rows).some(row => row.includes('73') && row.includes('92'))).toBe(true);
 });
+test('a repeated group heading can be blank over one column band', () => {
+  const a = (page, first) => band(page, ['Group A', 'Group B'], first, 5, true);
+  const b = (page, first) => band(page, ['', '', ''], first, 5, true);
+  const out = _p2eJoinColumnBands([a(1, 1000), b(2, 1000), a(3, 1005), b(4, 1005)]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(11);
+  expect(out[0].rows[6]).toEqual(['Group A1005', 'Group B1005', '1005', '1005', '1005']);
+});
 test('two different tables on two pages that don\'t share their rows are left apart', () => {
   const a = band(1, ['ID', 'A', 'B'], 1000, 45, true), b = band(2, ['X', 'Y'], 1, 30, true);
   expect(_p2eJoinColumnBands([a, b]).length).toBe(2);
@@ -908,6 +931,17 @@ test('rows with blank IDs and populated cells keep both bands separate', () => {
   const b = keyed([3, 4], ['ID', 'C', 'D'], IDS, 'c');
   b.rows.push(['', 'Unsigned', '35'], ['', 'Pending', '77']);
   expect(_p2eJoinBandsByKey([a, b])).toEqual([a, b]);
+});
+test('a repeated bold print heading after a blank group row is not a duplicate ID', () => {
+  const a = keyed([1, 2], ['ID', 'A'], IDS, 'a');
+  const b = keyed([3, 4], ['ID', 'C'], IDS, 'c');
+  b.rows.unshift(['', '']);
+  b.rows.splice(12, 0, ['', ''], ['ID', 'C']);
+  b.boldRows = new Set([1, 13]);
+  const out = _p2eJoinBandsByKey([a, b]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(41);
+  expect(out[0].rows[40]).toEqual(['10039', 'A-10039', 'C-10039']);
 });
 test('tables sharing a key but also other column names are not joined (two reports, one ID)', () => {
   expect(_p2eJoinBandsByKey([keyed([1], ['ID', 'Total'], IDS, 'a'), keyed([2], ['ID', 'Total'], IDS, 'b')]).length).toBe(2);
