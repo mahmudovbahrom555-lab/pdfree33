@@ -55,7 +55,7 @@ export function spacedText(item) {
   return str;
 }
 
-export function detectTables(lines, { debug = false } = {}) {
+export function detectTables(lines, { debug = false, keepRepeatedRows = false } = {}) {
   // Spaces first. pdf.js puts a " " item in every gap it reads as a space, as
   // wide as the gap — 142 pt between a name and its numbers, 201 pt across a
   // header — and each counted as a cell between the columns: a table drawn
@@ -124,7 +124,7 @@ export function detectTables(lines, { debug = false } = {}) {
         const nextCols   = _clusterColumns(next.items, COL_TOLERANCE);
         const alignScore = _columnAlignScore(baseCols, nextCols, COL_TOLERANCE);
         if (alignScore >= ALIGN_THRESHOLD || _isSparseRow(nextCols, effectiveLines, lastY - next.y)) {
-          if (!pending && _looksLikeRepeatedHeader(effectiveLines[0], next)) {
+          if (!keepRepeatedRows && !pending && _looksLikeRepeatedHeader(effectiveLines[0], next)) {
             stubSeq = 0;
             j++;
             continue; // consumed, deliberately not added as a data row
