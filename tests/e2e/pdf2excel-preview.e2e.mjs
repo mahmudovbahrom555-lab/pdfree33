@@ -30,11 +30,11 @@ async function test(name, fn) {
   catch (e) { console.error(`  ✗ ${name}\n    ${e.message}`); failed++; }
 }
 
-// cell text of the first table sheet, keyed "A1"
-async function cells(file) {
+// Cell values keyed by address.
+async function cells(file, sheet = 1) {
   const zip = await JSZip.loadAsync(fs.readFileSync(file));
   const shared = [...((await zip.file('xl/sharedStrings.xml')?.async('string')) ?? '').matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(m => m[1]);
-  const xml = await zip.file('xl/worksheets/sheet1.xml').async('string');
+  const xml = await zip.file(`xl/worksheets/sheet${sheet}.xml`).async('string');
   const out = {};
   for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>(.*?)<\/c>)/g)) {
     const v = /<v>([^<]*)<\/v>/.exec(m[3] ?? '')?.[1];
@@ -117,6 +117,8 @@ await test('a wide spreadsheet printed in two column bands comes back as ONE tab
   const r2 = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'].map(col => c[col + '2']);
   if (r2.join() !== '1000,5306,2472,6469,792,1187,8780,1543,5992,9549') throw new Error(`row 2 ${r2.join()}`);
   if (c.A61 !== 1059 || c.J61 !== 18 || c.A62 !== undefined) throw new Error(`last row A61=${c.A61} J61=${c.J61}`);
+  const summary = await page.locator('#p2ePreview summary').first().innerText();
+  if (!summary.includes('1-4')) throw new Error(`page range: ${summary}`);
 });
 
 // A sheet printed "fit to width" (LibreOffice, 16 columns, 5.2 pt text) — the
@@ -149,6 +151,56 @@ await test('a two-row heading (LibreOffice print, "Costs" over B–D, "Sales" ov
   const xml = await zip.file('xl/worksheets/sheet1.xml').async('string');
   if (!/ySplit="2"/.test(xml) || !/<autoFilter ref="A2:F72"/.test(xml)) throw new Error('not frozen/filtered below both heading rows');
 });
+
+async function tableInput(tables, ruled) {
+  const pdf = await PDFDocument.create();
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  for (const rows of tables) {
+    const page = pdf.addPage([400, 740]);
+    const top = 700, left = 36, width = 104, height = 18;
+    rows.forEach((row, r) => {
+      row.forEach((value, c) => {
+        if (value === '') return;
+        const font = ruled && r === 0 ? bold : regular;
+        page.drawText(String(value), { x: left + c * width + 6, y: top - r * height - 13, size: 10, font });
+      });
+    });
+    if (!ruled) continue;
+    for (let r = 0; r <= rows.length; r++) {
+      const y = top - r * height;
+      page.drawLine({ start: { x: left, y }, end: { x: left + rows[0].length * width, y }, thickness: 0.8 });
+    }
+    for (let c = 0; c <= rows[0].length; c++) {
+      const x = left + c * width;
+      page.drawLine({ start: { x, y: top }, end: { x, y: top - rows.length * height }, thickness: 0.8 });
+    }
+  }
+  return { name: 'records.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
+}
+
+await test('a borderless export keeps identical entries and their order on the same page', async () => {
+  const rows = [['Cable', 4, 18], ['Adapter', 6, 30], ['Cable', 4, 18], ['Case', 7, 21], ['Adapter', 6, 30]];
+  const { page } = await open(null, await tableInput([rows], false));
+  const values = await cells(await convert(page));
+  const actual = Object.values(values).map(String);
+  if (actual.join('|') !== rows.flat().join('|')) throw new Error(`downloaded cells: ${actual.join(', ')}`);
+});
+
+await test('a repeated ID in a printed column band cannot overwrite either record', async () => {
+  const ids = Array.from({ length: 30 }, (_, r) => 1200 + r);
+  const left = [['ID', 'Item', 'Qty'], ...ids.map(id => [id, 'Cable', 4])];
+  const right = [['ID', 'Status', 'Tax'], ...ids.map(id => [id, 'Paid', 36])];
+  right.splice(12, 0, [1210, 'Awaiting refund', 58]);
+  const { page } = await open(null, await tableInput([left, right], true));
+  const file = await convert(page);
+  const zip = await JSZip.loadAsync(fs.readFileSync(file));
+  const workbook = await zip.file('xl/workbook.xml').async('string');
+  if (!workbook.includes('name="Table 2"')) throw new Error('ambiguous bands were joined');
+  const actual = Object.values(await cells(file, 2)).map(String);
+  if (actual.join('|') !== right.flat().join('|')) throw new Error('the right band lost or changed cells');
+});
+
 await test('phone 390×844: downloads by itself, preview visible', async () => {
   const { page } = await open({ width: 390, height: 844 });
   const c = await cells(await convert(page));

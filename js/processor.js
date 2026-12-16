@@ -4669,7 +4669,10 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learned
       ...position(rest[ledger.startIdx].y, rest[ledger.endIdx].y, ledger.colCenters[0]),
     });
   }
-  const textTables = detectTables(rest.map((line, i) => consumedLines.has(restIdx[i]) ? { ...line, items: [] } : line))
+  // The detector receives one page. A matching row here can be another record;
+  // repeated print headings are handled when pages are stitched together.
+  const availableLines = rest.map((line, i) => consumedLines.has(restIdx[i]) ? { ...line, items: [] } : line);
+  const textTables = detectTables(availableLines, { keepRepeatedRows: true })
     .filter(t => !(looksLikeProseNotData(t.rows) && !_p2eHasDataColumns(t.rows)) && !looksLikeEnumeratedList(t.rows));
   const inOtherTable = (i, self) => textTables.some(t => t !== self && i >= t.startIdx && i <= t.endIdx);
   for (const tbl of textTables) {
@@ -4854,7 +4857,6 @@ function _p2eJoinRun(run, sameCols, sameRows) {
   const repeats = bands.map((b, n) => n > 0 && b.every((t, k) =>
     t.rows.every((row, r) => (row[0] ?? '').trim() === (bands[0][k].rows[r][0] ?? '').trim())));
   const first = bands[0][0];
-  const header = first.rows[0].map(c => c.trim());
   const table = { ...first, rows: [], boldRows: new Set(), cellStyles: [], rowHeights: [], merges: [], sourcePages: run.map(t => t.page) };
   // the group row of a two-row heading, band after band
   table.groupRow = bands.some(b => b[0].groupRow)
@@ -4863,8 +4865,14 @@ function _p2eJoinRun(run, sameCols, sameRows) {
   bands.forEach((b, n) => widths.push(...(b[0].columnWidths ?? b[0].rows[0].map(() => null)).slice(repeats[n] ? 1 : 0)));
   if (widths.some(w => w != null)) table.columnWidths = widths;
   for (let k = 0; k < K; k++) {
-    // a heading reprinted on each page of a band is kept once
-    const skip = k > 0 && bands[0][k].rows[0].every((c, x) => c.trim() === header[x]) ? 1 : 0;
+    // Matched row positions alone cannot tell a repeat from data in another band.
+    const repeated = k === 0 ? [] : bands.filter(b => {
+      const original = heading(b[0]);
+      return original && heading(b[k]) === original;
+    });
+    if (repeated.length && (repeated.length !== bands.length ||
+      bands.some(b => b[k].merges?.some(m => m.row === 0 && m.rowSpan > 1)))) return null;
+    const skip = repeated.length ? 1 : 0;
     for (let r = skip; r < bands[0][k].rows.length; r++) {
       const row = [], styles = [];
       let offset = 0;
@@ -4894,8 +4902,8 @@ function _p2eJoinRun(run, sameCols, sameRows) {
 // join couldn't (2026-11-26: one band had lost a row, 172 vs 173, and the
 // table stayed two sheets, every ID twice). A table joins the one before when
 // its pages come later, both start with a heading whose first label is the
-// same, their other labels share nothing, the first table's keys are unique
-// and ≥ 95 % of the second's keys are among them. Rows are matched by key; a
+// same, their other labels share nothing, both tables' keys are unique and nonempty,
+// and ≥ 95 % of the second's keys are present in the first. Rows are matched by key; a
 // key missing on one side leaves that side's cells empty.
 export function _p2eJoinBandsByKey(tables) {
   const out = [];
@@ -4922,10 +4930,10 @@ function _p2eKeyJoin(a, b) {
   const restA = new Set(ha.slice(1).filter(Boolean));
   if (hb.slice(1).some(h => h && restA.has(h))) return null;
   const keyA = a.rows.slice(1).map(r => (r[0] ?? '').trim()), keyB = b.rows.slice(1).map(r => (r[0] ?? '').trim());
-  const setA = new Set(keyA.filter(Boolean));
-  if (setA.size < keyA.filter(Boolean).length) return null;
-  const inA = keyB.filter(k => k && setA.has(k)).length;
-  if (inA < 0.95 * keyB.filter(Boolean).length || inA < 0.9 * setA.size) return null;
+  const setA = new Set(keyA), setB = new Set(keyB);
+  if (setA.has('') || setB.has('') || setA.size !== keyA.length || setB.size !== keyB.length) return null;
+  const inA = keyB.filter(k => setA.has(k)).length;
+  if (inA < 0.95 * setB.size || inA < 0.9 * setA.size) return null;
   const byKey = new Map(b.rows.slice(1).map((r, i) => [keyB[i], i + 1]));
   const width = hb.length - 1;
   const rows = [[...a.rows[0], ...b.rows[0].slice(1)]];
@@ -4966,6 +4974,7 @@ export function _p2eStitchTables(tables) {
   let previous = null;
   let lastHeader = null;
   for (const tbl of tables) {
+    const sourcePages = tbl.sourcePages ?? [tbl.page];
     // Nothing between the tables and the page break but lines that run on
     // every page (a header/footer, a reprinted heading) — 2026-11-25.
     const adjacent = previous && tbl.page === previous.page + 1 &&
@@ -4990,12 +4999,12 @@ export function _p2eStitchTables(tables) {
       last = { ...tbl, rows: [...tbl.rows], boldRows: new Set(tbl.boldRows) };
       last.cellStyles = [...(tbl.cellStyles ?? tbl.rows.map(() => []))];
       last.rowHeights = [...(tbl.rowHeights ?? tbl.rows.map(() => null))];
-      last.sourcePages = [tbl.page];
+      last.sourcePages = [...sourcePages];
       last.merges = [...(tbl.merges ?? [])];
       lastHeader = header;
       out.push(last);
     } else {
-      last.sourcePages.push(tbl.page);
+      last.sourcePages.push(...sourcePages);
       const skip = repeatedHeader ? 1 : 0;
       const offset = last.rows.length - skip;
       for (const merge of tbl.merges ?? []) {

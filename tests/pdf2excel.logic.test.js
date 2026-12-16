@@ -698,6 +698,7 @@ test('down, then over: pages 1–2 columns A–C, pages 3–4 columns D–E → 
     band(3, ['D', 'E'], 1000, 45, true), band(4, ['D', 'E'], 1045, 10, false),
   ]));
   expect(out.length).toBe(1);
+  expect(out[0].sourcePages).toEqual([1, 2, 3, 4]);
   expect(out[0].rows.length).toBe(56);
   expect(out[0].rows[0]).toEqual(['ID', 'A', 'B', 'D', 'E']);
   expect(out[0].rows[55]).toEqual(['1054', 'A1054', 'B1054', 'D1054', 'E1054']);
@@ -717,6 +718,18 @@ test('a repeated first column (print titles: ID on every page) is kept once', ()
   ]));
   expect(out[0].rows[0]).toEqual(['ID', 'A', 'D']);
   expect(out[0].rows[45]).toEqual(['1044', 'A1044', 'D1044']);
+});
+test('a wide sheet skips the repeated heading only when all bands repeat it', () => {
+  const parts = [
+    band(1, ['ID', 'A'], 1000, 5, true), band(2, ['B', 'C'], 1000, 5, true),
+    band(3, ['ID', 'A'], 1005, 5, true), band(4, ['B', 'C'], 1005, 5, true),
+  ];
+  const [joined] = _p2eJoinColumnBands(parts);
+  expect(joined.rows.length).toBe(11);
+  expect(joined.rows[6]).toEqual(['1005', 'A1005', 'B1005', 'C1005']);
+  parts[3].rows[0] = ['73', '92'];
+  parts[3].boldRows.clear();
+  expect(_p2eJoinColumnBands(parts).flatMap(t => t.rows).some(row => row.includes('73') && row.includes('92'))).toBe(true);
 });
 test('two different tables on two pages that don\'t share their rows are left apart', () => {
   const a = band(1, ['ID', 'A', 'B'], 1000, 45, true), b = band(2, ['X', 'Y'], 1, 30, true);
@@ -889,6 +902,12 @@ test('a band starting with an empty ruled row (an empty group row) still joins b
   expect(out.length).toBe(1);
   expect(out[0].rows[0]).toEqual(['ID', 'A', 'B', 'C', 'D']);
   expect(out[0].rows.length).toBe(41);
+});
+test('rows with blank IDs and populated cells keep both bands separate', () => {
+  const a = keyed([1, 2], ['ID', 'A', 'B'], IDS, 'a');
+  const b = keyed([3, 4], ['ID', 'C', 'D'], IDS, 'c');
+  b.rows.push(['', 'Unsigned', '35'], ['', 'Pending', '77']);
+  expect(_p2eJoinBandsByKey([a, b])).toEqual([a, b]);
 });
 test('tables sharing a key but also other column names are not joined (two reports, one ID)', () => {
   expect(_p2eJoinBandsByKey([keyed([1], ['ID', 'Total'], IDS, 'a'), keyed([2], ['ID', 'Total'], IDS, 'b')]).length).toBe(2);

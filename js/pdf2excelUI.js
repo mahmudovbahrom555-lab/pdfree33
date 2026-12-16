@@ -172,7 +172,7 @@ async function _scanTablesBackground(doc, gen) {
 
     const lines = groupItemsIntoLines(items);
 
-    totalTables += detectTables(lines).length;
+    totalTables += detectTables(lines, { keepRepeatedRows: true }).length;
   }
 
   if (gen !== _scanGen) return;
