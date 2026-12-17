@@ -64,7 +64,8 @@ export function getCleanScanParams() {
     strength: _strength,
     straighten: _straighten,
     keepColor:  _keepColor,
-    lightOnDark: _lightOnDark,
+    // Export checks every page for a dark background, even before preview.
+    lightOnDark: _darkTouched ? _lightOnDark : 'sure',
     scale:    _exportScale(),
     hasFile:  !!_pdfJsDoc,
     pageCount: _pageCount,
