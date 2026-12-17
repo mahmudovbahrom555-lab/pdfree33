@@ -142,6 +142,7 @@ function _darkRegionMask(d, w, h, onlySure = false) {
   const B = Math.max(16, Math.round(long / _DARK_BLOCKS));
   const cols = Math.ceil(w / B), rows = Math.ceil(h / B), nb = cols * rows;
   const med = new Uint8Array(nb), hist = new Uint32Array(256);
+  let darkBlocks = 0;
   for (let by = 0; by < rows; by++) {
     for (let bx = 0; bx < cols; bx++) {
       hist.fill(0);
@@ -151,8 +152,12 @@ function _darkRegionMask(d, w, h, onlySure = false) {
       let k = 0, acc = 0;
       while (k < 255 && acc + hist[k] <= count / 2) acc += hist[k++];
       med[by * cols + bx] = k;
+      if (k < _DARK_BG) darkBlocks++;
     }
   }
+  // Even all dark blocks together may be too small to form an eligible region.
+  const minArea = (onlySure ? _DARK_SURE_AREA : _DARK_MIN_AREA) * n;
+  if (darkBlocks * B * B < minArea) return null;
   const blockOf = p => Math.floor((p / w | 0) / B) * cols + Math.floor((p % w) / B);
   // the background under a pixel: the block medians blended between block
   // centres — a phone photo's light falls off across a board or a slide,
@@ -190,7 +195,7 @@ function _darkRegionMask(d, w, h, onlySure = false) {
         if (x >= 0 && y >= 0 && x < cols && y < rows && med[c] < _DARK_BG && !seen[c]) { seen[c] = 1; comp.push(c); }
       }
     }
-    if (comp.length * B * B < _DARK_MIN_AREA * n) continue;
+    if (comp.length * B * B < minArea) continue;
     // a dark page (half of it or more: a board, a slide): its background blended; a smaller
     // region (a header band, a photo) keeps the block medians — blended, 8 more of 773 corpus
     // first pages offered the switch, newspapers and covers with photos (2026-12-15)

@@ -41,6 +41,7 @@ import fs from 'fs';
 import os from 'os';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 
 const BASE_URL = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'clean-scan', 'dark');
@@ -59,7 +60,7 @@ const browser = await chromium.launch();
 // returns whether the switch was offered, whether the "after" preview changed
 // with it, the output's size, its page as a PNG file (for OCR) and the shares
 // of white and in-between pixels.
-async function clean(file, { keep = true, invert, base = BASE_URL } = {}) {
+async function clean(file, { keep = true, invert, base = BASE_URL, outputPage = 1 } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const notices = [];
   await context.route('**/api/analytics', r => {
@@ -92,11 +93,11 @@ async function clean(file, { keep = true, invert, base = BASE_URL } = {}) {
   await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled);
   await page.click('#mergeBtn');
   await page.waitForFunction(() => window.__pdf, null, { timeout: 120000 });
-  const r = await page.evaluate(async () => {
+  const r = await page.evaluate(async outputPage => {
     await (await import('/js/pdf2jpgUI.js')).loadPdfJs();
     const bytes = new Uint8Array(await window.__pdf.arrayBuffer());
     const doc = await window.pdfjsLib.getDocument({ data: bytes.slice() }).promise;
-    const p = await doc.getPage(1);
+    const p = await doc.getPage(outputPage);
     const vp = p.getViewport({ scale: 1240 / p.getViewport({ scale: 1 }).width });
     const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
     const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -112,7 +113,7 @@ async function clean(file, { keep = true, invert, base = BASE_URL } = {}) {
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', d))).slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
     const vp1 = p.getViewport({ scale: 1 });
     return { w: Math.round(vp1.width), h: Math.round(vp1.height), size: bytes.length, white: white / n, between: 1 - (white + dark) / n, hash, png: c.toDataURL('image/png') };
-  });
+  }, outputPage);
   await page.waitForTimeout(1500);   // analytics go in batches
   await context.close();
   const png = path.join(TMP, `${path.basename(file, '.pdf')}-${keep ? 'keep' : 'nokeep'}-${invert ? 'on' : 'off'}.png`);
@@ -163,6 +164,21 @@ try {
     if (!r.notices.includes('dark_offered')) throw new Error(`counted: ${r.notices.join()}`);
   });
 
+  await test('a dark second page turns white without opening it in the preview', async () => {
+    const combined = await PDFDocument.create();
+    for (const name of ['mixed-box', 'black-white']) {
+      const source = await PDFDocument.load(fs.readFileSync(path.join(FIX, name + '.pdf')));
+      const [page] = await combined.copyPages(source, [0]);
+      combined.addPage(page);
+    }
+    const file = path.join(TMP, 'dark-second.pdf');
+    fs.writeFileSync(file, await combined.save());
+    const r = await clean(file, { outputPage: 2 });
+    if (r.auto) throw new Error('the first page should only offer the switch');
+    if (r.white < 0.85) throw new Error(`page 2 has only ${(r.white * 100).toFixed(1)} % white pixels`);
+    if (recall(TRUTH['black-white'].text, ocr(r.png)) < 0.9) throw new Error('page 2 text was lost');
+  });
+
   const cases = [['navy-white', true], ['navy-white', false], ['black-white', true], ['green-cream', true],
     ['maroon-white', true], ['gradient', true], ['textured', true], ['stamp-dark', true]];
   for (const [name, keep] of cases) {
@@ -211,7 +227,6 @@ try {
   // and no such picture is digital. Counted once a file as Tool Notice
   // input_digital / input_mixed (the request is caught here, never sent).
   {
-    const { PDFDocument, StandardFonts } = await import('pdf-lib');
     const jpg = fs.readFileSync(path.join(FIX, '..', 'photo-page.jpg'));
     const line = 'Quarterly report of the water board, second section, page text that a reader can select. ';
     async function kinds(pages) {
@@ -263,7 +278,6 @@ try {
     const pages = JSON.parse(fs.readFileSync(path.join(FIX, 'corpus-pages.json'), 'utf8'));
     const dir = path.join(TMP, 'corpus');
     execFileSync('python3', [path.join(FIX, '..', '..', '..', '..', 'scripts', 'corpus-cloud', 'cache.py'), 'materialize', dir, ...pages.map(p => p.name)], { stdio: 'ignore' });
-    const { PDFDocument } = await import('pdf-lib');
     for (const p of pages) {
       await test(`corpus ${p.name} p.${p.page} (${p.why.split(':')[0]}), switch off: as on ${PROD}`, async () => {
         const src = await PDFDocument.load(fs.readFileSync(path.join(dir, p.name)), { ignoreEncryption: true });
