@@ -137,10 +137,21 @@ const _DARK_MID = 20, _DARK_PHOTO = 0.005;
 const _DARK_SURE_AREA = 0.5, _DARK_SURE_PHOTO = 0.001;
 function _darkRegionMask(d, w, h, onlySure = false) {
   const n = w * h, long = Math.max(w, h);
-  const lum = new Uint8Array(n);
-  for (let p = 0, i = 0; p < n; p++, i += 4) lum[p] = (77 * d[i] + 150 * d[i + 1] + 29 * d[i + 2]) >> 8;
   const B = Math.max(16, Math.round(long / _DARK_BLOCKS));
   const cols = Math.ceil(w / B), rows = Math.ceil(h / B), nb = cols * rows;
+  const minArea = (onlySure ? _DARK_SURE_AREA : _DARK_MIN_AREA) * n;
+  const lum = new Uint8Array(n);
+  let darkPixels = 0;
+  for (let p = 0, i = 0; p < n; p++, i += 4) {
+    const value = (77 * d[i] + 150 * d[i + 1] + 29 * d[i + 2]) >> 8;
+    lum[p] = value;
+    if (value < _DARK_BG) darkPixels++;
+  }
+  // A dark median needs at least half its block's real pixels below the cutoff.
+  // Include edge padding because the region test counts whole blocks.
+  const padding = nb * B * B - n;
+  if (2 * darkPixels + padding < minArea) return null;
+
   const med = new Uint8Array(nb), hist = new Uint32Array(256);
   let darkBlocks = 0;
   for (let by = 0; by < rows; by++) {
@@ -156,7 +167,6 @@ function _darkRegionMask(d, w, h, onlySure = false) {
     }
   }
   // Even all dark blocks together may be too small to form an eligible region.
-  const minArea = (onlySure ? _DARK_SURE_AREA : _DARK_MIN_AREA) * n;
   if (darkBlocks * B * B < minArea) return null;
   const blockOf = p => Math.floor((p / w | 0) / B) * cols + Math.floor((p % w) / B);
   // the background under a pixel: the block medians blended between block
@@ -353,19 +363,38 @@ function _restoreColorInk(srcCanvas, grayCanvas) {
   const small = new OffscreenCanvas(cols, rows);
   const sctx = small.getContext('2d');
   const sImg = sctx.createImageData(cols, rows);
+  const luminances = new Uint32Array(3 * 255 + 1);
   for (let by = 0; by < rows; by++) {
     for (let bx = 0; bx < cols; bx++) {
       const x0 = Math.floor(bx * w / cols), x1 = Math.floor((bx + 1) * w / cols);
       const y0 = Math.floor(by * h / rows), y1 = Math.floor((by + 1) * h / rows);
-      const lum = [];
+      luminances.fill(0);
+      let brightest = 0, count = 0;
       for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
         const i = (y * w + x) * 4;
-        lum.push([src[i] + src[i + 1] + src[i + 2], i]);
+        const lum = src[i] + src[i + 1] + src[i + 2];
+        luminances[lum]++;
+        brightest = Math.max(brightest, lum);
+        count++;
       }
-      lum.sort((p, q) => q[0] - p[0]);
-      const top = lum.slice(0, Math.max(1, Math.ceil(lum.length / 5)));
+      const take = Math.max(1, Math.ceil(count / 5));
+      let cutoff = brightest, ties = take;
+      while (cutoff > 0 && luminances[cutoff] < ties) {
+        ties -= luminances[cutoff];
+        cutoff--;
+      }
+      let red = 0, green = 0, blue = 0;
+      // Keep the first tied pixels in scan order, as the stable sort did.
+      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+        const i = (y * w + x) * 4;
+        const lum = src[i] + src[i + 1] + src[i + 2];
+        if (lum < cutoff || (lum === cutoff && ties-- <= 0)) continue;
+        red += src[i]; green += src[i + 1]; blue += src[i + 2];
+      }
       const o = (by * cols + bx) * 4;
-      for (let c = 0; c < 3; c++) sImg.data[o + c] = top.reduce((sum, [, i]) => sum + src[i + c], 0) / top.length;
+      sImg.data[o] = red / take;
+      sImg.data[o + 1] = green / take;
+      sImg.data[o + 2] = blue / take;
       sImg.data[o + 3] = 255;
     }
   }
