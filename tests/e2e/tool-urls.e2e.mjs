@@ -142,6 +142,28 @@ try {
       } finally { await r.ctx.close(); }
     }
   });
+  // A tool page's title as served is written for search results; the page
+  // replaced it with its short UI label once it ran ("PDF to Word — PDFree"),
+  // which is what a search engine rendering the page saw (2026-12-15)
+  await test('a tool page keeps its served title after it runs (en, ar, zh); another tool opened in it takes its own label', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    try {
+      for (const path of ['/pdf-to-word/', '/ar/damj-pdf/', '/zh/hebing-pdf/']) {
+        const served = ((await (await fetch(BASE_URL + path)).text()).match(/<title>([^<]*)<\/title>/) || [])[1]
+          ?.replace(/&amp;/g, '&');
+        await page.goto(BASE_URL + path, { waitUntil: 'load' });
+        await page.waitForTimeout(1500);
+        expectEqual(await page.title(), served, `${path} title`);
+      }
+      await page.goto(BASE_URL + '/pdf-to-word/', { waitUntil: 'load' });
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => document.dispatchEvent(new CustomEvent('pdfree:open-tool', { detail: { tool: 'merge', files: [] } })));
+      await page.waitForTimeout(1500);
+      const other = await page.title();
+      if (!/— PDFree$/.test(other) || /Word/.test(other)) throw new Error(`another tool's title: "${other}"`);
+    } finally { await ctx.close(); }
+  });
 } finally {
   await browser.close();
 }
