@@ -39,7 +39,9 @@ import worker from '../src/index.js';
 import { createAssetsBinding } from './assets.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const PORT      = Number(process.env.PORT) || 8080;
+// PORT=0 asks the system for a free port (the test does): with `|| 8080` it
+// read 0 as "not set" and took 8080, failing wherever 8080 was in use.
+const PORT      = /^\d+$/.test(process.env.PORT ?? '') ? Number(process.env.PORT) : 8080;
 const DIST_DIR  = process.env.DIST_DIR || join(__dirname, '..', 'dist');
 
 const env = {
@@ -111,5 +113,5 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`pdfree self-hosted listening on :${PORT}`);
+  console.log(`pdfree self-hosted listening on :${server.address().port}`);
 });
