@@ -580,6 +580,17 @@ SPECIALTY_PAGES = [
 # URLs or 50 MB per sitemap file. Current URL count is well below this threshold.
 
 
+def _canonical_elsewhere(path, url):
+    """True when the page at `path` (source tree) names a canonical URL other than `url`."""
+    try:
+        with open(os.path.join(ROOT, path), encoding='utf-8') as f:
+            html = f.read()
+    except OSError:
+        return False
+    m = re.search(r'<link rel="canonical" href="([^"]+)"', html)
+    return bool(m) and m.group(1) != url
+
+
 def _write_sitemap(config, out_dir):
     """Generate sitemap.xml with hreflang alternate links for all languages.
     lastmod reflects the last git commit date so Google only re-crawls changed pages."""
@@ -681,6 +692,11 @@ def _write_sitemap(config, out_dir):
     for slug in SPECIALTY_PAGES:
         url = f"{BASE_URL}/{slug}/"
         lastmod_path = f"{slug}/index.html"
+        # A page whose canonical names another URL is that URL's variant: listed
+        # here it told Google both "index me" and "index the other one" (GSC,
+        # 2026-12-18: /pdf-to-word-free/ → /pdf-to-word/, a canonical variant).
+        if _canonical_elsewhere(lastmod_path, url):
+            continue
         loc_alts = _localized_specialty.get(slug)
         if loc_alts:
             alts = [('en', url)]
