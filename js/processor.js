@@ -1377,14 +1377,12 @@ async function _runWatermarkText(filesSnapshot, params) {
   }));
 }
 
-// ── Page numbers with a prefix/suffix, a colour or a font: own worker ──
-// See pageNumWorker.js's header. Plain numbers (no prefix/suffix, the
-// default grey and font, an uppercase or Arabic format) stay on
-// worker.js's handlePageNum() unchanged.
-function _pageNumNeedsOwnWorker(params) {
-  return !!(params.prefix || params.suffix || params.color || (params.font && params.font !== 'sans')
-    || /-lower$/.test(params.format || ''));
-}
+// ── Page numbers: own worker ──
+// See pageNumWorker.js's header. Every page-number job goes there since
+// 2026-12-15: worker.js's handlePageNum() (off-limits, no longer called) put
+// a number on the unturned page, so on a page with /Rotate it came out on its
+// side or upside down; pageNumWorker draws the plain numbers the same way
+// (Helvetica, the same grey, size and place) and turns them with the page.
 let _pageNumWorker = null;
 function _pageNumRequest(fileBuffer, options, onProgress) {
   return new Promise((resolve, reject) => {
@@ -3176,8 +3174,8 @@ async function _runWorkerTool(tool, filesSnapshot, params, bufferOverride) {
   if (tool === 'watermark' && params.kind !== 'image') {
     return params.copies?.length ? _runWatermarkCopies(filesSnapshot, params) : _runWatermarkText(filesSnapshot, params);
   }
-  // Page numbers with text around them, a colour or a font — pageNumWorker.js.
-  if (tool === 'pagenum' && _pageNumNeedsOwnWorker(params)) {
+  // Page numbers — pageNumWorker.js.
+  if (tool === 'pagenum') {
     return _runPageNumText(filesSnapshot, params);
   }
   // Add Form Fields — always routes to its own dedicated worker (needs a
@@ -3417,7 +3415,7 @@ async function _batchWorkerToolOne(tool, file, params, onProgress) {
   // per-file try/catch, same as any other batch-item failure.
   const data = (tool === 'watermark' && params.kind !== 'image')
     ? await watermarkTextRequest(buffer, params, onProgress)
-    : (tool === 'pagenum' && _pageNumNeedsOwnWorker(params))
+    : tool === 'pagenum'
     ? await _pageNumRequest(buffer, params, onProgress)
     : await _postToWorkerForBatch({ tool, file: buffer, options: params }, [buffer], onProgress);
   if (!(data.result instanceof ArrayBuffer)) throw new Error('Unexpected result from worker');

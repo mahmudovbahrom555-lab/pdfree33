@@ -2,15 +2,17 @@
 // Copyright (C) 2025 PDFree Contributors  https://github.com/mahmudovbahrom555-lab/pdfree33
 
 // ============================================================
-//  pageNumWorker.js — page numbers with text around them, a colour and a font
+//  pageNumWorker.js — page numbers, with text around them, a colour and a font
 //
 //  Deliberately NOT part of worker.js (off-limits per CLAUDE.md), same
-//  pattern as watermarkTextWorker.js. processor.js sends a job here only
-//  when the user set a prefix/suffix, a colour, a font or a lowercase
-//  format (i ii iii, a b c — worker.js only draws uppercase); the plain
-//  defaults stay on worker.js's handlePageNum(), whose positions and sizes
-//  this file repeats exactly, so a page numbered here sits where it would
-//  have sat there.
+//  pattern as watermarkTextWorker.js. First only for a prefix/suffix, a
+//  colour, a font or a lowercase format (i ii iii, a b c); since 2026-12-15
+//  processor.js sends every page-number job here — worker.js's
+//  handlePageNum() put the number on the page as stored, so on a page with
+//  /Rotate it came out on its side or upside down, and it can't be changed.
+//  Numbers are placed on the page as a reader sees it (watermarkGeometry.js's
+//  visiblePage: the turn and the visible box, as the watermark since #373);
+//  on a plain page the place, size, font and grey are worker.js's own.
 //
 //  Why: handlePageNum() draws with StandardFonts.Helvetica (Windows-1252
 //  only) in a fixed grey, so "第 1 页" could not be written at all and the
@@ -37,6 +39,7 @@
 
 importScripts('./vendor/pdf-lib.min.js');
 importScripts('./vendor/fontkit.umd.js');
+importScripts('./watermarkGeometry.js');
 
 const MARGIN = 24;   // same as handlePageNum
 const DEFAULT_RGB = [0.2, 0.2, 0.2], DEFAULT_OPACITY = 0.8;   // handlePageNum's grey
@@ -72,10 +75,6 @@ async function _loadFont(key) {
 
 function progress(value, label) {
   self.postMessage({ type: 'progress', value, label });
-}
-
-function _safeSize(page) {
-  try { return page.getSize(); } catch { return { width: 595.28, height: 841.89 }; }
 }
 
 function _formatPageNum(n, fmt) {   // as worker.js's, plus the lowercase forms only this worker draws
@@ -159,7 +158,7 @@ self.onmessage = async (e) => {
       fontSize = 10, showTotal = false, skipFirst = false,
       prefix = '', suffix = '', color = null, font: family = 'sans',
     } = options;
-    const { PDFDocument, rgb } = self.PDFLib;
+    const { PDFDocument, rgb, degrees } = self.PDFLib;
 
     progress(5, 'Loading PDF…');
     const pdf = await PDFDocument.load(fileBuffer, { ignoreEncryption: true });
@@ -187,7 +186,7 @@ self.onmessage = async (e) => {
     for (let i = fromIdx; i <= toIdx; i++) {
       progress(10 + Math.round((i / pages.length) * 82), `Numbering page ${i + 1} of ${pages.length}…`);
       const page = pages[i];
-      const { width, height } = _safeSize(page);
+      const { width, height, at, turn } = globalThis.pdfreeWatermarkGeometry.visiblePage(page);
       const label = labels[i - fromIdx];
       const pic   = font ? null : await _labelPicture(label, fontSize, [r, g, b], family);
       const tw    = font ? font.widthOfTextAtSize(label, fontSize) : pic.width;
@@ -197,8 +196,13 @@ self.onmessage = async (e) => {
               : position === 'bottom-left'  ? MARGIN
               :                              (width - tw) / 2;
       const y = position === 'top-center' ? height - MARGIN - fontSize : MARGIN;
-      if (font) page.drawText(label, { x, y, size: fontSize, font, color: rgb(r, g, b), opacity });
-      else page.drawImage(await pdf.embedPng(pic.png), { x, y: y - pic.descent, width: pic.width, height: pic.height, opacity });
+      if (font) {
+        const [px, py] = at(x, y);
+        page.drawText(label, { x: px, y: py, size: fontSize, font, color: rgb(r, g, b), opacity, rotate: degrees(turn) });
+      } else {
+        const [px, py] = at(x, y - pic.descent);
+        page.drawImage(await pdf.embedPng(pic.png), { x: px, y: py, width: pic.width, height: pic.height, opacity, rotate: degrees(turn) });
+      }
     }
 
     progress(93, 'Saving…');
