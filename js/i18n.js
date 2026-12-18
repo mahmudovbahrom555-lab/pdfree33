@@ -249,7 +249,7 @@ export const EN = {
   merge_add_one_more: "Add one more PDF to merge.",
   file_choose_again: "Choose it again",
   err_file_unreadable_marked: "\"{name}\" can't be read — choose it again in the list (the other files stay).",
-  err_restrictions_unremovable: "🔒 This PDF has editing restrictions that couldn't be removed here — the file may be damaged. PDF→Word, PDF→Excel, PDF→PowerPoint, PDF→JPG and PDF→Markdown still work with it; for this tool, re-save it first (open it in your browser → Print → Save as PDF) and try again.",
+  err_restrictions_unremovable: "🔒 This PDF has editing restrictions that couldn't be removed here. PDF→Word, PDF→Excel, PDF→PowerPoint, PDF→JPG and PDF→Markdown still work with it; for this tool, re-save it first (open it in your browser → Print → Save as PDF) and try again.",
   err_worker_load: "The tool couldn't start \u2014 your connection dropped before its code finished loading. Check your internet connection and press the button again; your files are still here.",
   err_reload_needed: "This page's PDF reader stopped working. Tap here to reload the page, then choose your file again.",
   err_unlock_wrong_password: 'The password is incorrect. Please try again.',
@@ -522,7 +522,7 @@ export const EN = {
   cs_after:              'After',
   cs_color_warning:      'This page contains color — Clean mode may remove it.',
   cs_switch_enhance:     'Switch to Enhance',
-  cs_digital_warning:    "This doesn't look like a scan — cleaning may turn text into an image.",
+  cs_digital_warning:    "This file has pages of text, not pictures of pages — cleaning turns them into pictures, and their text can no longer be selected.",
   cs_banner:             '🔒 Processed entirely in your browser · No upload',
 
   // ── ereaderUI.js ───────────────────────────────────────────────
@@ -1084,7 +1084,7 @@ export const EN = {
   cmp_item_objstreams:    'Object stream compression applied',
   cmp_hero_aria:          '{orig} compressed to {comp}',
   cmp_no_change:          'No change',
-  cmp_already_optimized:  'ℹ️ This PDF is already well-optimized — not much left to remove. For image-heavy PDFs, our upcoming <strong>Ghostscript engine</strong> will deliver deeper compression.',
+  cmp_already_optimized:  "ℹ️ Less than 50 KB could be removed with these settings. Maximum and Screen & email shrink images further, at lower image quality.",
   cmp_explain_title:      'What does this mean?',
   cmp_explain_aria:       'Learn what this means',
   cmp_preset_light_name:     'Light',
