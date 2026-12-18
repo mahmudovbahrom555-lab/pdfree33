@@ -304,7 +304,7 @@ function showTool(tool, pushHistory = true, preFiles = null) {
   const before = [...selectedFiles];
   requestAnimationFrame(() => {
     const early = selectedFiles.filter(f => !before.includes(f));
-    renderToolHeader(lt);
+    renderToolHeader(lt, tool);
     setCurrentTool(tool, lt.accept);
     setDropHint(lt.accept);
     setBatchHint(lt.batch);

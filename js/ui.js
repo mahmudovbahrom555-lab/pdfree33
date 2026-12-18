@@ -144,11 +144,20 @@ export function showToolPage() {
  * Обновляет заголовок инструмента
  * @param {{ icon: string, title: string, desc: string }} tool
  */
-export function renderToolHeader(tool) {
+// The tool page's own title as served — written for search results, in its
+// language. Replaced by the short UI label ("PDF to Word — PDFree") once the
+// page ran, it was the title a search engine rendering the page saw (checked
+// on pdfree.io, 2026-12-15; Bing: PDF to Word at position 9 got 0.29 % of
+// clicks). Kept on its own tool; another tool opened in the page takes its label.
+let _servedTitle = null;   // read on the first header: the page's title is still the served one
+
+export function renderToolHeader(tool, key) {
+  _servedTitle ??= { title: document.title, tool: document.body?.dataset.tool };
   setText('toolIcon',  tool.icon);
   setText('toolTitle', tool.title);
   setText('toolDesc',  tool.desc);
-  document.title = tool.title + ' — PDFree';
+  document.title = key && key === _servedTitle.tool && _servedTitle.title
+    ? _servedTitle.title : tool.title + ' — PDFree';
 }
 
 // ── Process button ─────────────────────────────────────────
