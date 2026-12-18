@@ -1,28 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2025 PDFree Contributors
 
-// ============================================================
-//  tests/watermarkUI.logic.test.js
-//
-//  Pure-logic tests for watermarkUI.js and watermarkLayout.js.
-//  All tested functions are copied verbatim (or as thin wrappers)
-//  so the suite runs in Node.js without a DOM or ES module loader.
-//
-//  Covers:
-//    • computeWatermarkLayout — canonical layout engine (watermarkLayout.js)
-//    • _escAttr       — attribute-safe HTML escaping
-//    • opacityNorm    — slider value (0-100) → PDF opacity (0-1)
-//    • opacityDisplay — opacity (0-1) → display string (e.g. "30%")
-//    • colorConstruct — COLOR_MAP + opacity → rgba() string
-//    • previewScale   — worker-accurate font size scaling (no 2.2 multiplier)
-//    • positionCoords — position label → (x, y) on preview canvas
-//                       (matches watermarkLayout.js y-positions, flipped to canvas)
-//    • rotationAngle  — position label → rotation in radians
-//    • tileLayout     — canvas-coord tile grid mirroring computeWatermarkLayout
-//    • validation     — getParams.validate from toolRegistrations
-//    • defaultParams  — shape of getWatermarkParams() return value
-//    • fontSizeParse  — parseInt with radix + NaN fallback
-// ============================================================
+import '../js/watermarkGeometry.js';
+import '../js/watermarkWrap.js';
+
+const { imageLayout, textLayout, visiblePage } = globalThis.pdfreeWatermarkGeometry;
 
 let passed = 0, failed = 0;
 
@@ -60,41 +42,6 @@ function expect(actual) {
   };
 }
 
-// ── computeWatermarkLayout — copied from watermarkLayout.js ───
-// Inline copy so the suite runs in Node.js without ES module loader.
-
-const TILE_GAP_Y = 120;
-
-function computeWatermarkLayout({ pageWidth, pageHeight, fontSize, position }) {
-  if (position === 'tile') {
-    const tileGapX = pageWidth / 2.5;
-    const cols     = Math.ceil(pageWidth  / tileGapX) + 2;
-    const rows     = Math.ceil(pageHeight / TILE_GAP_Y) + 2;
-    const size     = fontSize * 0.7;
-    const cells    = [];
-    for (let row = -1; row < rows; row++) {
-      for (let col = -1; col < cols; col++) {
-        cells.push({
-          x:     col * tileGapX + (row % 2) * (tileGapX / 2),
-          y:     row * TILE_GAP_Y,
-          angle: -25 * Math.PI / 180,
-          size,
-        });
-      }
-    }
-    return cells;
-  }
-  const y = position === 'top'    ? pageHeight - 50
-          : position === 'bottom' ? 30
-          :                         pageHeight / 2;
-  return [{
-    x:     pageWidth / 2,
-    y,
-    angle: position === 'center' ? -25 * Math.PI / 180 : 0,
-    size:  fontSize,
-  }];
-}
-
 // ── Pure copies from watermarkUI.js ───────────────────────────
 
 // Color map — copied verbatim from watermarkUI.js
@@ -129,77 +76,6 @@ function buildColor(colorName, opacity) {
   return (COLOR_MAP[colorName] || COLOR_MAP.gray) + opacity + ')';
 }
 
-// ── Preview geometry constants ─────────────────────────────────
-// Default page: A4 (595 × 842 PDF pts).  Preview display width: 200px.
-// These match the module defaults (_pageW=595, _pageH=842, displayW=200).
-
-const PAGE_W    = 595;    // A4 width in PDF pts
-const PAGE_H    = 842;    // A4 height in PDF pts
-const DISPLAY_W = 280;    // preview CSS width (px) — matches PREVIEW_W in watermarkUI.js
-const DISPLAY_H = Math.round(DISPLAY_W * PAGE_H / PAGE_W);  // 396 for A4
-
-// ── Preview font size ──────────────────────────────────────────
-// Non-tile: fontSize * (displayW / pageW)           [no extra multiplier]
-// Tile:     fontSize * 0.7 * (displayW / pageW)     [worker uses fontSize*0.7]
-
-function previewFontSizeCenter(fontSize, pageW = PAGE_W) {
-  return fontSize * (DISPLAY_W / pageW);
-}
-
-function previewFontSizeTile(fontSize, pageW = PAGE_W) {
-  return fontSize * 0.7 * (DISPLAY_W / pageW);
-}
-
-// ── Position → (x, y) on preview canvas ───────────────────────
-// Mirrors worker.js y-positions, flipped to canvas coordinates (y=0 at top):
-//   center: PDF y = height/2   → canvas y = DISPLAY_H / 2
-//   top:    PDF y = height-50  → canvas y = 50 * scaleY
-//   bottom: PDF y = 30         → canvas y = DISPLAY_H - 30 * scaleY
-// x is always DISPLAY_W / 2 (textAlign:'center')
-
-function positionCoords(position, displayW = DISPLAY_W, displayH = DISPLAY_H, pageH = PAGE_H) {
-  const scaleY = displayH / pageH;
-  const x = displayW / 2;
-  let y;
-  if      (position === 'top')    y = 50 * scaleY;
-  else if (position === 'bottom') y = displayH - 30 * scaleY;
-  else                            y = displayH / 2;   // center (tile falls here too, unused)
-  return { x, y };
-}
-
-// Position → rotation in radians (-25° for center, 0 for top/bottom)
-function positionRotation(position) {
-  return (position === 'center') ? -25 * Math.PI / 180 : 0;
-}
-
-// ── Tile layout canvas coords ──────────────────────────────────
-// Tests how watermarkUI.js converts computeWatermarkLayout() PDF coords
-// to canvas coords (x * scaleX, H - y * scaleY).  The tileLayout()
-// helper below is the combined PDF→canvas transform, not a copy of
-// computeWatermarkLayout itself (see the computeWatermarkLayout section above).
-
-function tileLayout(pageW = PAGE_W, pageH = PAGE_H, displayW = DISPLAY_W, displayH = DISPLAY_H) {
-  const scaleX   = displayW / pageW;
-  const scaleY   = displayH / pageH;
-  const tileGapX = pageW / 2.5;
-  const tileGapY = 120;
-  const cols     = Math.ceil(pageW / tileGapX) + 2;
-  const rows     = Math.ceil(pageH / tileGapY) + 2;
-  const cells    = [];
-  for (let row = -1; row < rows; row++) {
-    for (let col = -1; col < cols; col++) {
-      const pdfX = col * tileGapX + (row % 2) * (tileGapX / 2);
-      const pdfY = row * tileGapY;
-      cells.push({
-        cx: pdfX * scaleX,
-        cy: displayH - pdfY * scaleY,
-        row, col,
-      });
-    }
-  }
-  return { tileGapX, tileGapY, cols, rows, cells };
-}
-
 // Validate watermark params — copied from toolRegistrations.js
 function validateWatermark(p) {
   return !p.text?.trim() ? 'Please enter watermark text' : null;
@@ -221,70 +97,90 @@ function defaultParams() {
   };
 }
 
-// ── computeWatermarkLayout ────────────────────────────────────
+// Geometry tests exercise the same code as the preview and both PDF exports.
+const textOptions = {
+  width: 595, height: 842, text: 'WATERMARK', fontSize: 40,
+  measure: line => ({ width: line.length * 0.6, left: -line.length * 0.3,
+    right: line.length * 0.3, top: 0.8, bottom: -0.25 }),
+};
 
-console.log('\ncomputeWatermarkLayout (watermarkLayout.js — canonical layout engine):');
+for (const [position, y, deg] of [['center', 421, -25], ['top', 792, 0], ['bottom', 30, 0]]) {
+  test(`${position}: a short text keeps its anchor, size and default angle`, () => {
+    const layout = textLayout({ ...textOptions, position });
+    expect(layout.anchors).toEqual([{ x: 297.5, y }]);
+    expect(layout.size).toBe(40);
+    expect(layout.deg).toBe(deg);
+  });
+}
 
-test('tile A4: returns 66 cells (11 rows × 6 cols)', () => {
-  const items = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'tile' });
-  expect(items).toHaveLength(66);
+for (const [position, rotation, page] of [
+  ['tile', 'auto', { width: 595, height: 842 }],
+  ['tile', '45', { width: 145, height: 78, text: 'A'.repeat(60) }],
+  ['top', '90', { width: 107, height: 96, text: 'A long watermark with several words' }],
+  ['bottom', '270', { width: 137, height: 70, text: 'A'.repeat(60) }],
+]) {
+  test(`${position}, ${rotation}: the whole text stays inside the page`, () => {
+    const { width, height } = page;
+    const { anchors, lines, offset, size } = textLayout({ ...textOptions, ...page, position, rotation });
+    expect(anchors.length).toBeGreaterThan(rotation === 'auto' ? 2 : 0);
+    if (rotation === 'auto') expect(size).toBe(28);
+    for (const anchor of anchors) {
+      for (const { ink, baseline } of lines) {
+        for (const x of [ink.left, ink.right]) {
+          for (const y of [ink.bottom, ink.top]) {
+            const [dx, dy] = offset(x * size, baseline + y * size);
+            expect(anchor.x + dx).toBeGreaterThan(3.99);
+            expect(anchor.x + dx).toBeLessThan(width - 3.99);
+            expect(anchor.y + dy).toBeGreaterThan(3.99);
+            expect(anchor.y + dy).toBeLessThan(height - 3.99);
+          }
+        }
+      }
+    }
+  });
+}
+
+for (const [turn, size, origin, opposite] of [
+  [0, [170, 85], [30, 45], [200, 130]],
+  [90, [85, 170], [200, 45], [30, 130]],
+  [180, [170, 85], [200, 130], [30, 45]],
+  [270, [85, 170], [30, 130], [200, 45]],
+]) {
+  test(`visible box: clips CropBox to offset MediaBox at ${turn}°`, () => {
+    const { width, height, at } = visiblePage({
+      getMediaBox: () => ({ x: 30, y: -20, width: 200, height: 150 }),
+      getCropBox: () => ({ x: 0, y: 45, width: 200, height: 150 }),
+      getRotation: () => ({ angle: turn }),
+    });
+    expect([width, height]).toEqual(size);
+    expect(at(0, 0)).toEqual(origin);
+    expect(at(width, height)).toEqual(opposite);
+  });
+}
+
+test('visible box: falls back to MediaBox when CropBox is disjoint', () => {
+  const { width, height, at } = visiblePage({
+    getMediaBox: () => ({ x: -30, y: -20, width: 200, height: 150 }),
+    getCropBox: () => ({ x: 500, y: 45, width: 200, height: 150 }),
+    getRotation: () => ({ angle: 0 }),
+  });
+  expect([width, height]).toEqual([200, 150]);
+  expect(at(0, 0)).toEqual([-30, -20]);
 });
-test('tile: each item has x, y, angle, size fields', () => {
-  const [first] = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'tile' });
-  expect(typeof first.x).toBe('number');
-  expect(typeof first.y).toBe('number');
-  expect(typeof first.angle).toBe('number');
-  expect(typeof first.size).toBe('number');
-});
-test('tile: size = fontSize * 0.7', () => {
-  const [first] = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'tile' });
-  expect(first.size).toBeCloseTo(40 * 0.7, 5);
-});
-test('tile: every cell has angle = -25° (PDF convention — canvas negates this)', () => {
-  const items = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'tile' });
-  const DEG25_PDF = -25 * Math.PI / 180;  // canvas applies ctx.rotate(-angle) = +25°
-  items.forEach(it => expect(it.angle).toBeCloseTo(DEG25_PDF, 5));
-});
-test('tile: y coords are in PDF space (y=0 at bottom — row -1 has y < 0)', () => {
-  const items = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'tile' });
-  const row_minus1 = items.find((_, i) => i < 6);  // first 6 cells are row=-1
-  expect(row_minus1.y).toBeLessThan(0);
-});
-test('center: returns exactly 1 item', () => {
-  const items = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'center' });
-  expect(items).toHaveLength(1);
-});
-test('center: x = pageWidth/2, y = pageHeight/2', () => {
-  const [item] = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'center' });
-  expect(item.x).toBeCloseTo(PAGE_W / 2, 5);
-  expect(item.y).toBeCloseTo(PAGE_H / 2, 5);
-});
-test('center: angle = -25° (PDF convention — canvas negates to +25°)', () => {
-  const [item] = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'center' });
-  expect(item.angle).toBeCloseTo(-25 * Math.PI / 180, 5);
-});
-test('top: y = pageHeight - 50, angle = 0', () => {
-  const [item] = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'top' });
-  expect(item.y).toBeCloseTo(PAGE_H - 50, 5);
-  expect(item.angle).toBe(0);
-});
-test('bottom: y = 30, angle = 0', () => {
-  const [item] = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position: 'bottom' });
-  expect(item.y).toBeCloseTo(30, 5);
-  expect(item.angle).toBe(0);
-});
-test('non-tile: size = fontSize (no 0.7 factor)', () => {
-  for (const position of ['center', 'top', 'bottom']) {
-    const [item] = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position });
-    expect(item.size).toBe(40);
-  }
-});
-test('non-tile: x = pageWidth/2 for all positions (semantic center)', () => {
-  for (const position of ['center', 'top', 'bottom']) {
-    const [item] = computeWatermarkLayout({ pageWidth: PAGE_W, pageHeight: PAGE_H, fontSize: 40, position });
-    expect(item.x).toBeCloseTo(PAGE_W / 2, 5);
-  }
-});
+
+for (const position of ['center', 'top', 'bottom', 'tile']) {
+  test(`${position}: a tall logo fits without distorting or clipping`, () => {
+    const items = imageLayout({ width: 320, height: 100, size: 0.5, aspect: 5, position });
+    expect(items.length).toBeGreaterThan(position === 'tile' ? 1 : 0);
+    for (const { x, y, width, height } of items) {
+      expect(height / width).toBeCloseTo(5);
+      expect(x).toBeGreaterThan(3.99);
+      expect(y).toBeGreaterThan(3.99);
+      expect(x + width).toBeLessThan(316.01);
+      expect(y + height).toBeLessThan(96.01);
+    }
+  });
+}
 
 // ── _escAttr ──────────────────────────────────────────────────
 
@@ -363,182 +259,6 @@ test('color string starts with rgba(', () => {
 });
 test('color string ends with )', () => {
   expect(buildColor('blue', 0.5).endsWith(')')).toBeTruthy();
-});
-
-// ── Preview font size (worker-accurate, no 2.2 multiplier) ────
-
-console.log('\nPreview font size (worker-accurate scaling):');
-
-// Non-tile: scale = displayW / pageW  (no 2.2 — matches what user sees in PDF)
-test('center fontSize 40, A4 → 40*(280/595)', () => {
-  expect(previewFontSizeCenter(40)).toBeCloseTo(40 * (DISPLAY_W / 595), 3);
-});
-test('center fontSize 16 (min) → positive value', () => {
-  expect(previewFontSizeCenter(16)).toBeGreaterThan(0);
-});
-test('center fontSize 80 (max) → positive value', () => {
-  expect(previewFontSizeCenter(80)).toBeGreaterThan(0);
-});
-test('larger fontSize → larger canvas px (center)', () => {
-  expect(previewFontSizeCenter(80)).toBeGreaterThan(previewFontSizeCenter(16));
-});
-test('center fs is proportional to pageW (Letter vs A4)', () => {
-  // Letter: 612pt wide; same fontSize should produce smaller px on Letter
-  expect(previewFontSizeCenter(40, 612)).toBeLessThan(previewFontSizeCenter(40, 595));
-});
-
-// Tile mode: worker applies fontSize * 0.7
-test('tile fontSize 40, A4 → 0.7 × center value', () => {
-  expect(previewFontSizeTile(40)).toBeCloseTo(previewFontSizeCenter(40) * 0.7, 5);
-});
-test('tile fontSize 40 is smaller than center fontSize 40', () => {
-  expect(previewFontSizeTile(40)).toBeLessThan(previewFontSizeCenter(40));
-});
-test('tile fontSize 80 still positive', () => {
-  expect(previewFontSizeTile(80)).toBeGreaterThan(0);
-});
-
-// ── Position coordinates (worker-accurate y-axis) ─────────────
-
-console.log('\nPosition coordinates (worker-accurate, canvas y=0 at top):');
-
-// A4 display: DISPLAY_H = 396, scaleY = 396/842 ≈ 0.4703
-const SCALE_Y = DISPLAY_H / PAGE_H;
-
-test('center: x = displayW/2 = 100', () => {
-  expect(positionCoords('center').x).toBe(DISPLAY_W / 2);
-});
-test('center: y = displayH/2', () => {
-  expect(positionCoords('center').y).toBeCloseTo(DISPLAY_H / 2, 5);
-});
-test('top: y = 50 * scaleY (near top of canvas)', () => {
-  expect(positionCoords('top').y).toBeCloseTo(50 * SCALE_Y, 3);
-});
-test('bottom: y = DISPLAY_H - 30*scaleY (near bottom of canvas)', () => {
-  expect(positionCoords('bottom').y).toBeCloseTo(DISPLAY_H - 30 * SCALE_Y, 3);
-});
-test('all positions have x = DISPLAY_W/2', () => {
-  for (const pos of ['center', 'top', 'bottom']) {
-    expect(positionCoords(pos).x).toBe(DISPLAY_W / 2);
-  }
-});
-test('bottom y > center y > top y', () => {
-  const { y: cy } = positionCoords('center');
-  const { y: ty } = positionCoords('top');
-  const { y: by } = positionCoords('bottom');
-  expect(by).toBeGreaterThan(cy);
-  expect(cy).toBeGreaterThan(ty);
-});
-test('top y is near top of canvas (< 25px)', () => {
-  expect(positionCoords('top').y).toBeLessThan(25);
-});
-test('bottom y is near bottom of canvas (within 20px)', () => {
-  const { y } = positionCoords('bottom');
-  expect(DISPLAY_H - y).toBeLessThan(20);
-});
-
-// ── Rotation angle ────────────────────────────────────────────
-
-console.log('\nRotation angle (position → radians):');
-
-const DEG25_RAD = -25 * Math.PI / 180;
-
-test('center → -25° in radians', () => {
-  expect(positionRotation('center')).toBeCloseTo(DEG25_RAD);
-});
-test('top → 0 radians (horizontal)', () => {
-  expect(positionRotation('top')).toBe(0);
-});
-test('bottom → 0 radians (horizontal)', () => {
-  expect(positionRotation('bottom')).toBe(0);
-});
-test('-25 degrees is approximately -0.4363 radians', () => {
-  expect(positionRotation('center')).toBeCloseTo(-0.4363, 3);
-});
-test('center rotation is negative (counter-clockwise)', () => {
-  expect(positionRotation('center')).toBeLessThan(0);
-});
-
-// ── Tile layout (mirrors worker.js) ──────────────────────────
-
-console.log('\nTile layout (mirrors worker.js algorithm):');
-
-const TILE = tileLayout();  // A4 defaults
-
-// A4: tileGapX = 595/2.5 = 238, tileGapY = 120
-// cols = ceil(595/238)+2 = ceil(2.5)+2 = 3+2 = 5
-// rows = ceil(842/120)+2 = ceil(7.017)+2 = 8+2 = 10
-// loop -1..<rows (-1..9 = 11 rows) × -1..<cols (-1..4 = 6 cols) = 66 cells
-
-test('tileGapX = pageW / 2.5 = 238', () => {
-  expect(TILE.tileGapX).toBeCloseTo(595 / 2.5, 5);
-});
-test('tileGapY = 120 (fixed, matching worker.js)', () => {
-  expect(TILE.tileGapY).toBe(120);
-});
-test('cols = ceil(pageW / tileGapX) + 2 = 5 for A4', () => {
-  expect(TILE.cols).toBe(5);
-});
-test('rows = ceil(pageH / tileGapY) + 2 = 10 for A4', () => {
-  // ceil(842/120) = ceil(7.017) = 8; 8+2 = 10
-  expect(TILE.rows).toBe(10);
-});
-test('total cells = 11 rows × 6 cols = 66 (loop -1..<rows, -1..<cols)', () => {
-  // row loop: -1..9 = 11 values; col loop: -1..4 = 6 values
-  expect(TILE.cells).toHaveLength(66);
-});
-test('row=-1,col=-1 cell exists (overflow boundary)', () => {
-  const first = TILE.cells[0];
-  expect(first.row).toBe(-1);
-  expect(first.col).toBe(-1);
-});
-test('last cell is row=rows-1, col=cols-1', () => {
-  const last = TILE.cells[65];
-  expect(last.row).toBe(TILE.rows - 1);
-  expect(last.col).toBe(TILE.cols - 1);
-});
-test('stagger: row=0 has x offset 0, row=1 has x offset tileGapX/2', () => {
-  // row=0,col=0: pdfX = 0*238 + (0%2)*119 = 0;  canvasX = 0
-  const row0col0 = TILE.cells.find(c => c.row === 0 && c.col === 0);
-  expect(row0col0.cx).toBeCloseTo(0, 5);
-
-  // row=1,col=0: pdfX = 0*238 + (1%2)*119 = 119; canvasX = 119*(200/595)
-  const row1col0 = TILE.cells.find(c => c.row === 1 && c.col === 0);
-  expect(row1col0.cx).toBeCloseTo(119 * (DISPLAY_W / PAGE_W), 3);
-});
-test('row=0 is at canvas bottom (cy ≈ DISPLAY_H)', () => {
-  // pdfY = 0 → canvasY = DISPLAY_H - 0 = DISPLAY_H
-  const row0col0 = TILE.cells.find(c => c.row === 0 && c.col === 0);
-  expect(row0col0.cy).toBeCloseTo(DISPLAY_H, 5);
-});
-test('higher row → smaller canvasY (tiles move upward on canvas)', () => {
-  const row0 = TILE.cells.find(c => c.row === 0 && c.col === 0);
-  const row1 = TILE.cells.find(c => c.row === 1 && c.col === 0);
-  const row2 = TILE.cells.find(c => c.row === 2 && c.col === 0);
-  expect(row1.cy).toBeLessThan(row0.cy);
-  expect(row2.cy).toBeLessThan(row1.cy);
-});
-test('y-spacing between rows = tileGapY * scaleY', () => {
-  const scaleY = DISPLAY_H / PAGE_H;
-  const row0 = TILE.cells.find(c => c.row === 0 && c.col === 0);
-  const row1 = TILE.cells.find(c => c.row === 1 && c.col === 0);
-  expect(row0.cy - row1.cy).toBeCloseTo(120 * scaleY, 3);
-});
-test('x-spacing between cols (same row) = tileGapX * scaleX', () => {
-  const scaleX = DISPLAY_W / PAGE_W;
-  const r0c0 = TILE.cells.find(c => c.row === 0 && c.col === 0);
-  const r0c1 = TILE.cells.find(c => c.row === 0 && c.col === 1);
-  expect(r0c1.cx - r0c0.cx).toBeCloseTo(238 * scaleX, 3);
-});
-test('some cells are within visible canvas (tile covers the page)', () => {
-  const visible = TILE.cells.filter(c =>
-    c.cx >= 0 && c.cx <= DISPLAY_W && c.cy >= 0 && c.cy <= DISPLAY_H);
-  expect(visible.length).toBeGreaterThan(0);
-});
-test('cells outside canvas bounds exist (intentional overflow for tiling)', () => {
-  const outside = TILE.cells.filter(c =>
-    c.cx < 0 || c.cx > DISPLAY_W || c.cy < 0 || c.cy > DISPLAY_H);
-  expect(outside.length).toBeGreaterThan(0);
 });
 
 // ── Validation ────────────────────────────────────────────────
@@ -633,21 +353,6 @@ test('newline-only text → error (trims to empty)', () => {
 test('zero opacity round-trips correctly', () => {
   expect(opacityDisplay(normalizeOpacity(0))).toBe('0%');
 });
-test('tile font size is 70% of center font size (same fontSize)', () => {
-  const center = previewFontSizeCenter(40);
-  const tile   = previewFontSizeTile(40);
-  expect(tile / center).toBeCloseTo(0.7, 5);
-});
-test('DISPLAY_H = round(280 * 842/595) = 396', () => {
-  expect(DISPLAY_H).toBe(396);
-});
-test('tile covers entire visible canvas width with some margin', () => {
-  // Total canvas width covered by cols (including overflow): cols * tileGapX * scaleX
-  const scaleX   = DISPLAY_W / PAGE_W;
-  const coverage = TILE.cols * TILE.tileGapX * scaleX;
-  expect(coverage).toBeGreaterThan(DISPLAY_W);
-});
-
 // ── Summary ───────────────────────────────────────────────────
 
 setTimeout(() => {

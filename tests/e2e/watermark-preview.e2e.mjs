@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, degrees } from 'pdf-lib';
 import { chromium } from 'playwright';
 
 const baseURL = process.env.PDFREE_BASE_URL || 'http://127.0.0.1:8934';
@@ -156,7 +156,49 @@ try {
     }, Array.from(data));
     assert.ok(firstPageText.includes(name), `PDF contains the watermark for ${name}`);
   }
-  console.log('Watermark file replacement, mobile and desktop preview, and pages 2–5 export passed.');
+  await page.reload();
+  const cropped = await PDFDocument.create();
+  const sheet = cropped.addPage([720, 820]);
+  sheet.setCropBox(185, 155, 430, 550);
+  sheet.setRotation(degrees(90));
+  await page.setInputFiles('#fileInput', {
+    name: 'cropped.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await cropped.save()),
+  });
+  await page.locator('#wmPreviewZoom:enabled').waitFor();
+  await page.locator('#wmText').fill('TILE');
+  await page.locator('label.wm-color[data-value="red"]').click();
+  await page.locator('label[data-name="wmPos"][data-value="tile"]').click();
+  const [tileDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#mergeBtn').click()]);
+  const tileBytes = await readFile(await tileDownload.path());
+  const tile = await page.evaluate(async data => {
+    const task = window.pdfjsLib.getDocument({ data: Uint8Array.from(data) });
+    try {
+      const pdf = await task.promise;
+      const sheet = await pdf.getPage(1);
+      const copies = (await sheet.getTextContent()).items.map(item => item.str).join(' ').match(/TILE/g)?.length;
+      const viewport = sheet.getViewport({ scale: 1 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      await sheet.render({ canvasContext: ctx, viewport }).promise;
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let margin = Infinity;
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          const i = (y * canvas.width + x) * 4;
+          if (pixels[i] - pixels[i + 1] > 18) {
+            margin = Math.min(margin, x, y, canvas.width - 1 - x, canvas.height - 1 - y);
+          }
+        }
+      }
+      return { copies, margin };
+    } finally { await task.destroy(); }
+  }, Array.from(tileBytes));
+  assert.ok(tile.copies >= 4, 'tile repeats on a cropped and rotated page');
+  assert.ok(Number.isFinite(tile.margin) && tile.margin >= 3, 'the rendered tiles clear all four visible edges');
+
+  console.log('Watermark file replacement, preview, page range, personalized ZIP, and complete tiles passed.');
 } finally {
   await browser.close();
 }

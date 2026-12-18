@@ -810,13 +810,14 @@ await test('Watermark copies: upload button, three name columns joined, a long n
 // unturned page — upside down on a 180° page, sideways on 90°/270°, while the
 // preview showed it upright (zh user, 2026-12-15: "预览时是正常的，为什么下载后文字就是反方向的呢").
 // Read in each page's own viewer frame: the same angle and the middle of the page.
-await test('Watermark on pages turned 0/90/180/270: upright as previewed, in the middle of each page', async () => {
+await test('Watermark on cropped pages turned 0/90/180/270: upright and in the visible center', async () => {
   const { PDFDocument, StandardFonts, degrees } = await import('pdf-lib');
   const input = await PDFDocument.create();
   const helv = await input.embedFont(StandardFonts.Helvetica);
   for (const turn of [0, 90, 180, 270]) {
     const sheet = input.addPage([595, 842]);
-    sheet.drawText(`turned ${turn}`, { x: 40, y: 60, size: 10, font: helv });
+    sheet.setCropBox(220, 120, 315, 500);
+    sheet.drawText(`turned ${turn}`, { x: 240, y: 150, size: 10, font: helv });
     sheet.setRotation(degrees(turn));
   }
   const page = await browser.newPage();
@@ -829,7 +830,7 @@ await test('Watermark on pages turned 0/90/180/270: upright as previewed, in the
     await page.goto(`${BASE_URL}/watermark-pdf/`);
     await page.setInputFiles('#fileInput', { name: 'turned.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await input.save()) });
     await page.locator('#wmText').waitFor();
-    await page.locator('#wmText').fill('SEEN UPRIGHT');
+    await page.locator('#wmText').fill('UPRIGHT');
     await page.click('#mergeBtn');
     await page.waitForFunction(() => window.__pdf, null, { timeout: 60000 });
     const seen = await page.evaluate(async () => {
@@ -840,7 +841,8 @@ await test('Watermark on pages turned 0/90/180/270: upright as previewed, in the
       for (let n = 1; n <= doc.numPages; n++) {
         const p = await doc.getPage(n);
         const vp = p.getViewport({ scale: 1 });   // as a reader shows it, /Rotate applied
-        const item = (await p.getTextContent()).items.find(i => i.str.includes('SEEN UPRIGHT'));
+        const item = (await p.getTextContent()).items.find(i => i.str.includes('UPRIGHT'));
+        if (!item) throw new Error(`No complete stamp on page ${n}`);
         const m = pdfjs.Util.transform(vp.transform, item.transform);
         const ang = Math.atan2(m[1], m[0]);
         const half = item.width / 2;
@@ -851,7 +853,7 @@ await test('Watermark on pages turned 0/90/180/270: upright as previewed, in the
       return out;
     });
     for (const s of seen) {
-      if (s.deg !== seen[0].deg) throw new Error(`angle differs from page 1: ${JSON.stringify(seen)}`);
+      if (s.deg !== 25) throw new Error(`wrong angle: ${JSON.stringify(seen)}`);
       if (Math.abs(s.x - 0.5) > 0.1 || Math.abs(s.y - 0.5) > 0.1) throw new Error(`not in the middle: ${JSON.stringify(seen)}`);
     }
   } finally {

@@ -35,17 +35,11 @@
 //     (produces real-looking-but-wrong glyph IDs) and pdf-lib doesn't
 //     throw for a custom embedded font the way it does for WinAnsi — so
 //     rather than risk silently-wrong vector output, unsupported text is
-//     rendered to a transparent PNG via OffscreenCanvas (the browser's own
-//     font stack — every modern OS ships real CJK font support) and
-//     embedded as an image instead. Same tile/position math as the vector
-//     path, ported to drawImage instead of drawText (pdf-lib's drawImage
-//     supports rotate exactly like drawText — verified against the vendor
-//     source before relying on it). This covers not just CJK but any
-//     script the OS can render, with zero new font assets.
+//     rendered to a transparent PNG via OffscreenCanvas (the browser's
+//     font stack). Both paths share the preview's placement geometry.
 //
-//  Image watermarks (options.kind === 'image', an actual logo file) don't
-//  need any of this and stay on the original handleWatermark() path in
-//  worker.js, unchanged.
+//  Image/logo watermarks use watermarkImage.js in worker.js.
+//
 //
 //  Message contract:
 //    in  → { fileBuffer: ArrayBuffer, options: {...}, fontBytes: ArrayBuffer }
@@ -57,6 +51,7 @@
 importScripts('./vendor/pdf-lib.min.js');
 importScripts('./vendor/fontkit.umd.js');
 importScripts('./watermarkWrap.js');
+importScripts('./watermarkGeometry.js');
 
 const WM_COLORS = {
   gray:  [0.5, 0.5, 0.5],
@@ -65,24 +60,8 @@ const WM_COLORS = {
   black: [0.1, 0.1, 0.1],
 };
 
-const RASTER_SCALE = 2; // render at 2x for crisper output once placed at target size
-
 function progress(value, label) {
   self.postMessage({ type: 'progress', value, label });
-}
-
-// Unicode-codepoint-aware iteration (not UTF-16 code units) — some
-// characters this needs to check are outside the BMP and would otherwise
-// split into two bogus "characters" via naive charCodeAt/index iteration.
-// page.getSize() calls pdf-lib's PDFArray.asRectangle() under the hood,
-// which throws PDFArrayIsNotRectangleError for a /MediaBox that isn't
-// exactly 4 elements — a realistic risk for a PDF that's been through
-// several rounds of merge/edit (same class of bug fixed in
-// resizeWorker.js/mangaSplitWorker.js's own _safeCropBox()). Falls back
-// to a fixed A4 size rather than failing the whole watermark job for one
-// malformed page.
-function _safeSize(page) {
-  try { return page.getSize(); } catch { return { width: 595.28, height: 841.89 }; }
 }
 
 function _uncoveredChars(fkFont, text) {
@@ -92,15 +71,6 @@ function _uncoveredChars(fkFont, text) {
     if (!fkFont.hasGlyphForCodePoint(cp)) missing.push(ch);
   }
   return missing;
-}
-
-// rotation === 'auto' reproduces the exact old hardcoded behavior (-25° for
-// tile/center, 0° for top/bottom) so shipping this doesn't change anyone's
-// existing output. Any explicit numeric choice from the UI overrides that
-// value uniformly, regardless of position.
-function _resolveRotationDeg(rotation, autoDeg) {
-  return (rotation !== undefined && rotation !== null && rotation !== 'auto')
-    ? Number(rotation) : autoDeg;
 }
 
 // pdf-lib's drawText()/drawImage() always append to a page's content stream
@@ -122,159 +92,100 @@ function _moveWatermarkBehind(page) {
   }
 }
 
-// Renders `text` to a tightly-cropped, transparent-background PNG using the
-// browser's own font stack — 'sans-serif' lets the OS substitute whatever
-// covers the text's actual script (Noto/Hiragino/Malgun Gothic/etc.), the
-// same way a normal web page falls back for a font that doesn't cover some
-// character. fontSize is in PDF points; rendered at RASTER_SCALE for
-// crispness, with the returned width/height already converted back to
-// points so callers never need to know the internal render scale.
-function _renderTextToPng(text, fontSize, colorRgb) {
-  const px = fontSize * RASTER_SCALE;
-  const probe = new OffscreenCanvas(1, 1);
-  const pctx  = probe.getContext('2d');
-  const fontStyle = `bold ${px}px sans-serif`;
-  pctx.font = fontStyle;
-
-  const metrics = pctx.measureText(text);
-  const padding = px * 0.15; // guards against clipping tall CJK glyphs / descenders
-  const w = Math.max(1, Math.ceil(metrics.width + padding * 2));
-  const h = Math.max(1, Math.ceil(
-    (metrics.actualBoundingBoxAscent || px * 0.8) +
-    (metrics.actualBoundingBoxDescent || px * 0.2) + padding * 2
-  ));
-
-  const canvas = new OffscreenCanvas(w, h);
-  const ctx    = canvas.getContext('2d');
-  // Canvas resets on resize — re-apply style after constructing the real one.
-  ctx.font         = fontStyle;
-  ctx.fillStyle    = `rgb(${colorRgb.join(',')})`;
-  ctx.textAlign    = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2);
-
-  return canvas.convertToBlob({ type: 'image/png' }).then(blob => blob.arrayBuffer()).then(buf => ({
-    bytes: new Uint8Array(buf),
-    width: w / RASTER_SCALE,
-    height: h / RASTER_SCALE,
-  }));
+// The PDF writer emits glyph IDs with their nominal advances. Measure the
+// actual vector ink at those advances so it fits the same line as the canvas.
+function _vectorInk(font, text) {
+  const units = font.unitsPerEm;
+  let advance = 0;
+  let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+  for (const glyph of font.layout(text).glyphs) {
+    const box = glyph.bbox;
+    if (box.minX < box.maxX && box.minY < box.maxY) {
+      left = Math.min(left, advance + box.minX / units);
+      right = Math.max(right, advance + box.maxX / units);
+      bottom = Math.min(bottom, box.minY / units);
+      top = Math.max(top, box.maxY / units);
+    }
+    advance += glyph.advanceWidth / units;
+  }
+  if (!Number.isFinite(left)) return { left: 0, right: advance, bottom: 0, top: 0, width: advance };
+  return { left, right, bottom, top, width: advance };
 }
 
-// A page as the reader sees it. A page with /Rotate is shown turned
-// clockwise; the watermark was laid out on the unturned page, so on a page
-// turned 180° it came out upside down, on 90°/270° sideways — while the
-// preview (pdf.js, turned) showed it upright (zh user, 2026-12-15: "预览时是
-// 正常的，为什么下载后文字就是反方向的呢"). Laid out in the seen width and height,
-// each point is taken back to the page's own space (at) and every angle
-// gets the page's turn added (turn).
-function _seenPage(page) {
-  const { width, height } = _safeSize(page);
-  let turn = 0;
-  try { turn = ((page.getRotation().angle % 360) + 360) % 360; } catch { /* no usable /Rotate */ }
-  if (turn % 90) turn = 0;
-  const side = turn === 90 || turn === 270;
-  const at = turn === 90  ? (x, y) => [width - y, x]
-           : turn === 180 ? (x, y) => [width - x, height - y]
-           : turn === 270 ? (x, y) => [y, height - x]
-           : (x, y) => [x, y];
-  return { width: side ? height : width, height: side ? width : height, at, turn };
+function _cachedMeasure(measure) {
+  const cache = new Map();
+  return text => {
+    if (!cache.has(text)) cache.set(text, measure(text));
+    return cache.get(text);
+  };
 }
 
-// The point a centre/top/bottom watermark is turned about (pt, y up)
-function _anchor(position, width, height) {
-  return [width / 2, position === 'top' ? height - 50 : position === 'bottom' ? 30 : height / 2];
-}
-
-// Vector path — verbatim port of worker.js's handleWatermark() text-drawing
-// logic, only the font source changed (embedded Liberation TTF instead of
-// StandardFonts.HelveticaBold). Kept in sync manually, same precedent as
-// every other dedicated-worker/shared-worker duplication in this codebase
-// (worker.js is off-limits, so this can't import from it).
-function _drawVectorText(pages, { text, opacity, position, fontSize, font, rgb, degrees, color, rotation, layer }) {
+function _drawVectorText(pages, { text, opacity, position, fontSize, font, fkFont, rgb, degrees, color, rotation, layer }) {
+  const { canvasTextMeasure, visiblePage, textLayout } = self.pdfreeWatermarkGeometry;
+  const measureVector = _cachedMeasure(str => _vectorInk(fkFont, str));
+  const ctx = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1).getContext('2d') : null;
+  const measure = ctx ? _cachedMeasure(canvasTextMeasure(ctx)) : str => {
+    const ink = measureVector(str);
+    return { ...ink, left: ink.left - ink.width / 2, right: ink.right - ink.width / 2 };
+  };
   const [r, g, b] = WM_COLORS[color] || WM_COLORS.gray;
+  const fill = rgb(r, g, b);
   for (const page of pages) {
-    const { width, height, at, turn } = _seenPage(page);
-    if (position === 'tile') {
-      const tileGapX = width / 2.5, tileGapY = 120;
-      const cols = Math.ceil(width / tileGapX) + 2;
-      const rows = Math.ceil(height / tileGapY) + 2;
-      const rot = degrees(_resolveRotationDeg(rotation, -25) + turn);
-      for (let row = -1; row < rows; row++)
-        for (let col = -1; col < cols; col++) {
-          const [x, y] = at(col * tileGapX + (row % 2) * (tileGapX / 2), row * tileGapY);
-          page.drawText(text, { x, y, size: fontSize * 0.7, font,
-            color: rgb(r, g, b), opacity, rotate: rot });
-        }
-    } else {
-      // Too long for the page → more lines (watermarkWrap.js); turned about
-      // the anchor, line by line, as the preview draws it
-      const deg = _resolveRotationDeg(rotation, position === 'center' ? -25 : 0);
-      const { maxLineWidth, wrapWatermark, lineBaselines } = self.pdfreeWatermarkWrap;
-      const { lines, size } = wrapWatermark(text, str => font.widthOfTextAtSize(str, 1), fontSize, maxLineWidth(width, height, deg));
-      const [cx, cy] = _anchor(position, width, height);
-      const a = deg * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
-      lineBaselines(lines.length, size, position).forEach((ly, i) => {
-        const lx = -font.widthOfTextAtSize(lines[i], size) / 2;
-        const [x, y] = at(cx + lx * cos - ly * sin, cy + lx * sin + ly * cos);
-        page.drawText(lines[i], { x, y, size, font, color: rgb(r, g, b), opacity, rotate: degrees(deg + turn) });
-      });
+    const { width, height, at, turn } = visiblePage(page);
+    const { anchors, size, deg, offset, lines } = textLayout({ width, height, text, fontSize, position, rotation, measure });
+    const rotate = degrees(deg + turn);
+    for (const { text, ink, baseline } of lines) {
+      const vector = measureVector(text);
+      // Align the vector's ink with the preview. Fit only if the fonts'
+      // outlines differ enough to exceed the preview's available bounds.
+      const scale = Math.min(1, (ink.right - ink.left) / (vector.right - vector.left || Infinity),
+        (ink.top - ink.bottom) / (vector.top - vector.bottom || Infinity));
+      if (scale <= 0) continue;
+      const dx = ((ink.left + ink.right) - (vector.left + vector.right) * scale) * size / 2;
+      const dy = ((ink.bottom + ink.top) - (vector.bottom + vector.top) * scale) * size / 2;
+      const [ox, oy] = offset(dx, baseline + dy);
+      for (const anchor of anchors) {
+        const [x, y] = at(anchor.x + ox, anchor.y + oy);
+        page.drawText(text, { x, y, size: size * scale, font, color: fill, opacity, rotate });
+      }
     }
     if (layer === 'behind') _moveWatermarkBehind(page);
   }
 }
 
-// Raster fallback — same position/tile geometry and diagonal-rotation
-// convention as _drawVectorText above (so switching path for an
-// unsupported script doesn't change the watermark's established look),
-// adapted for an image instead of text: an image's (x,y) is its bottom-left
-// corner, not a text baseline, so center/top/bottom offsets are adjusted
-// to keep the image visually centered on the same target point.
-async function _drawImageText(pdf, pages, { text, fontSize, rgb255, opacity, position, degrees, rotation, layer }) {
-  let tile = null;   // the whole text as one image — only the tile position uses it
-  const lineImages = new Map();   // "line|size" → { image, width, height }, shared across pages
-  const probe = new OffscreenCanvas(1, 1).getContext('2d');
-  probe.font = 'bold 100px sans-serif';
-  const measure = str => probe.measureText(str).width / 100;
+async function _renderTextToPng(text, ink, colorRgb) {
+  const { canvasTextMeasure, MEASURE_SIZE } = self.pdfreeWatermarkGeometry;
+  const width = ink.right - ink.left, height = ink.top - ink.bottom;
+  // Personalized text can exceed the input field's character limit after
+  // substitution. Keep the bitmap bounded even for an unbroken long name.
+  const px = Math.min(MEASURE_SIZE * 2, 4096 / Math.max(width, height));
+  const canvas = new OffscreenCanvas(
+    Math.max(1, Math.ceil(width * px)), Math.max(1, Math.ceil(height * px)),
+  );
+  const ctx = canvas.getContext('2d');
+  canvasTextMeasure(ctx);
+  ctx.scale(canvas.width / width / MEASURE_SIZE, canvas.height / height / MEASURE_SIZE);
+  ctx.fillStyle = `rgb(${colorRgb.join(',')})`;
+  ctx.fillText(text, -ink.left * MEASURE_SIZE, ink.top * MEASURE_SIZE);
+  const blob = await canvas.convertToBlob({ type: 'image/png' });
+  return new Uint8Array(await blob.arrayBuffer());
+}
 
+async function _drawImageText(pdf, pages, { text, fontSize, rgb255, opacity, position, degrees, rotation, layer }) {
+  const { canvasTextMeasure, visiblePage, textLayout } = self.pdfreeWatermarkGeometry;
+  const measure = _cachedMeasure(canvasTextMeasure(new OffscreenCanvas(1, 1).getContext('2d')));
+  const images = new Map();
   for (const page of pages) {
-    const { width, height, at, turn } = _seenPage(page);
-    if (position === 'tile') {
-      if (!tile) {
-        const png = await _renderTextToPng(text, fontSize, rgb255);
-        tile = { image: await pdf.embedPng(png.bytes), width: png.width, height: png.height };
-      }
-      const { image: embeddedImage, width: imgW, height: imgH } = tile;
-      const gapX = width / 2.5, gapY = 120;
-      const cols = Math.ceil(width / gapX) + 2;
-      const rows = Math.ceil(height / gapY) + 2;
-      // Tiled copies render smaller (0.7x, matching the vector tile's own
-      // font-size scale-down) so the pattern reads as a repeat, not a wall.
-      const w = imgW * 0.7, h = imgH * 0.7;
-      const rot = degrees(_resolveRotationDeg(rotation, -25) + turn);
-      for (let row = -1; row < rows; row++)
-        for (let col = -1; col < cols; col++) {
-          const [x, y] = at(col * gapX + (row % 2) * (gapX / 2) - w / 2, row * gapY - h / 2);
-          page.drawImage(embeddedImage, { x, y, width: w, height: h, opacity, rotate: rot });
-        }
-    } else {
-      // Same lines and turn as the vector path; each line an image whose
-      // middle sits 0.35 em above its baseline
-      const deg = _resolveRotationDeg(rotation, position === 'center' ? -25 : 0);
-      const { maxLineWidth, wrapWatermark, lineBaselines } = self.pdfreeWatermarkWrap;
-      const { lines, size } = wrapWatermark(text, measure, fontSize, maxLineWidth(width, height, deg));
-      const [cx, cy] = _anchor(position, width, height);
-      const a = deg * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
-      const baselines = lineBaselines(lines.length, size, position);
-      for (let i = 0; i < lines.length; i++) {
-        const key = `${lines[i]}|${size}`;
-        if (!lineImages.has(key)) {
-          const png = await _renderTextToPng(lines[i], size, rgb255);
-          lineImages.set(key, { image: await pdf.embedPng(png.bytes), width: png.width, height: png.height });
-        }
-        const { image, width: iw, height: ih } = lineImages.get(key);
-        const lx = -iw / 2, ly = baselines[i] + size * 0.35 - ih / 2;
-        const [x, y] = at(cx + lx * cos - ly * sin, cy + lx * sin + ly * cos);
-        page.drawImage(image, { x, y, width: iw, height: ih, opacity, rotate: degrees(deg + turn) });
+    const { width, height, at, turn } = visiblePage(page);
+    const { anchors, size, deg, offset, lines } = textLayout({ width, height, text, fontSize, position, rotation, measure });
+    const rotate = degrees(deg + turn);
+    for (const { text, ink, baseline } of lines) {
+      if (!images.has(text)) images.set(text, await pdf.embedPng(await _renderTextToPng(text, ink, rgb255)));
+      const [ox, oy] = offset(ink.left * size, baseline + ink.bottom * size);
+      const width = (ink.right - ink.left) * size, height = (ink.top - ink.bottom) * size;
+      for (const anchor of anchors) {
+        const [x, y] = at(anchor.x + ox, anchor.y + oy);
+        page.drawImage(images.get(text), { x, y, width, height, opacity, rotate });
       }
     }
     if (layer === 'behind') _moveWatermarkBehind(page);
@@ -310,7 +221,7 @@ self.onmessage = async (e) => {
       pdf.registerFontkit(self.fontkit);
       const font = await pdf.embedFont(fontBytes);
       progress(20, 'Watermarking…');
-      _drawVectorText(targetPages, { text, opacity, position, fontSize, font, rgb, degrees, color, rotation, layer });
+      _drawVectorText(targetPages, { text, opacity, position, fontSize, font, fkFont, rgb, degrees, color, rotation, layer });
     } else {
       progress(15, 'Rendering text…');
       const [r, g, b] = (WM_COLORS[color] || WM_COLORS.gray).map(v => Math.round(v * 255));
