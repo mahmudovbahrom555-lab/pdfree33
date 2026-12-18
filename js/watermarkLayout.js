@@ -2,24 +2,8 @@
 // Copyright (C) 2025 PDFree Contributors  https://github.com/mahmudovbahrom555-lab/pdfree33
 
 // ============================================================
-//  watermarkLayout.js — Watermark placement geometry (pure)
-//
-//  Computes draw positions in PDF coordinate space (y=0 at bottom).
-//  Consumed by watermarkUI.js for the live preview canvas.
-//
-//  worker.js carries its own copy of this logic — it uses
-//  importScripts() (classic Web Worker) and cannot import ES
-//  modules.  When changing any constant here, update worker.js
-//  handleWatermark() to match.
-//
-//  Constants that must stay in sync with worker.js:
-//    TILE_GAP_Y = 120
-//    tileGapX   = pageWidth / 2.5
-//    tile size  = fontSize * 0.7
-//    tile angle = -25°
-//    top y      = pageHeight - 50
-//    bottom y   = 30
-//    center angle = -25°
+//  Legacy preview layout kept for browser tabs using a cached watermarkUI.js.
+//  The current preview and export share watermarkGeometry.js.
 // ============================================================
 
 const TILE_GAP_Y = 120;  // row spacing in PDF pts — must match worker.js

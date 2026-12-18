@@ -7,8 +7,7 @@
 //  Live preview design:
 //  • Renders the selected page via pdfjsLib (progressive — falls
 //    back to fake content lines while loading or if unavailable).
-//  • _drawWatermarkLayer() delegates to computeWatermarkLayout()
-//    from watermarkLayout.js — the canonical source of tile math.
+//  • Preview and PDF export share watermarkGeometry.js.
 //  • DPR-aware canvas — crisp on Retina/HiDPI displays.
 //  • Slider debounce — only redraws watermark layer over cached
 //    ImageData; never re-renders the PDF page on drag.
@@ -17,7 +16,7 @@
 import { id }       from './utils.js';
 import { chipGroup, sliderRow, group, presetRememberCard } from './uiComponents.js';
 import { loadPdfJs } from './pdf2jpgUI.js';
-import { computeWatermarkLayout } from './watermarkLayout.js';
+import './watermarkGeometry.js';
 import { showToast } from './ui.js';
 import { replaceFile } from './files.js';
 import { t, tp } from './i18n.js';
@@ -733,8 +732,8 @@ async function _showPreviewPage(number) {
     preview.task = page.render({ canvasContext: context, viewport });
     await preview.task.promise;
     if (!isCurrent()) return;
-    _pageW = dimensions.width;
-    _pageH = dimensions.height;
+    _pageW = dimensions.width / page.userUnit;
+    _pageH = dimensions.height / page.userUnit;
     _bgImageData = context.getImageData(0, 0, canvas.width, canvas.height);
   } catch {
     if (isCurrent()) preview.failed = true;
@@ -836,11 +835,7 @@ function _drawPreview() {
   ctx.restore();
 }
 
-// Watermark drawing — uses computeWatermarkLayout() from watermarkLayout.js.
-// Positions are returned in PDF coordinate space (y=0 at bottom); we flip
-// the y-axis when converting to canvas (y=0 at top):
-//   canvasX = x * scaleX
-//   canvasY = H - y * scaleY
+// Convert visible PDF space (y up) to the canvas (y down).
 function _drawWatermarkLayer(ctx, W, H) {
   if (!_bgImageData || !_pageReceivesWatermark(_preview?.number)) return;
 
@@ -849,84 +844,41 @@ function _drawWatermarkLayer(ctx, W, H) {
     return;
   }
 
-  const text     = (_text || t('wm_default_text')).replaceAll(NAME_TOKEN, (_copies && _names()[0]) || t('wmc_name'));
-  const scaleX   = W / _pageW;
-  const scaleY   = H / _pageH;
-  const colorStr = (COLOR_MAP[_color] || COLOR_MAP.gray) + _opacity + ')';
-
-  const items = computeWatermarkLayout({
-    pageWidth:  _pageW,
-    pageHeight: _pageH,
-    fontSize:   _fontSize,
-    position:   _position,
-    rotation:   _rotation,
+  const text = (_text || t('wm_default_text')).replaceAll(NAME_TOKEN, (_copies && _names()[0]) || t('wmc_name'));
+  const { canvasTextMeasure, textLayout, MEASURE_SIZE } = globalThis.pdfreeWatermarkGeometry;
+  const pageWidth = _pageW, pageHeight = _pageH;
+  ctx.save();
+  const { anchors, angle, size, lines } = textLayout({
+    width: pageWidth, height: pageHeight, text, fontSize: _fontSize, position: _position,
+    rotation: _rotation, measure: canvasTextMeasure(ctx),
   });
 
-  ctx.save();
-  ctx.fillStyle    = colorStr;
-  ctx.textAlign    = 'center';
-
-  // Centre/top/bottom: the same lines as the PDF (watermarkWrap.js), each
-  // on its own baseline across the turned text
-  ctx.font = 'bold 100px sans-serif';
-  const measure = str => ctx.measureText(str).width / 100;
-  const { maxLineWidth, wrapWatermark, lineBaselines } = globalThis.pdfreeWatermarkWrap;
-
-  for (const { x, y, angle, size } of items) {
-    const { lines, size: lineSize } = _position === 'tile'
-      ? { lines: [text], size }
-      : wrapWatermark(text, measure, size, maxLineWidth(_pageW, _pageH, angle * 180 / Math.PI));
-    const baselines = _position === 'tile' ? [-size * 0.35] : lineBaselines(lines.length, lineSize, _position);
+  ctx.fillStyle = (COLOR_MAP[_color] || COLOR_MAP.gray) + _opacity + ')';
+  ctx.scale(W / pageWidth, H / pageHeight);
+  for (const { x, y } of anchors) {
     ctx.save();
-    ctx.font = `bold ${Math.round(lineSize * scaleX)}px sans-serif`;
-    ctx.translate(x * scaleX, H - y * scaleY);
-    ctx.rotate(-angle);  // y-axis flip (PDF y-up → canvas y-down) reverses rotation
-    lines.forEach((line, i) => ctx.fillText(line, 0, -baselines[i] * scaleY));
+    ctx.translate(x, pageHeight - y);
+    ctx.rotate(-angle);
+    ctx.scale(size / MEASURE_SIZE, size / MEASURE_SIZE);
+    for (const line of lines) ctx.fillText(line.text, 0, -line.baseline * MEASURE_SIZE / size);
     ctx.restore();
   }
-
   ctx.restore();
 }
 
-// Logo preview — mirrors the geometry in js/watermarkImage.js (worker-side,
-// PDF-point space) so the preview matches the actual output. Keep the two
-// in sync when changing margins/gap factor.
-const IMG_TILE_GAP_FACTOR = 1.6;
-
 function _drawLogoLayer(ctx, W, H) {
   if (!_logoImg) return;
-  const scaleX = W / _pageW;
-  const scaleY = H / _pageH;
-  const aspect = _logoImg.naturalHeight / _logoImg.naturalWidth;
-  const w = _pageW * _logoSize;
-  const h = w * aspect;
-
+  const { imageLayout } = globalThis.pdfreeWatermarkGeometry;
+  const items = imageLayout({
+    width: _pageW, height: _pageH, size: _logoSize, position: _position,
+    aspect: _logoImg.naturalHeight / _logoImg.naturalWidth,
+  });
   ctx.save();
   ctx.globalAlpha = _logoOpacity;
-
-  const drawAt = (x, y) => {
-    // PDF space is y-up from bottom-left; canvas is y-down from top-left.
-    ctx.drawImage(_logoImg, x * scaleX, H - (y + h) * scaleY, w * scaleX, h * scaleY);
-  };
-
-  if (_position === 'tile') {
-    const gapX = w * IMG_TILE_GAP_FACTOR;
-    const gapY = h * IMG_TILE_GAP_FACTOR;
-    const cols = Math.ceil(_pageW / gapX) + 2;
-    const rows = Math.ceil(_pageH / gapY) + 2;
-    for (let row = -1; row < rows; row++) {
-      for (let col = -1; col < cols; col++) {
-        drawAt(col * gapX + (row % 2) * (gapX / 2), row * gapY);
-      }
-    }
-  } else {
-    const x = (_pageW - w) / 2;
-    const y = _position === 'top'    ? _pageH - h - 40
-            : _position === 'bottom' ? 40
-            :                          (_pageH - h) / 2;
-    drawAt(x, y);
+  ctx.scale(W / _pageW, H / _pageH);
+  for (const { x, y, width, height } of items) {
+    ctx.drawImage(_logoImg, x, _pageH - y - height, width, height);
   }
-
   ctx.restore();
 }
 
