@@ -85,6 +85,23 @@ test('extra vars are passed through alongside n', () =>
 test('tp with unknown keys returns the key (same as t fallback)', () =>
   assert.equal(tp(1, '__k1__', '__k2__'), '__k1__'));
 
+// ── Hints say what is so (2026-12-15) ─────────────────────────────
+// A hint states a fact the person can check; it doesn't promise a feature
+// that doesn't exist ("our upcoming Ghostscript engine") or guess the worst
+// ("the file may be damaged" — usually an encryption we can't remove).
+console.log('\nhints:');
+import { readFileSync, readdirSync } from 'fs';
+test('no locale promises a compression engine that does not exist', () => {
+  for (const f of ['../js/i18n.js', ...readdirSync(new URL('../js/locales/', import.meta.url)).map(n => `../js/locales/${n}`)]) {
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.ok(!/Ghostscript/i.test(src), `${f} mentions Ghostscript`);
+  }
+});
+test('the restrictions message states the fact, without guessing damage', () =>
+  assert.ok(!/damaged/i.test(t('err_restrictions_unremovable'))));
+test('the Clean Scan text-page note says what the page is', () =>
+  assert.ok(/pages of text/.test(t('cs_digital_warning'))));
+
 // ── Summary ───────────────────────────────────────────────────────
 
 const total = passed + failed;

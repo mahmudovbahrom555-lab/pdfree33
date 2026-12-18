@@ -263,7 +263,7 @@ window.PDFREE_LOCALE = {
   err_enc_unavailable:  '加密库加载失败。请刷新页面后重试。',
   err_enc_failed:       '加密失败。此 PDF 可能是不受支持的格式。',
   err_encrypted_pdf:    '此 PDF 结构异常或已损坏（受密码保护的文件也可能出现此情况）。请尝试用其他 PDF 应用重新保存，或移除密码后再试。',
-  err_restrictions_unremovable: "🔒 此 PDF 设有编辑限制，在这里无法解除——文件可能已损坏。PDF 转 Word、Excel、PowerPoint、JPG 和 Markdown 仍可正常使用；使用此工具前，请先重新保存（在浏览器中打开 → 打印 → 另存为 PDF），然后再试一次。",
+  err_restrictions_unremovable: "🔒 此 PDF 设有编辑限制，在这里无法解除。PDF 转 Word、Excel、PowerPoint、JPG 和 Markdown 仍可正常使用；使用此工具前，请先重新保存（在浏览器中打开 → 打印 → 另存为 PDF），然后再试一次。",
   err_out_of_memory:    '处理此文件时设备内存不足 — 这是真实的硬件限制，并非程序错误。请尝试缩小页面范围、关闭其他浏览器标签页，或（多文件输出时）改用单一合并文件而非分开输出。感谢您使用 PDFree — 很抱歉这次没能顺利处理。',
   err_file_unreadable: "无法读取“{name}”。选择该文件后，它已被更改或无法访问：在其他应用中重新保存、被移动或删除，或者是不在本设备上的云端文件（OneDrive、iCloud、Google 云端硬盘）。请将其从列表中移除后重新添加。其他文件不受影响。",
   err_file_unreadable_any: "无法读取其中一个文件。选择后它已被更改或无法访问：重新保存、被移动或删除，或者是不在本设备上的云端文件。请将文件从列表中移除后重新添加。",
@@ -548,7 +548,7 @@ window.PDFREE_LOCALE = {
   cs_after:              '处理后',
   cs_color_warning:      '此页面包含彩色内容 — "清理"模式可能会移除颜色。',
   cs_switch_enhance:     '切换到"增强"模式',
-  cs_digital_warning:    '这看起来不像扫描件 — 清理可能会将文本转换为图片。',
+  cs_digital_warning:    "此文件包含文字页面，而不是页面图片——清理后会变成图片，文字将无法再选中。",
   cs_banner:             '🔒 完全在您的浏览器中处理 · 未上传',
 
   // ── ereaderUI.js ───────────────────────────────────────────────
@@ -1110,7 +1110,7 @@ window.PDFREE_LOCALE = {
   cmp_item_objstreams:    '已应用对象流压缩',
   cmp_hero_aria:          '{orig} 已压缩至 {comp}',
   cmp_no_change:          '无变化',
-  cmp_already_optimized:  'ℹ️ 此 PDF 已充分优化 — 已没有太多可移除的内容。针对图片密集型 PDF，我们即将推出的 <strong>Ghostscript 引擎</strong>将带来更深度的压缩。',
+  cmp_already_optimized:  "ℹ️ 当前设置下只减少了不到 50 KB。“最大”和“屏幕与邮件”可以进一步缩小图片，但图片质量会降低。",
   cmp_explain_title:      '这是什么意思？',
   cmp_explain_aria:       '了解这是什么意思',
   cmp_preset_light_name:     '轻度',
