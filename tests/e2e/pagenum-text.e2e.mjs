@@ -5,8 +5,9 @@
 //
 //  A user asked for "第 1 页" and a colour; the tool page promised a
 //  prefix/suffix that the panel didn't have, and the worker's Helvetica
-//  can't write Chinese at all. This checks: plain numbers still go through
-//  worker.js (pageNumWorker.js is only used when text/colour/font is set);
+//  can't write Chinese at all. This checks: plain numbers, one click (since
+//  2026-12-15 drawn by pageNumWorker.js too — worker.js ignored /Rotate; the
+//  same look, pixel for pixel on 18 corpus files);
 //  the 第 … 页 chip writes real, extractable Chinese in the chosen colour;
 //  a typed prefix/suffix in Serif; Arabic text is refused with a clear
 //  message; a batch; and the new controls' tap size on a phone.
@@ -73,12 +74,12 @@ async function result(page) {
 }
 
 try {
-  await test('plain numbers: one click, numbered 1…5, still drawn by worker.js (no pageNumWorker)', async () => {
+  await test('plain numbers: one click, numbered 1…5, drawn by pageNumWorker', async () => {
     const { page, errors, workers } = await openTool(['five-pages.pdf']);
     await page.click('#mergeBtn');
     const pages = await result(page);
     if (pages.map(p => p.bottom).join(',') !== '1,2,3,4,5') throw new Error(pages.map(p => p.bottom).join(','));
-    if (workers.some(u => /pageNumWorker/.test(u))) throw new Error('pageNumWorker used for plain numbers');
+    if (!workers.some(u => /pageNumWorker/.test(u))) throw new Error('plain numbers did not go to pageNumWorker');
     if (errors.length) throw new Error(errors.join('; '));
   });
 

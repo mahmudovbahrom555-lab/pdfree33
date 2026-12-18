@@ -861,6 +861,65 @@ await test('Watermark on cropped pages turned 0/90/180/270: upright and in the v
   }
 });
 
+// Page numbers on turned pages (2026-12-15): laid out on the page as stored, a
+// number came out on its side or upside down at the top. Read as a reader
+// shows each page.
+async function turnedPages() {
+  const { PDFDocument, StandardFonts, degrees } = await import('pdf-lib');
+  const input = await PDFDocument.create();
+  const helv = await input.embedFont(StandardFonts.Helvetica);
+  for (const turn of [0, 90, 180, 270]) {
+    const sheet = input.addPage([595, 842]);
+    sheet.drawText(`turned ${turn}`, { x: 40, y: 400, size: 10, font: helv });
+    sheet.setRotation(degrees(turn));
+  }
+  return { name: 'turned.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await input.save()) };
+}
+async function runPageNumbers() {
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(() => {
+      window.__pdf = null;
+      const original = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = blob => { if (blob instanceof Blob && /pdf/.test(blob.type)) window.__pdf = blob; return original(blob); };
+    });
+    await page.goto(`${BASE_URL}/pagenum-pdf/`);
+    await page.setInputFiles('#fileInput', await turnedPages());
+    await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled, null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.__pdf, null, { timeout: 60000 });
+    // per page, as a reader shows it: the page number's angle and place
+    return await page.evaluate(async () => {
+      const pdfjs = await import('/js/vendor/pdfjs-4.10.38/pdf.min.js');
+      pdfjs.GlobalWorkerOptions.workerSrc = '/js/vendor/pdfjs-4.10.38/pdf.worker.min.js';
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
+      const out = [];
+      for (let n = 1; n <= doc.numPages; n++) {
+        const p = await doc.getPage(n);
+        const vp = p.getViewport({ scale: 0.5 });
+        const item = (await p.getTextContent()).items.find(i => /^\d+$/.test(i.str.trim()));
+        let num = null;
+        if (item) {
+          const m = pdfjs.Util.transform(vp.transform, item.transform);
+          num = { deg: Math.round(Math.atan2(m[1], m[0]) * 180 / Math.PI), x: m[4] / vp.width, y: m[5] / vp.height };
+        }
+        out.push({ num });
+      }
+      return out;
+    });
+  } finally {
+    await page.close();
+  }
+}
+
+await test('Page numbers on pages turned 0/90/180/270: upright, bottom centre of each page as seen', async () => {
+  const seen = await runPageNumbers();
+  for (const s of seen) {
+    if (!s.num || s.num.deg !== 0 || Math.abs(s.num.x - 0.5) > 0.05 || s.num.y < 0.9) throw new Error(JSON.stringify(seen.map(v => v.num)));
+  }
+});
+
 await test('Quick Edit copies with a watermark: the name in the text and in the watermark of each copy', async () => {
   const page = await browser.newPage();
   try {
