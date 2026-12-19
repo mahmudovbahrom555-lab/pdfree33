@@ -134,7 +134,7 @@ const _DARK_MID = 20, _DARK_PHOTO = 0.005;
 // slides 0–0.0005; a cover with a photo offered at 0.0030 (2258842), refused
 // at 0.0056 (2119505); of 773 corpus first pages two were sure, both dark
 // Chinese lecture slides. `onlySure`: the mask holds sure regions only.
-const _DARK_SURE_AREA = 0.5, _DARK_SURE_PHOTO = 0.001;
+const _DARK_SURE_AREA = 0.5, _DARK_SURE_PHOTO = 0.001, _DARK_HOLD_BOXES = 2;
 function _darkRegionMask(d, w, h, onlySure = false) {
   const n = w * h, long = Math.max(w, h);
   const B = Math.max(16, Math.round(long / _DARK_BLOCKS));
@@ -192,7 +192,7 @@ function _darkRegionMask(d, w, h, onlySure = false) {
     return (ii[yb * W1 + xb] - ii[ya * W1 + xb] - ii[yb * W1 + xa] + ii[ya * W1 + xa]) / ((xb - xa) * (yb - ya));
   };
   const keep = new Uint8Array(nb), seen = new Uint8Array(nb);
-  let sure = false;
+  let sure = false, held = null;
   const e = Math.max(2, Math.round(long / 250));
   for (let s = 0; s < nb; s++) {
     if (med[s] >= _DARK_BG || seen[s]) continue;
@@ -234,12 +234,41 @@ function _darkRegionMask(d, w, h, onlySure = false) {
     }
     if (lit < _DARK_LIGHT_MIN * total || lit > _DARK_LIGHT_MAX * total || gapRows < _DARK_GAP_ROWS * rowsIn) continue;
     if (_erodedShare(light, RW, RH, e) >= _DARK_THICK) continue;
-    const photo = mids ? _erodedShare(midtone, RW, RH, Math.max(1, Math.round(long / 840))) * mids / total : 0;
-    if (photo >= _DARK_PHOTO) continue;
-    const isSure = dark && photo < _DARK_SURE_PHOTO;
+    const er = Math.max(1, Math.round(long / 840));
+    let photo = mids ? _erodedShare(midtone, RW, RH, er) * mids / total : 0;
+    // a picture on a dark slide, or the room around a photographed slide, is
+    // kept as it is and the rest turned over — refused whole before, the
+    // navy slide with a picture box and a phone photo of a black slide kept
+    // their dark background (2026-12-19). Only a picture or two and no photo
+    // grey left around them (under the sure line): a cover's photo or a
+    // slide's colour swirls break into many parts and leave grey, and kept
+    // part by part they came out in patches. Never sure: a book cover's
+    // photo can look the same. And only on a dark page: on a smaller dark
+    // part (a poster's band, a logo) 5 of 773 corpus pages would have been
+    // offered, all of them spoilt by it
+    let hold = null;
+    if (photo >= _DARK_PHOTO) {
+      if (onlySure || !dark) continue;
+      hold = _photoHold(midtone, RW, RH, er, X0, Y0, w, h);
+      let left = 0, rest = 0;
+      for (let y = Y0; y < Y1; y++) {
+        for (let x = X0; x < X1; x++) {
+          const q = (y - Y0) * RW + x - X0;
+          if (hold[q] || !inComp[blockOf(y * w + x)]) continue;
+          rest++; left += hold.core[q];
+        }
+      }
+      if (rest < minArea || hold.boxes > _DARK_HOLD_BOXES || left >= _DARK_SURE_PHOTO * rest) continue;
+      photo = left / rest;
+    }
+    const isSure = dark && !hold && photo < _DARK_SURE_PHOTO;
     if (onlySure && !isSure) continue;
     sure ||= isSure;
     comp.forEach(b => { keep[b] = 1; });
+    if (hold) {
+      held ??= new Uint8Array(n);
+      for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (hold[(y - Y0) * RW + x - X0]) held[y * w + x] = 1;
+    }
   }
   if (!keep.some(Boolean)) return null;
 
@@ -259,12 +288,74 @@ function _darkRegionMask(d, w, h, onlySure = false) {
       const whole = keep[by * cols + bx] && near === all;
       const x1 = Math.min(w, (bx + 1) * B), y1 = Math.min(h, (by + 1) * B);
       for (let y = by * B; y < y1; y++) {
-        for (let x = bx * B; x < x1; x++) if (whole || around(x, y) < cut) mask[y * w + x] = 1;
+        for (let x = bx * B; x < x1; x++) if ((whole || around(x, y) < cut) && !held?.[y * w + x]) mask[y * w + x] = 1;
       }
     }
   }
   mask.sure = sure;
   return mask;
+}
+
+// The photo grey of a dark region (`m`, its bounding box at X0,Y0 of a w×h
+// page) to keep as it is: the parts wide enough to survive an erosion by
+// `e`, each a picture — its bounding box — or, touching the page's edge, the
+// room around a photographed slide — its own pixels, widened, since its box
+// can be the whole page. `core`: the eroded photo grey left outside them.
+function _photoHold(m, RW, RH, e, X0, Y0, w, h) {
+  const k = 2 * e + 1, hor = new Uint8Array(RW * RH), core = new Uint8Array(RW * RH);
+  for (let y = 0; y < RH; y++) {
+    let run = 0;
+    for (let x = 0; x < RW; x++) {
+      run = m[y * RW + x] ? run + 1 : 0;
+      if (run >= k) hor[y * RW + x - e] = 1;
+    }
+  }
+  for (let x = 0; x < RW; x++) {
+    let run = 0;
+    for (let y = 0; y < RH; y++) {
+      run = hor[y * RW + x] ? run + 1 : 0;
+      if (run >= k) core[(y - e) * RW + x] = 1;
+    }
+  }
+  const hold = new Uint8Array(RW * RH), seen = new Uint8Array(RW * RH);
+  const pad = 4 * e, minPx = (Math.max(w, h) / 100) ** 2, stack = [];
+  let boxes = 0;
+  for (let s = 0; s < RW * RH; s++) {
+    if (!core[s] || seen[s]) continue;
+    const comp = [s];
+    seen[s] = 1;
+    let x0 = RW, y0 = RH, x1 = 0, y1 = 0;
+    for (let i = 0; i < comp.length; i++) {
+      const q = comp[i], x = q % RW, y = (q / RW) | 0;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      for (const c of [x > 0 ? q - 1 : -1, x < RW - 1 ? q + 1 : -1, y > 0 ? q - RW : -1, y < RH - 1 ? q + RW : -1]) {
+        if (c >= 0 && core[c] && !seen[c]) { seen[c] = 1; comp.push(c); }
+      }
+    }
+    if (comp.length < minPx) continue;
+    const edge = X0 + x0 - e <= 1 || Y0 + y0 - e <= 1 || X0 + x1 + e >= w - 2 || Y0 + y1 + e >= h - 2;
+    if (edge) {
+      stack.push(...comp);
+    } else {
+      boxes++;
+      for (let y = Math.max(0, y0 - pad); y <= Math.min(RH - 1, y1 + pad); y++) {
+        for (let x = Math.max(0, x0 - pad); x <= Math.min(RW - 1, x1 + pad); x++) hold[y * RW + x] = 1;
+      }
+    }
+  }
+  // the room's pixels widened by the erosion and a margin, square by square
+  const g = e + pad;
+  for (const q of stack) {
+    const x = q % RW, y = (q / RW) | 0;
+    if (hold[q] === 2) continue;
+    for (let yy = Math.max(0, y - g); yy <= Math.min(RH - 1, y + g); yy++) {
+      for (let xx = Math.max(0, x - g); xx <= Math.min(RW - 1, x + g); xx++) if (!hold[yy * RW + xx]) hold[yy * RW + xx] = 2;
+    }
+  }
+  for (let q = 0; q < RW * RH; q++) if (hold[q]) core[q] = 0;
+  hold.core = core;
+  hold.boxes = boxes;
+  return hold;
 }
 
 // Share of a binary image's set pixels that survive an erosion by a
