@@ -24,6 +24,7 @@
 
 import { getLang } from './config.js';
 import { safetyReportProps, safetyResultProps, safetyErrorType } from './safetyAnalytics.js';
+import { visitSource } from './visitSource.js';
 
 // Ephemeral, in-memory-only grouping key — generated fresh on every page
 // load, never written to localStorage/sessionStorage/cookies, never sent
@@ -117,9 +118,17 @@ const _inputs = {};   // tool → bytes in, from trackToolStart (no caller passe
  * Plausible funnel: Tool Open → File Added → Tool Start → Tool Success/Cancel/Error
  */
 let _lastTool = '';   // the tool whose page is open (Rage Click)
+// where this page load came from, as a category only (js/visitSource.js) — read once, lazily
+let _source = null;
+function _visitSource() {
+  if (_source === null) {
+    try { _source = visitSource(document.referrer, location.search, location.hostname); } catch { _source = 'other'; }
+  }
+  return _source;
+}
 export function trackToolOpen(tool) {
   _lastTool = tool;
-  _track('Tool Open', { tool });
+  _track('Tool Open', { tool, x_src: _visitSource() });
 }
 
 /** Call when a tool starts processing — inputSize: bytes of the files it was given.
