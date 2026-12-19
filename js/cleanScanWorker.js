@@ -134,7 +134,7 @@ const _DARK_MID = 20, _DARK_PHOTO = 0.005;
 // slides 0–0.0005; a cover with a photo offered at 0.0030 (2258842), refused
 // at 0.0056 (2119505); of 773 corpus first pages two were sure, both dark
 // Chinese lecture slides. `onlySure`: the mask holds sure regions only.
-const _DARK_SURE_AREA = 0.5, _DARK_SURE_PHOTO = 0.001, _DARK_HOLD_BOXES = 2;
+const _DARK_SURE_AREA = 0.5, _DARK_SURE_PHOTO = 0.001, _DARK_HOLD_BOXES = 2, _DARK_BOX_FILL = 0.85, _DARK_FLAT = 6;
 function _darkRegionMask(d, w, h, onlySure = false) {
   const n = w * h, long = Math.max(w, h);
   const B = Math.max(16, Math.round(long / _DARK_BLOCKS));
@@ -173,11 +173,32 @@ function _darkRegionMask(d, w, h, onlySure = false) {
   // centres — a phone photo's light falls off across a board or a slide,
   // and against one median per block that slope read as a photo's grey
   // (2026-12-15: every phone photo of a board or a slide was refused)
+  // light blocks (a chat bubble, a picture) take their dark neighbours'
+  // background: blended in, a bubble lifted the background under its own top
+  // half and was read as dark (2026-12-19)
+  const bgm = Uint8Array.from(med);
+  // and blocks a bubble only half covers: their median is between the two
+  const darkMeds = Array.from(med).filter(v => v < _DARK_BG).sort((a, c) => a - c);
+  const lim = Math.min(_DARK_BG, (darkMeds[darkMeds.length >> 1] ?? 0) + (_DARK_LIFT >> 1));
+  for (let pass = 0, todo = true; todo && pass < Math.max(cols, rows); pass++) {
+    todo = false;
+    const next = Uint8Array.from(bgm);
+    for (let b = 0; b < nb; b++) {
+      if (bgm[b] < lim) continue;
+      const bx = b % cols, by = (b / cols) | 0;
+      let sum = 0, cnt = 0;
+      for (const [x, y] of [[bx - 1, by], [bx + 1, by], [bx, by - 1], [bx, by + 1]]) {
+        if (x >= 0 && y >= 0 && x < cols && y < rows && bgm[y * cols + x] < lim) { sum += bgm[y * cols + x]; cnt++; }
+      }
+      if (cnt) next[b] = Math.round(sum / cnt); else todo = true;
+    }
+    bgm.set(next);
+  }
   const bgAt = (x, y) => {
     const fx = Math.min(cols - 1, Math.max(0, x / B - 0.5)), fy = Math.min(rows - 1, Math.max(0, y / B - 0.5));
     const x0 = fx | 0, y0 = fy | 0, x1 = Math.min(cols - 1, x0 + 1), y1 = Math.min(rows - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
-    const top = med[y0 * cols + x0] * (1 - tx) + med[y0 * cols + x1] * tx;
-    const bottom = med[y1 * cols + x0] * (1 - tx) + med[y1 * cols + x1] * tx;
+    const top = bgm[y0 * cols + x0] * (1 - tx) + bgm[y0 * cols + x1] * tx;
+    const bottom = bgm[y1 * cols + x0] * (1 - tx) + bgm[y1 * cols + x1] * tx;
     return top * (1 - ty) + bottom * ty;
   };
   // a pixel's neighbourhood mean (a window ~1/140 of the long edge), from an integral image
@@ -233,7 +254,27 @@ function _darkRegionMask(d, w, h, onlySure = false) {
       if (rowLit <= rowPx * _DARK_GAP_LIT) gapRows++;
     }
     if (lit < _DARK_LIGHT_MIN * total || lit > _DARK_LIGHT_MAX * total || gapRows < _DARK_GAP_ROWS * rowsIn) continue;
-    if (_erodedShare(light, RW, RH, e) >= _DARK_THICK) continue;
+    // light boxes with dark text in them on a dark page — a dark-mode chat's
+    // own bubbles — are kept as they are; any other wide light (a photo's
+    // sky, the paper between a bold heading's strokes) still refuses it
+    let boxes = null;
+    if (_erodedShare(light, RW, RH, e) >= _DARK_THICK) {
+      if (onlySure || !dark) continue;
+      // judged on every light pixel: the light map leaves out bright surroundings,
+      // and a bubble's inside is one
+      const bright = new Uint8Array(RW * RH);
+      for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (lum[y * w + x] - bgAt(x, y) > _DARK_LIFT) bright[(y - Y0) * RW + x - X0] = 1;
+      boxes = _lightBoxes(bright, RW, RH, e);
+      if (!boxes) continue;
+      // (the region's light share was checked above, bubbles counted: their text is most of it)
+      for (let q = 0; q < RW * RH; q++) if (boxes[q]) { light[q] = 0; midtone[q] = 0; }
+      if (_erodedShare(light, RW, RH, e) >= _DARK_THICK) continue;
+    }
+    // and beside such bubbles a flat grey one (the other side's) is
+    // background, not photo: a picture's grey varies. Only there: on a red
+    // magazine cover and a green one with a photo the flat colour went too, and
+    // the first was turned over by itself (2 of 773 corpus pages, 2026-12-19)
+    if (boxes && mids) mids -= _dropFlat(midtone, RW, RH, (x, y) => lum[(Y0 + y) * w + X0 + x], long);
     const er = Math.max(1, Math.round(long / 840));
     let photo = mids ? _erodedShare(midtone, RW, RH, er) * mids / total : 0;
     // a picture on a dark slide, or the room around a photographed slide, is
@@ -260,6 +301,10 @@ function _darkRegionMask(d, w, h, onlySure = false) {
       }
       if (rest < minArea || hold.boxes > _DARK_HOLD_BOXES || left >= _DARK_SURE_PHOTO * rest) continue;
       photo = left / rest;
+    }
+    if (boxes) {
+      if (hold) for (let q = 0; q < RW * RH; q++) hold[q] ||= boxes[q];
+      else hold = boxes;
     }
     const isSure = dark && !hold && photo < _DARK_SURE_PHOTO;
     if (onlySure && !isSure) continue;
@@ -356,6 +401,75 @@ function _photoHold(m, RW, RH, e, X0, Y0, w, h) {
   hold.core = core;
   hold.boxes = boxes;
   return hold;
+}
+
+// Clears the flat parts of a midtone map `m` (RW×RH; `at` the page's grey
+// there): parts of at least a hundredth of the page's long edge squared whose
+// grey varies by under _DARK_FLAT (standard deviation). Returns the pixels cleared.
+function _dropFlat(m, RW, RH, at, long) {
+  const seen = new Uint8Array(RW * RH), minPx = (long / 100) ** 2;
+  let cleared = 0;
+  for (let s = 0; s < RW * RH; s++) {
+    if (!m[s] || seen[s]) continue;
+    const comp = [s];
+    seen[s] = 1;
+    let sum = 0, sq = 0;
+    for (let i = 0; i < comp.length; i++) {
+      const q = comp[i], x = q % RW, y = (q / RW) | 0, v = at(x, y);
+      sum += v; sq += v * v;
+      for (const c of [x > 0 ? q - 1 : -1, x < RW - 1 ? q + 1 : -1, y > 0 ? q - RW : -1, y < RH - 1 ? q + RW : -1]) {
+        if (c >= 0 && m[c] && !seen[c]) { seen[c] = 1; comp.push(c); }
+      }
+    }
+    if (comp.length < minPx) continue;
+    const mean = sum / comp.length;
+    if (sq / comp.length - mean * mean >= _DARK_FLAT * _DARK_FLAT) continue;
+    for (const q of comp) m[q] = 0;
+    cleared += comp.length;
+  }
+  return cleared;
+}
+
+// The light boxes of a dark region's light pixels `m` (RW×RH): its parts
+// wide enough to survive an erosion by `e`, each filling most of its
+// bounding box (a bubble with text in it fills ~0.8, a photo's sky or a
+// bold heading's paper far less) — their boxes, or null when any part isn't one.
+function _lightBoxes(m, RW, RH, e) {
+  const k = 2 * e + 1, hor = new Uint8Array(RW * RH), core = new Uint8Array(RW * RH);
+  for (let y = 0; y < RH; y++) {
+    let run = 0;
+    for (let x = 0; x < RW; x++) { run = m[y * RW + x] ? run + 1 : 0; if (run >= k) hor[y * RW + x - e] = 1; }
+  }
+  for (let x = 0; x < RW; x++) {
+    let run = 0;
+    for (let y = 0; y < RH; y++) { run = hor[y * RW + x] ? run + 1 : 0; if (run >= k) core[(y - e) * RW + x] = 1; }
+  }
+  const boxes = new Uint8Array(RW * RH), seen = new Uint8Array(RW * RH);
+  let found = 0;
+  for (let s = 0; s < RW * RH; s++) {
+    if (!core[s] || seen[s]) continue;
+    const comp = [s];
+    seen[s] = 1;
+    let x0 = RW, y0 = RH, x1 = 0, y1 = 0;
+    for (let i = 0; i < comp.length; i++) {
+      const q = comp[i], x = q % RW, y = (q / RW) | 0;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      for (const c of [x > 0 ? q - 1 : -1, x < RW - 1 ? q + 1 : -1, y > 0 ? q - RW : -1, y < RH - 1 ? q + RW : -1]) {
+        if (c >= 0 && m[c] && !seen[c]) { seen[c] = 1; comp.push(c); }
+      }
+    }
+    // its edge, a pixel in from the box, light nearly all round: a bubble's
+    // text is inside it; a photo's sky or a heading's paper is cut by what's
+    // around it
+    let ring = 0, filled = 0;
+    const ix0 = Math.min(x1, x0 + 1), iy0 = Math.min(y1, y0 + 1), ix1 = Math.max(x0, x1 - 1), iy1 = Math.max(y0, y1 - 1);
+    for (let x = ix0; x <= ix1; x++) { ring += 2; filled += m[iy0 * RW + x] + m[iy1 * RW + x]; }
+    for (let y = iy0 + 1; y < iy1; y++) { ring += 2; filled += m[y * RW + ix0] + m[y * RW + ix1]; }
+    if (filled < _DARK_BOX_FILL * ring) return null;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) boxes[y * RW + x] = 1;
+    found++;
+  }
+  return found ? boxes : null;
 }
 
 // Share of a binary image's set pixels that survive an erosion by a
