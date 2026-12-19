@@ -1050,7 +1050,7 @@ window.PDFREE_LOCALE = {
   cmp_encrypted_toast:    '⚠️ Şifrelenmiş PDF — bazı içerikler tam olarak optimize edilemeyebilir',
   cmp_why_light_preset:   "💡 Görselleri de yeniden sıkıştırmak için <strong>Standart ön ayarına geçin</strong> — tasarrufun büyük kısmı buradan gelir.",
   cmp_why_no_images:      '📄 Bu PDF\'de raster görsel yok — metin ve vektörler pek sıkışmaz. Tasarruf yalnızca meta veri ve yapı temizliğinden gelir.',
-  cmp_why_all_skipped:    '🎨 Görseller bulundu ancak CMYK renk profilleri veya şeffaflık katmanları kullanıyor — renk bozulmasını önlemek için tarayıcı bunları korumak zorunda. Meta veriler temizlendi.',
+  cmp_why_all_skipped:    '🎨 Görseller bulundu ancak olduğu gibi bırakıldı: hiçbiri küçülmedi. Meta veriler temizlendi.',
   cmp_item_xmp:           'XMP meta veri akışı kaldırıldı',
   cmp_item_thumb_one:     '{n} gömülü küçük resim kaldırıldı',
   cmp_item_thumb_many:    '{n} gömülü küçük resim kaldırıldı',

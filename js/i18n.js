@@ -1069,7 +1069,7 @@ export const EN = {
   cmp_encrypted_toast:    '⚠️ Encrypted PDF — some content may not be fully optimized',
   cmp_why_light_preset:   "💡 <strong>Switch to Standard preset</strong> to also recompress images — that's where most savings come from.",
   cmp_why_no_images:      "📄 This PDF has no raster images — text and vectors don't compress much. Savings are from metadata and structure cleanup only.",
-  cmp_why_all_skipped:    '🎨 Images were found but use CMYK color profiles or transparency layers — the browser must preserve them to avoid color distortion. Metadata has been cleaned up.',
+  cmp_why_all_skipped:    '🎨 Images were found but kept as they are: none of them got smaller. Metadata has been cleaned up.',
   cmp_item_xmp:           'XMP metadata stream removed',
   cmp_item_thumb_one:     '{n} embedded thumbnail removed',
   cmp_item_thumb_many:    '{n} embedded thumbnails removed',

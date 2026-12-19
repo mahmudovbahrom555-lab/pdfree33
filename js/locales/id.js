@@ -1051,7 +1051,7 @@ window.PDFREE_LOCALE = {
   cmp_encrypted_toast:    '⚠️ PDF terenkripsi — sebagian konten mungkin tidak sepenuhnya dioptimalkan',
   cmp_why_light_preset:   '💡 <strong>Beralih ke preset Standar</strong> untuk juga mengompres ulang gambar — di situlah sebagian besar penghematan berasal.',
   cmp_why_no_images:      '📄 PDF ini tidak memiliki gambar raster — teks dan vektor tidak banyak terkompresi. Penghematan hanya berasal dari pembersihan metadata dan struktur.',
-  cmp_why_all_skipped:    '🎨 Gambar ditemukan tetapi menggunakan profil warna CMYK atau lapisan transparansi — browser harus mempertahankannya untuk menghindari distorsi warna. Metadata telah dibersihkan.',
+  cmp_why_all_skipped:    '🎨 Gambar ditemukan tetapi dibiarkan apa adanya: tidak ada yang menjadi lebih kecil. Metadata telah dibersihkan.',
   cmp_item_xmp:           'Stream metadata XMP dihapus',
   cmp_item_thumb_one:     '{n} thumbnail tersemat dihapus',
   cmp_item_thumb_many:    '{n} thumbnail tersemat dihapus',

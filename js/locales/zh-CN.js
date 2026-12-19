@@ -1095,7 +1095,7 @@ window.PDFREE_LOCALE = {
   cmp_encrypted_toast:    '⚠️ 加密的 PDF — 部分内容可能无法完全优化',
   cmp_why_light_preset:   '💡 <strong>切换到"标准"预设</strong>以同时重新压缩图片 — 这是节省空间的主要来源。',
   cmp_why_no_images:      '📄 此 PDF 不含位图图片 — 文本和矢量图形压缩空间有限。节省的空间来自元数据和结构清理。',
-  cmp_why_all_skipped:    '🎨 检测到图片，但使用了 CMYK 色彩配置或透明图层 — 浏览器必须保留它们以避免颜色失真。元数据已清理完毕。',
+  cmp_why_all_skipped:    '🎨 检测到图片，但保持原样：没有一张变小。元数据已清理完毕。',
   cmp_item_xmp:           '已移除 XMP 元数据流',
   cmp_item_thumb_one:     '已移除 {n} 个嵌入缩略图',
   cmp_item_thumb_many:    '已移除 {n} 个嵌入缩略图',

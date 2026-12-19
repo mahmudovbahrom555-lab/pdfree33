@@ -1052,7 +1052,7 @@ window.PDFREE_LOCALE = {
   cmp_encrypted_toast:    '⚠️ 암호화된 PDF — 일부 콘텐츠가 완전히 최적화되지 않을 수 있습니다',
   cmp_why_light_preset:   '💡 이미지도 재압축하려면 <strong>표준 프리셋으로 전환</strong>하세요 — 대부분의 용량 절감은 여기서 나옵니다.',
   cmp_why_no_images:      '📄 이 PDF에는 래스터 이미지가 없습니다 — 텍스트와 벡터는 압축 효과가 크지 않습니다. 절감은 메타데이터 및 구조 정리에서만 나옵니다.',
-  cmp_why_all_skipped:    '🎨 이미지가 발견되었지만 CMYK 색상 프로필이나 투명도 레이어를 사용합니다 — 색상 왜곡을 방지하기 위해 브라우저가 이를 유지해야 합니다. 메타데이터는 정리되었습니다.',
+  cmp_why_all_skipped:    '🎨 이미지가 발견되었지만 그대로 유지되었습니다: 크기가 줄어든 이미지가 없습니다. 메타데이터는 정리되었습니다.',
   cmp_item_xmp:           'XMP 메타데이터 스트림 제거됨',
   cmp_item_thumb_one:     '내장 썸네일 {n}개 제거됨',
   cmp_item_thumb_many:    '내장 썸네일 {n}개 제거됨',

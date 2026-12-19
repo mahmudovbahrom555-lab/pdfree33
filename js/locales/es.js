@@ -1052,7 +1052,7 @@ window.PDFREE_LOCALE = {
   cmp_encrypted_toast:    '⚠️ PDF cifrado — es posible que parte del contenido no se optimice por completo',
   cmp_why_light_preset:   '💡 <strong>Cambia al preajuste Estándar</strong> para recomprimir también las imágenes — ahí está la mayor parte del ahorro.',
   cmp_why_no_images:      '📄 Este PDF no tiene imágenes de trama — el texto y los vectores apenas se comprimen. El ahorro proviene solo de la limpieza de metadatos y estructura.',
-  cmp_why_all_skipped:    '🎨 Se encontraron imágenes, pero usan perfiles de color CMYK o capas de transparencia — el navegador debe conservarlas para evitar distorsión de color. Los metadatos se han limpiado.',
+  cmp_why_all_skipped:    '🎨 Se encontraron imágenes, pero se dejaron tal cual: ninguna se hizo más pequeña. Se limpiaron los metadatos.',
   cmp_item_xmp:           'Stream de metadatos XMP eliminado',
   cmp_item_thumb_one:     '{n} miniatura incrustada eliminada',
   cmp_item_thumb_many:    '{n} miniaturas incrustadas eliminadas',
