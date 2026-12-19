@@ -1031,7 +1031,7 @@ function initEvents() {
   document.addEventListener('pdfree:merge-file-rotated', e => {
     if (currentTool !== 'merge' || isProcessing) return;
     invalidateResult('merge');
-    trackToolNotice('merge', e.detail?.page ? 'rotate_page' : 'rotate_file');
+    if (!e.detail?.undo) trackToolNotice('merge', e.detail?.page ? 'rotate_page' : 'rotate_file');
   });
 
   document.addEventListener('pdfree:excel-format-changed', () => {

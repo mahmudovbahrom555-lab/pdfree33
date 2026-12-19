@@ -11,6 +11,9 @@
 // `{ ...EN, ...PDFREE_LOCALE }` merge — intentional, not a gap to "finish"
 // without a real signal to justify it.
 window.PDFREE_LOCALE = {
+  merge_rotate_file_label: "סיבוב קובץ",
+  merge_pages_show: "סיבוב עמודים",
+  merge_open_rotate: "פתיחה בכלי סיבוב PDF",
   p2e_mode_hint: "טבלאות שזוהו מועברות לגיליונות Excel נפרדים. שאר הטקסט שחולץ מופיע בגיליון «Text».",
   p2e_ocr_hint: "לא נמצא טקסט שניתן לחלץ בעמודים שנבדקו. ",
   p2e_image_pages: "תמונות גדולות בעמודים {pages} עשויות להכיל נתונים שלא הועברו ל-Excel. בדקו עמודים אלה והשתמשו ב-OCR לפי הצורך.",

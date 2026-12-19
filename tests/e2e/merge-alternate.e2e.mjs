@@ -13,6 +13,9 @@
 //  Run: node tests/e2e/merge-alternate.e2e.mjs   (dist/ served on :8934)
 // ============================================================
 
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PDFDocument, degrees } from 'pdf-lib';
 import { chromium } from 'playwright';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -53,15 +56,15 @@ async function merge(files, alternate, turns = {}) {
   }
   for (const [index, presses] of Object.entries(turns)) {
     if (index === 'pages') continue;
-    for (let k = 0; k < presses; k++) await page.click(`#fileList [data-rot="${index}"]`);
+    for (let k = 0; k < presses; k++) await page.click(`#fileList .file-item[data-i="${index}"] [data-merge-rotation="file-right"]`);
   }
   // { pages: { file: [page indices to tap] } } — opens that file's strip first
   for (const [file, taps] of Object.entries(turns.pages || {})) {
-    await page.click(`#fileList [data-pages="${file}"]`);
+    await page.click(`#fileList .file-item[data-i="${file}"] [data-merge-rotation="pages"]`);
     await page.waitForSelector(`#fileList [data-strip="${file}"] .mpage img`, { timeout: 30000 });
-    for (const p of taps) await page.click(`#fileList .mpage[data-file="${file}"][data-page="${p}"]`);
+    for (const p of taps) await page.click(`#fileList [data-strip="${file}"] [data-page="${p}"] [data-merge-rotation="page-right"]`);
   }
-  const labels = await page.$$eval('#fileList .file-item-rot', b => b.map(x => x.textContent.trim()).join('|'));
+  const labels = await page.$$eval('#fileList [data-merge-angle]', b => b.map(x => x.textContent.trim()).join('|'));
   await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled);
   await page.waitForTimeout(1000);
   await page.click('#mergeBtn');
@@ -69,7 +72,7 @@ async function merge(files, alternate, turns = {}) {
   if (Object.keys(turns).length) {
     const order = await read(page, 'rotate');
     // a turn after the result: the result goes, the button merges again
-    await page.click('#fileList [data-rot="0"]');
+    await page.click('#fileList .file-item[data-i="0"] [data-merge-rotation="file-right"]');
     const after = await page.evaluate(() => ({ card: getComputedStyle(document.getElementById('successCard')).display, mode: document.getElementById('mergeBtn').dataset.mode }));
     await page.waitForTimeout(1500);   // analytics are sent in batches
     return { order, labels, after, notices: notices.length };
@@ -110,7 +113,7 @@ try {
   await test('↻ on the second file: only its pages turn, by a quarter per press; a turn after the result resets it', async () => {
     const got = await merge(['fronts.pdf', 'backs-reversed.pdf'], false, { 1: 1 });
     if (got.order !== '0,0,0,90,90,90') throw new Error(`rotations ${got.order}`);
-    if (got.labels !== '↻|↻ 90°') throw new Error(`labels ${got.labels}`);
+    if (got.labels !== '0°|90°') throw new Error(`labels ${got.labels}`);
     if (got.after.card !== 'none' || got.after.mode !== 'process') throw new Error(`after a turn: ${JSON.stringify(got.after)}`);
     if (got.notices < 1) throw new Error('the turn was not counted');
   });
@@ -121,6 +124,96 @@ try {
   await test('↻ three times, then Alternate pages: 270° follows each page of that file', async () => {
     const got = await merge(['fronts.pdf', 'backs-reversed.pdf'], true, { 0: 3 });
     if (got.order !== '270,0,270,0,270,0') throw new Error(`rotations ${got.order}`);
+  });
+  await test('keyboard focus, strip position, page preview and undo stay in sync with the download', async () => {
+    const source = await PDFDocument.create();
+    for (let i = 0; i < 18; i++) {
+      const sheet = source.addPage([330, 535]);
+      if (i === 13) sheet.setRotation(degrees(90));
+      sheet.drawText(`Page ${i + 1}`, { x: 55, y: 360 });
+    }
+    const context = await browser.newContext({ viewport: { width: 900, height: 760 }, serviceWorkers: 'block' });
+    try {
+      const page = await context.newPage();
+      await page.goto(BASE_URL + '/merge-pdf/');
+      await page.setInputFiles('#fileInput', [
+        { name: 'turns.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) },
+        { name: 'fronts.pdf', mimeType: 'application/pdf', buffer: await readFile(path.join(FIX, 'fronts.pdf')) },
+      ]);
+      const row = page.locator('#fileList .file-item[data-i="0"]');
+      const pages = row.locator('[data-merge-rotation="pages"]');
+      await pages.press('Enter');
+      assert.ok(await pages.evaluate(el => el === document.activeElement));
+      const strip = row.locator('.mpages');
+      const cell = strip.locator('[data-page="13"]');
+      const thumb = cell.locator('[data-merge-rotation="preview"]');
+      await thumb.scrollIntoViewIfNeeded();
+      await cell.locator('img').waitFor();
+      const scroll = await strip.evaluate(el => el.scrollLeft);
+      assert.ok(scroll > 0);
+
+      const left = row.locator('[data-merge-rotation="file-left"]');
+      await left.press('Space');
+      assert.ok(await left.evaluate(el => el === document.activeElement));
+      assert.equal(await strip.evaluate(el => el.scrollLeft), scroll);
+      await cell.locator('[data-merge-rotation="page-right"]').press('Space');
+      assert.equal(await row.locator('[data-merge-angle]').innerText(), '270°');
+      await thumb.press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Page preview' });
+      const canvas = dialog.locator('canvas');
+      await canvas.waitFor();
+      assert.ok(await canvas.evaluate(el => el.width > el.height), 'source /Rotate is included in the landscape preview');
+      await dialog.locator('[data-preview-action="left"]').click();
+      await page.waitForFunction(() => {
+        const el = document.querySelector('.merge-page-preview canvas');
+        return !el.hidden && el.height > el.width;
+      });
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await dialog.locator('output').textContent(), '15 / 18');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      assert.ok(await thumb.evaluate(el => el === document.activeElement));
+      const undo = row.locator('[data-merge-rotation="undo"]');
+      await thumb.press('Enter');
+      await dialog.waitFor();
+      assert.ok(await undo.evaluate(el => new Promise(resolve => {
+        const preview = document.querySelector('.merge-page-preview');
+        preview.addEventListener('close', () => resolve(el === document.activeElement), { once: true });
+        preview.close();
+        el.focus();
+      })), 'a queued close event leaves the new focus alone');
+      await undo.press('Space');
+      assert.ok(await undo.evaluate(el => el === document.activeElement));
+      assert.match(await cell.locator('.mpage__num').innerText(), /90°/);
+      await pages.press('Enter');
+      await pages.press('Enter');
+      assert.equal(await strip.evaluate(el => el.scrollLeft), scroll);
+
+      const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#mergeBtn').click()]);
+      const output = await PDFDocument.load(await readFile(await download.path()));
+      assert.deepEqual(output.getPages().map(sheet => sheet.getRotation().angle),
+        [...Array(13).fill(270), 90, ...Array(4).fill(270), 0, 0, 0]);
+    } finally { await context.close(); }
+  });
+  await test('one PDF can open in Rotate without selecting it again', async () => {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    try {
+      const page = await context.newPage();
+      await page.goto(BASE_URL + '/merge-pdf/');
+      await page.setInputFiles('#fileInput', path.join(FIX, 'fronts.pdf'));
+      assert.ok(await page.locator('#mergeBtn').isDisabled());
+      await page.locator('[data-merge-rotation="file-left"]').click();
+      await page.locator('[data-merge-rotation="pages"]').click();
+      await page.locator('[data-page="1"] [data-merge-rotation="page-right"]').click();
+      await page.getByRole('button', { name: 'Open in Rotate PDF' }).click();
+      await page.waitForURL('**/rotate-pdf/');
+      await page.locator('#rotGrid .rot-card').first().waitFor();
+      assert.equal(await page.locator('#rotGrid .rot-card').count(), 3);
+      assert.equal(await page.locator('#rotGrid .rot-card--changed').count(), 2);
+      const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#mergeBtn').click()]);
+      const output = await PDFDocument.load(await readFile(await download.path()));
+      assert.deepEqual(output.getPages().map(sheet => sheet.getRotation().angle), [270, 0, 270]);
+    } finally { await context.close(); }
   });
 } finally {
   await browser.close();
