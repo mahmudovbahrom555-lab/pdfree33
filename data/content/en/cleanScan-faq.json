@@ -25,10 +25,10 @@
   },
   {
     "@type": "Question",
-    "name": "My page has white text on a dark or blue background — can I get dark text on white?",
+    "name": "My page has white text on a dark background — a blackboard, a dark slide — can I get dark text on white?",
     "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. When Clean Scan finds light text on a dark or coloured background, it shows a switch, \"Make the dark background white\", above the preview. It is off by default: turned on, the background becomes white and the text dark, which also keeps the file small. Check the preview first — a photo under the text (a book cover, a slide) can be lost, so leave it off for such pages. If you need the text itself to edit or copy, use PDF to Word, which reads scanned text."
+      "text": "Yes. When the whole page is dark with light text on it — a blackboard, a dark slide, or a phone photo of either — Clean Scan makes the background white and the text dark by itself, and says so above the preview, where you can turn it off. When it is less sure — a dark slide with a picture on it, a dark-mode chat screenshot, a dark band on an otherwise white page — it shows the switch \"Make the dark background white\" and leaves it off for you to decide; turned on, a picture or a chat bubble on the page is kept as it is. Check the preview before you download. If you need the text itself to edit or copy, use PDF to Word, which reads scanned text."
     }
   },
   {
