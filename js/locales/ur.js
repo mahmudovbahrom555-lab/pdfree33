@@ -11,6 +11,9 @@
 // `{ ...EN, ...PDFREE_LOCALE }` merge — intentional, not a gap to "finish"
 // without a real signal to justify it.
 window.PDFREE_LOCALE = {
+  merge_rotate_file_label: "فائل گھمائیں",
+  merge_pages_show: "صفحات گھمائیں",
+  merge_open_rotate: "PDF گھمانے کے ٹول میں کھولیں",
   p2e_mode_hint: "شناخت شدہ جدولیں الگ Excel شیٹس میں جاتی ہیں۔ باقی اخذ شدہ متن «Text» شیٹ میں جاتا ہے۔",
   p2e_ocr_hint: "جانچے گئے صفحات پر اخذ کرنے کے قابل متن نہیں ملا۔ ",
   p2e_image_pages: "صفحات {pages} کی بڑی تصاویر میں ایسا ڈیٹا ہو سکتا ہے جو Excel میں شامل نہیں ہوا۔ ان صفحات کو دیکھیں اور ضرورت ہو تو OCR استعمال کریں۔",

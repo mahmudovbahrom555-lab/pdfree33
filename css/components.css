@@ -257,59 +257,131 @@ body[data-tool="quickEdit"] .file-item-info { flex: 1; }
   font-family: var(--font-sans);
 }
 .file-item-del:hover { background: #fee; color: #c00; }
-/* Merge: turn one file a quarter (files.js) — a labelled 32 px pill, the angle shown once turned */
-.file-item-rot {
-  min-width: 40px; min-height: 32px;
-  padding: 0 10px;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text2);
-  font-size: 15px;
-  font-family: var(--font-sans);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all var(--transition-fast);
+/* Merge rotation controls sit below the filename so it keeps its space on phones. */
+.file-item:has(.merge-file-actions, .mpages) { flex-wrap: wrap; }
+.file-item:has(.merge-file-actions, .mpages) .file-item-info { flex: 1 1 0; }
+/* Keep the legacy button legible in tabs using a cached files.js. */
+.file-item-rot { min-width: 40px; min-height: 32px; border-radius: 16px; padding: 0 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); white-space: nowrap; flex-shrink: 0; }
+.file-item-rot--on { color: var(--green-text); border-color: var(--green); }
+.merge-file-actions,
+.merge-file-rotation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.file-item-rot:hover:not(:disabled) { background: var(--surface2); }
-.file-item-rot--on { color: var(--green-text); border-color: var(--green); font-weight: 600; }
-.file-item-rot:disabled { opacity: 0.5; cursor: default; }
-/* Merge: a file's pages, to turn single ones (mergePagesUI.js) — a strip under the row */
-.file-item:has(.mpages) { flex-wrap: wrap; }
-.file-item:has(.mpages) .file-item-info { flex: 1 1 0; }   /* the row's buttons stay on its first line */
+.merge-file-actions {
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.merge-file-rotation { font-size: 12px; color: var(--text2); }
+.merge-file-angle {
+  min-inline-size: 3.5ch;
+  font-variant-numeric: tabular-nums;
+}
+.merge-file-angle--turned { color: var(--green-text); font-weight: 600; }
+.merge-rotation-btn,
+.merge-rotation-undo,
 .file-item-pages {
-  display: inline-flex; align-items: center; gap: 4px;
-  min-height: 28px; margin-top: 2px; padding: 0 8px 0 0;
-  background: transparent; border: none; cursor: pointer;
-  color: var(--green-text); font: 600 13px var(--font-sans);
-  white-space: nowrap;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 13px var(--font-sans);
+  cursor: pointer;
 }
-.file-item-pages:disabled { opacity: 0.5; cursor: default; }
+.merge-rotation-btn { min-width: 32px; padding: 0 4px; font-size: 17px; }
+.merge-rotation-undo,
+.file-item-pages { padding: 0 7px; }
+.file-item-pages { color: var(--green-text); }
+.file-item-pages::before { content: '▸'; margin-inline-end: 4px; }
+.file-item-pages[aria-expanded="true"]::before { content: '▾'; }
+.merge-rotation-btn:hover:not(:disabled),
+.file-item-pages:hover:not(:disabled),
+.merge-rotation-undo:hover:not([aria-disabled="true"]) { background: var(--surface2); }
+.merge-rotation-btn:disabled,
+.file-item-pages:disabled,
+.merge-rotation-undo[aria-disabled="true"] { opacity: .5; cursor: default; }
+/* Nothing turned yet: no "0°" and no Undo to look past on every row — the
+   space is kept, so the row doesn't shift at the first turn (owner 2026-12-19) */
+.merge-file-angle:not(.merge-file-angle--turned),
+.merge-rotation-undo[aria-disabled="true"] { visibility: hidden; }
+.merge-open-rotate {
+  color: var(--green-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  background: transparent;
+  border: none;
+  padding: 0 2px;
+  min-height: 28px;
+  cursor: pointer;
+}
 .mpages {
   flex-basis: 100%;
-  display: flex; gap: 8px;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
   overflow-x: auto;
-  padding: 8px 2px 4px;
+  padding: 5px 3px;
   overscroll-behavior-x: contain;
 }
 .mpage {
-  flex: 0 0 auto;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 4px; border-radius: 8px;
-  border: 1px solid var(--border); background: var(--surface);
-  cursor: pointer; color: var(--text2); font: 12px var(--font-sans);
+  flex: 0 0 82px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text2);
+  font: 12px var(--font-sans);
 }
-.mpage:hover { background: var(--surface2); }
 .mpage--on { border-color: var(--green); color: var(--green-text); font-weight: 600; }
 .mpage__img {
-  width: 64px; height: 64px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--surface2); border-radius: 4px; overflow: hidden;
+  width: 66px;
+  height: 66px;
+  padding: 0;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface2);
+  border-radius: 4px;
+  overflow: hidden;
+  cursor: zoom-in;
+  position: relative;
 }
-.mpage__img img { max-width: 64px; max-height: 64px; transition: transform var(--transition-fast); pointer-events: none; }
+.mpage__img[data-merge-rotation="preview"]::after {
+  content: '+';
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 14px/17px var(--font-sans);
+  text-align: center;
+}
+.mpage__img img {
+  max-width: 64px;
+  max-height: 64px;
+  transform: rotate(calc(var(--merge-file-angle) + var(--merge-page-angle)));
+  transition: transform var(--transition-fast);
+  pointer-events: none;
+}
 .mpage__num { white-space: nowrap; line-height: 1.2; }
+.mpage__rotation { display: flex; gap: 4px; }
+@media (pointer: coarse) {
+  .merge-rotation-btn,
+  .file-item-pages,
+  .merge-rotation-undo { min-height: 40px; }
+  .merge-file-rotation .merge-rotation-btn { min-width: 40px; }
+}
 .file-item-batch-status {
   font-size: 13px;
   line-height: 1;
@@ -2941,6 +3013,52 @@ body[data-tool="quickEdit"] .file-item-info { flex: 1; }
   .org-lightbox__prev, .org-lightbox__next { width: 40px; height: 40px; font-size: 22px; }
   .org-lightbox__close { width: 36px; height: 36px; font-size: 20px; }
 }
+
+/* Merge uses Organize's page canvas inside a native modal. */
+.merge-page-preview {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 1060px);
+  max-width: none;
+  height: min(90vh, 900px);
+  height: min(90dvh, 900px);
+  max-height: none;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  color: #fff;
+  background: #24272a;
+}
+.merge-page-preview[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
+.merge-page-preview::backdrop { background: rgba(0, 0, 0, .72); }
+.merge-page-preview__header,
+.merge-page-preview__footer,
+.merge-page-preview__turn { display: flex; align-items: center; gap: 8px; }
+.merge-page-preview__header { justify-content: space-between; }
+.merge-page-preview__footer { justify-content: center; }
+.merge-page-preview__turn { margin-inline-start: 8px; }
+.merge-page-preview__filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.merge-page-preview__stage { display: grid; place-items: center; min-width: 0; overflow: hidden; }
+.merge-page-preview__stage canvas { max-width: 100%; max-height: 100%; }
+.merge-page-preview button {
+  flex: none;
+  min-width: 42px;
+  min-height: 42px;
+  border: none;
+  border-radius: 8px;
+  padding: 0 6px;
+  color: inherit;
+  background: rgba(255, 255, 255, .13);
+  font-size: 21px;
+  cursor: pointer;
+}
+.merge-page-preview button:hover:not(:disabled) { background: rgba(255, 255, 255, .25); }
+.merge-page-preview button:disabled { opacity: .35; cursor: default; }
+.merge-page-preview__counter { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.merge-page-preview__status { padding: 12px; text-align: center; }
 
 /* ══════════════════════════════════════════════════════════════
    SPLIT MANGA PAGES — thumbnail grid (extends .rot-card/.rot-thumb/

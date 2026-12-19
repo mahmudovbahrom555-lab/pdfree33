@@ -331,7 +331,7 @@ function alternateOrder(counts, reverseOthers) {
 }
 
 // The quarter turns asked for a file in the list (files.js's ↻) and for its
-// single pages (mergePagesUI.js), added to each page's own /Rotate: the page
+// single pages (mergeRotationUI.js), added to each page's own /Rotate: the page
 // turns, its content is not touched.
 function _turnPages(pages, fileTurn, perPage) {
   const { degrees } = PDFLib;
