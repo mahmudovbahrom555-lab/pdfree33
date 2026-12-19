@@ -19,7 +19,9 @@
 //     ≥ 90 % of the text, nothing but white paper and dark ink is left, and
 //     the file is at most twice the size of the same text on white paper;
 //   - a black box on a white page, on: the caption beside it keeps its ink;
-//   - white lines over a photograph: no switch offered.
+//   - white lines over a photograph: no switch offered;
+//   - a navy slide with a picture, a black slide photographed with the wall
+//     around it (2026-12-19): offered; on, the picture / wall kept as it is.
 //  Fixtures: tests/fixtures/clean-scan/dark (make.mjs, truth.json); the
 //  white-paper twins are built at run time (make.mjs --twin).
 //  CLEANSCAN_CORPUS=1 (local, not CI): also the real corpus pages where
@@ -103,16 +105,17 @@ async function clean(file, { keep = true, invert, base = BASE_URL, outputPage = 
     const ctx = c.getContext('2d', { willReadFrequently: true });
     await p.render({ canvasContext: ctx, viewport: vp }).promise;
     const d = ctx.getImageData(0, 0, c.width, c.height).data;
-    let white = 0, dark = 0;
+    let white = 0, dark = 0, blue = 0;
     for (let i = 0; i < d.length; i += 4) {
       const lo = Math.min(d[i], d[i + 1], d[i + 2]), hi = Math.max(d[i], d[i + 1], d[i + 2]);
+      if (d[i + 2] > d[i] + 60) blue++;
       if (lo >= 230) white++;
       else if (hi <= 110) dark++;
     }
     const n = d.length / 4;
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', d))).slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
     const vp1 = p.getViewport({ scale: 1 });
-    return { w: Math.round(vp1.width), h: Math.round(vp1.height), size: bytes.length, white: white / n, between: 1 - (white + dark) / n, hash, png: c.toDataURL('image/png') };
+    return { w: Math.round(vp1.width), h: Math.round(vp1.height), size: bytes.length, white: white / n, blue: blue / n, between: 1 - (white + dark) / n, hash, png: c.toDataURL('image/png') };
   }, outputPage);
   await page.waitForTimeout(1500);   // analytics go in batches
   await context.close();
@@ -162,6 +165,23 @@ try {
     const r = await clean(path.join(FIX, 'mixed-box.pdf'));
     if (!r.offered || r.auto) throw new Error(`offered ${r.offered}, on ${r.auto}`);
     if (!r.notices.includes('dark_offered')) throw new Error(`counted: ${r.notices.join()}`);
+  });
+
+  // 2026-12-19: refused whole before for their "photo" — a picture box on a navy slide,
+  // the room around a phone photo of a black slide; now kept as they are, the rest turned over
+  await test('a phone photo of a navy slide with a picture: offered, off; on: the background white, the picture still blue', async () => {
+    const off = await clean(path.join(FIX, 'slide-navy-photo.pdf'));
+    if (!off.offered || off.auto) throw new Error(`offered ${off.offered}, on ${off.auto}`);
+    const r = await clean(path.join(FIX, 'slide-navy-photo.pdf'), { invert: true });
+    console.log(`    white ${(r.white * 100).toFixed(1)} %, blue ${(r.blue * 100).toFixed(2)} % (off: blue ${(off.blue * 100).toFixed(1)} %)`);
+    if (r.white < 0.6) throw new Error(`only ${(r.white * 100).toFixed(1)} % white`);
+    if (r.blue < 0.02) throw new Error(`the picture lost its blue: ${(r.blue * 100).toFixed(2)} % of the page blue`);
+  });
+  await test('a phone photo of a black slide (a wall around it): offered; on: the slide white', async () => {
+    const r = await clean(path.join(FIX, 'slide-black-photo.pdf'), { invert: true });
+    if (!r.offered) throw new Error('the switch was not offered');
+    console.log(`    white ${(r.white * 100).toFixed(1)} %`);
+    if (r.white < 0.6) throw new Error(`only ${(r.white * 100).toFixed(1)} % white`);
   });
 
   await test('a dark second page turns white without opening it in the preview', async () => {
