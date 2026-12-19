@@ -303,6 +303,10 @@ body[data-tool="quickEdit"] .file-item-info { flex: 1; }
 .merge-rotation-btn:disabled,
 .file-item-pages:disabled,
 .merge-rotation-undo[aria-disabled="true"] { opacity: .5; cursor: default; }
+/* Nothing turned yet: no "0°" and no Undo to look past on every row — the
+   space is kept, so the row doesn't shift at the first turn (owner 2026-12-19) */
+.merge-file-angle:not(.merge-file-angle--turned),
+.merge-rotation-undo[aria-disabled="true"] { visibility: hidden; }
 .merge-open-rotate {
   color: var(--green-text);
   font: inherit;

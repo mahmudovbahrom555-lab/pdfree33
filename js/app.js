@@ -953,8 +953,10 @@ function initEvents() {
   // FIRST add only (not on every subsequent add — that would yank the
   // viewport away from a user who's already scrolled down to review
   // options) is the standard fix for a sticky-bottom-CTA covering
-  // just-added content; 'center' avoids re-landing right back under the
-  // same sticky band that 'start'/'nearest' could.
+  // just-added content. Not 'center': once a row grew a rotation toolbar
+  // (Merge, #383) two rows centred reached under the button (the CI gate
+  // mobile-sticky-overlap, 2026-12-19) — the list's bottom is put just
+  // above the button's band; a list taller than the room shows its top.
   //
   // `e.detail.wasEmpty` (set by files.js's addFiles(), captured BEFORE its
   // push loop) — not `selectedFiles.length === 1` — because a first pick
@@ -963,7 +965,20 @@ function initEvents() {
   // exactly the multi-select-first-pick case real users hit.
   document.addEventListener('pdfree:files-added', (e) => {
     if (!e.detail?.wasEmpty) return;
-    id('fileList')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const list = id('fileList');
+    if (!list) return;
+    const bringIntoView = () => {
+      const band = (id('mergeBtn')?.offsetHeight || 56) + 28;   // the sticky button, its 16 px and a margin
+      const nav = document.querySelector('nav');
+      const top = nav && /fixed|sticky/.test(getComputedStyle(nav).position) ? nav.getBoundingClientRect().bottom : 0;
+      const r = list.getBoundingClientRect(), room = window.innerHeight - band;
+      if (r.top >= top && r.bottom <= room) return;   // already in view, clear of the button
+      window.scrollBy({ top: r.height <= room - top - 8 ? r.bottom - room : r.top - top - 8, behavior: 'smooth' });
+    };
+    // once the list is drawn, and again after the smooth scroll: what renders
+    // around it (the file count line, a tool's options) moved it by ~40 px
+    requestAnimationFrame(bringIntoView);
+    setTimeout(bringIntoView, 700);
   });
 
   // Re-init after a file is removed so the active tool always uses the current files[0].
