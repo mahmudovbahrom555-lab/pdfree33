@@ -1055,7 +1055,7 @@ window.PDFREE_LOCALE = {
   cmp_encrypted_toast:    '⚠️ Verschlüsseltes PDF — einige Inhalte werden möglicherweise nicht vollständig optimiert',
   cmp_why_light_preset:   '💡 <strong>Wechsle zur Voreinstellung Standard</strong>, um auch Bilder neu zu komprimieren — dort liegt das meiste Einsparpotenzial.',
   cmp_why_no_images:      '📄 Dieses PDF enthält keine Rasterbilder — Text und Vektoren lassen sich kaum komprimieren. Einsparungen stammen nur aus Metadaten- und Strukturbereinigung.',
-  cmp_why_all_skipped:    '🎨 Bilder wurden gefunden, verwenden aber CMYK-Farbprofile oder Transparenzebenen — der Browser muss sie erhalten, um Farbverfälschungen zu vermeiden. Metadaten wurden bereinigt.',
+  cmp_why_all_skipped:    '🎨 Bilder wurden gefunden, aber unverändert gelassen: keines wurde kleiner. Metadaten wurden bereinigt.',
   cmp_item_xmp:           'XMP-Metadaten-Stream entfernt',
   cmp_item_thumb_one:     '{n} eingebettetes Vorschaubild entfernt',
   cmp_item_thumb_many:    '{n} eingebettete Vorschaubilder entfernt',

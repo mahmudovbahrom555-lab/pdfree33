@@ -1899,6 +1899,10 @@ const _COMPRESS_PREP_TIMEOUT_MS = 60_000;
 
 let _compressPrepXmp = 0;   // XMP streams the last pre-pass removed (0 on fallback)
 let _compressPrepScans = 0; // scanned pages the last pre-pass made black and white (C37)
+// Images the last pre-pass made smaller — worker.js then skips them (CMYK, 1-bit, ICC), so its
+// report never counted them and said "images were kept" under a −71 % result (2026-12-19).
+// D300's placed RGB/JPX images are left out of the count: worker.js may count them again.
+let _compressPrepImages = { n: 0, saved: 0 };
 
 // Mode D300 for print (CMYK) images (js/cmykD.js), owner-approved 2026-11-06:
 // Standard 300 dpi q82, Maximum 300 dpi q75, Light never, a signed file
@@ -1950,6 +1954,7 @@ function _cmykDOptions(preset, file, manual = {}) {
 function _compressPrep(buffer, file, preset, manual, onProgress = null) {
   _compressPrepXmp = 0;
   _compressPrepScans = 0;
+  _compressPrepImages = { n: 0, saved: 0 };
   return new Promise((resolve, reject) => {
     let watchdog;
     let settled = false;
@@ -1983,6 +1988,11 @@ function _compressPrep(buffer, file, preset, manual, onProgress = null) {
         else if (onProgress && e.data.total > 0) onProgress(5 + Math.round(13 * e.data.done / e.data.total), t('prog_compress_image', { n: e.data.done, total: e.data.total }));
         return;
       }
+      const d = e.data.d;
+      _compressPrepImages = {
+        n: (d ? d.replaced - d.placed - d.jpx : 0) + (e.data.cmyk || 0) + (e.data.encoded || 0),
+        saved: d ? Math.max(0, d.before - d.after) : 0,
+      };
       _compressPrepXmp = e.data.xmp || 0; _compressPrepScans = e.data.d?.scans || 0; settle(e.data.result);
     };
     _compressPrepWorker.onerror   = fallback;
@@ -2071,7 +2081,7 @@ async function _compressAttempt(original, file, step, options, signal, onProgres
   const manual = preset === 'low' ? {} : { targetDpi, quality, preferNativeScans: step.preferNativeScans, scanDpi: step.scanDpi, cacheKey: step.cacheKey };
   const buffer = await _compressPrep(original, file, preset, manual, onProgress);
   throwIfAborted(signal);
-  const prepXmp = _compressPrepXmp, prepScans = _compressPrepScans;
+  const prepXmp = _compressPrepXmp, prepScans = _compressPrepScans, prepImages = _compressPrepImages;
   const data = await _postToWorkerForBatch({
     tool: 'compress', file: buffer,
     options: { ...options, preset, targetDpi: targetDpi ?? null, quality: quality ?? null },
@@ -2080,7 +2090,8 @@ async function _compressAttempt(original, file, step, options, signal, onProgres
   if (!(data.result instanceof ArrayBuffer)) throw new Error('Unexpected result type from worker');
   if (preset !== 'low') data.result = await _compressAfterWorker(data.result, step.screen, signal, onProgress);
   throwIfAborted(signal);
-  return { data: { ...data, compressedSize: data.result.byteLength }, prepXmp, prepScans };
+  const report = data.report && prepImages.n ? { ...data.report, prepImages: prepImages.n, prepImagesSaved: prepImages.saved } : data.report;
+  return { data: { ...data, report, compressedSize: data.result.byteLength }, prepXmp, prepScans };
 }
 
 // After the worker (compressPrepWorker _afterWorker): C38, objects the worker's

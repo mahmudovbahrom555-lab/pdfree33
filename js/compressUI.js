@@ -430,8 +430,11 @@ export function renderCompressionReport(data) {
   // Classify WHY compression was limited — basis for actionable hints
   // useObjectStreams=false → Light preset → image recompression was never attempted
   const lightPreset = !report.useObjectStreams;
-  const noImages    = !lightPreset && report.imagesRecompressed === 0 && report.imagesSkipped === 0;
-  const allSkipped  = !lightPreset && report.imagesRecompressed === 0 && report.imagesSkipped > 0;
+  // the pre-pass's images (processor.js _compressPrepImages) with the worker's own
+  const imagesMade  = (report.imagesRecompressed || 0) + (report.prepImages || 0);
+  const imagesSaved = (report.imagesSavedBytes ?? 0) + (report.prepImagesSaved ?? 0);
+  const noImages    = !lightPreset && imagesMade === 0 && report.imagesSkipped === 0;
+  const allSkipped  = !lightPreset && imagesMade === 0 && report.imagesSkipped > 0;
 
   // Actionable hint — tells the user WHY and WHAT TO DO, not internal tech details.
   // Shown in isOptimized note (replaces generic message) and in breakdown footer.
@@ -456,10 +459,9 @@ export function renderCompressionReport(data) {
     const label = tp(report.imagesDeduplicated, 'cmp_item_dedup_one', 'cmp_item_dedup_many', { n: report.imagesDeduplicated });
     items.push({ icon: '🔁', label: `${label}${dedupSaved > 0 ? ' (−' + fmtSize(dedupSaved) + ')' : ''}`, href: `${G}#duplicate-images` });
   }
-  if (report.imagesRecompressed > 0) {
-    const imgSaved = report.imagesSavedBytes ?? 0;
-    const label = tp(report.imagesRecompressed, 'cmp_item_recompressed_one', 'cmp_item_recompressed_many', { n: report.imagesRecompressed });
-    items.push({ icon: '📸', label: `${label}${imgSaved > 0 ? ' (−' + fmtSize(imgSaved) + ')' : ''}`, href: `${G}#image-recompression` });
+  if (imagesMade > 0) {
+    const label = tp(imagesMade, 'cmp_item_recompressed_one', 'cmp_item_recompressed_many', { n: imagesMade });
+    items.push({ icon: '📸', label: `${label}${imagesSaved > 0 ? ' (−' + fmtSize(imagesSaved) + ')' : ''}`, href: `${G}#image-recompression` });
   }
   if (report.flateStreamsRepacked > 0) {
     const flateSaved = report.flateSavedBytes ?? 0;
