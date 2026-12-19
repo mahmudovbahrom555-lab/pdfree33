@@ -121,7 +121,9 @@ export async function initRotateOptions(file) {
       return r ? ((r.angle % 360) + 360) % 360 : 0;
     });
 
-    _deltas    = new Array(_pageCount).fill(0);
+    // Merge can hand off a single file with edits already chosen there.
+    const handoff = file._mergeRotateHandoff;
+    _deltas = pages.map((_, index) => handoff ? (handoff.whole + (handoff.pages[index] || 0)) % 360 : 0);
     _prevDeltas = null;
     _selected  = new Set();
     _thumbnailURLs = new Array(_pageCount).fill(null);

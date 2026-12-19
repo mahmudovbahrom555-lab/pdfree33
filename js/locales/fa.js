@@ -11,6 +11,9 @@
 // `{ ...EN, ...PDFREE_LOCALE }` merge — intentional, not a gap to "finish"
 // without a real signal to justify it.
 window.PDFREE_LOCALE = {
+  merge_rotate_file_label: "چرخاندن فایل",
+  merge_pages_show: "چرخاندن صفحه‌ها",
+  merge_open_rotate: "باز کردن در ابزار چرخاندن PDF",
   p2e_mode_hint: "جدول‌های شناسایی‌شده در برگه‌های جداگانهٔ اکسل قرار می‌گیرند. سایر متن استخراج‌شده در برگهٔ «Text» قرار می‌گیرد.",
   p2e_ocr_hint: "در صفحه‌های بررسی‌شده متن قابل استخراجی پیدا نشد. ",
   p2e_image_pages: "تصاویر بزرگ در صفحه‌های {pages} ممکن است داده‌هایی داشته باشند که در Excel نیامده‌اند. این صفحه‌ها را بررسی کنید و در صورت نیاز از OCR استفاده کنید.",
