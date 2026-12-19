@@ -38,7 +38,7 @@ export function mergeRotationHtml(file, index, locked, showPages) {
     <button type="button" class="merge-rotation-undo" data-merge-rotation="undo"
        aria-disabled="${!state?.history.length || locked}" ${disabled}>${esc(t('rot_undo'))}</button>
     ${showPages ? `<button type="button" class="file-item-pages" data-merge-rotation="pages"
-       aria-expanded="${!!state?.open}" ${state?.open ? `aria-controls="mergePages-${index}"` : ''} ${disabled}>${esc(pagesLabel)}</button>` : ''}
+       aria-label="${esc(pagesLabel)}" aria-expanded="${!!state?.open}" ${state?.open ? `aria-controls="mergePages-${index}"` : ''} ${disabled}>${esc(pagesLabel)}</button>` : ''}
   </div>
   ${showPages && state?.open ? pagesStripHtml(file, index, state, locked) : ''}`;
 }

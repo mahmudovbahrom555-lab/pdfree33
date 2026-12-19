@@ -141,7 +141,7 @@ try {
         { name: 'fronts.pdf', mimeType: 'application/pdf', buffer: await readFile(path.join(FIX, 'fronts.pdf')) },
       ]);
       const row = page.locator('#fileList .file-item[data-i="0"]');
-      const pages = row.locator('[data-merge-rotation="pages"]');
+      const pages = row.getByRole('button', { name: 'Rotate pages', exact: true });
       await pages.press('Enter');
       assert.ok(await pages.evaluate(el => el === document.activeElement));
       const strip = row.locator('.mpages');
