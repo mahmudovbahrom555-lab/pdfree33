@@ -1053,7 +1053,7 @@ window.PDFREE_LOCALE = {
   cmp_encrypted_toast:    '⚠️ PDF đã mã hóa — một số nội dung có thể không được tối ưu hoàn toàn',
   cmp_why_light_preset:   '💡 <strong>Chuyển sang cấu hình Tiêu chuẩn</strong> để nén lại cả hình ảnh — đó là nơi tiết kiệm dung lượng nhiều nhất.',
   cmp_why_no_images:      '📄 PDF này không có hình ảnh raster — văn bản và vector không nén được nhiều. Dung lượng tiết kiệm chỉ đến từ việc dọn dẹp metadata và cấu trúc.',
-  cmp_why_all_skipped:    '🎨 Đã tìm thấy hình ảnh nhưng sử dụng hệ màu CMYK hoặc lớp trong suốt — trình duyệt phải giữ nguyên để tránh biến dạng màu. Metadata đã được dọn dẹp.',
+  cmp_why_all_skipped:    '🎨 Đã tìm thấy hình ảnh nhưng giữ nguyên: không ảnh nào nhỏ hơn. Siêu dữ liệu đã được dọn sạch.',
   cmp_item_xmp:           'Đã xóa luồng metadata XMP',
   cmp_item_thumb_one:     'Đã xóa {n} ảnh thu nhỏ nhúng',
   cmp_item_thumb_many:    'Đã xóa {n} ảnh thu nhỏ nhúng',

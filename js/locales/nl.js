@@ -1052,7 +1052,7 @@ window.PDFREE_LOCALE = {
   cmp_encrypted_toast:    '⚠️ Versleuteld PDF — sommige inhoud wordt mogelijk niet volledig geoptimaliseerd',
   cmp_why_light_preset:   '💡 <strong>Schakel over naar de voorinstelling Standaard</strong> om ook afbeeldingen opnieuw te comprimeren — daar zit de meeste besparing.',
   cmp_why_no_images:      '📄 Deze PDF bevat geen rasterafbeeldingen — tekst en vectoren comprimeren nauwelijks. Besparingen komen alleen van het opschonen van metadata en structuur.',
-  cmp_why_all_skipped:    '🎨 Er zijn afbeeldingen gevonden, maar deze gebruiken CMYK-kleurprofielen of transparantielagen — de browser moet deze behouden om kleurvervorming te voorkomen. Metadata is opgeschoond.',
+  cmp_why_all_skipped:    '🎨 Er zijn afbeeldingen gevonden, maar ze zijn gelaten zoals ze waren: geen enkele werd kleiner. Metadata is opgeschoond.',
   cmp_item_xmp:           'XMP-metadatastream verwijderd',
   cmp_item_thumb_one:     '{n} ingesloten miniatuur verwijderd',
   cmp_item_thumb_many:    '{n} ingesloten miniaturen verwijderd',
