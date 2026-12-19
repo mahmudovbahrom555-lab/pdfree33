@@ -15,7 +15,7 @@ import { trackToolNotice, trackFileRejected } from './analytics.js';
 import { bindDragReorder } from './dragReorder.js';
 import { getWmRemove } from './watermarkRemoveUI.js';
 import { getMergeOrder } from './mergeOrderUI.js';
-import { pagesStripHtml, togglePages, turnPage, isPagesOpen, syncMergePages } from './mergePagesUI.js';
+import { mergeRotationHtml, rememberMergePages, syncMergePages, handleMergeRotationClick } from './mergeRotationUI.js';
 
 // ── PDF encryption preflight ──────────────────────────────────
 //
@@ -146,6 +146,7 @@ let _currentAccept = '.pdf';
 let _locked        = false;
 
 export function setCurrentTool(tool, accept) {
+  if (_currentTool === 'merge' && tool !== 'merge') syncMergePages([], id('fileList'));
   _currentTool   = tool;
   _currentAccept = accept;
 }
@@ -521,6 +522,7 @@ export function clearFiles() {
 /** Перерисовывает список файлов и обновляет счётчик / кнопку */
 export function renderList(keepSuccess = false) {
   const list = id('fileList');
+  const mergeFocus = _currentTool === 'merge' ? rememberMergePages(list) : null;
   list.innerHTML = '';
 
   // jpg2pdf renders its own reorderable thumbnail grid (jpg2pdfUI.js) —
@@ -564,9 +566,8 @@ export function renderList(keepSuccess = false) {
       selectedFiles.some((g, j) => j !== i && g.name === f.name);
 
     const pages = f._mergePageCount > 0 ? ` · ${f._mergePageCount}p` : '';
-    // a file's own pages, to turn single ones (mergePagesUI.js) — a PDF of 2+ pages that opens
-    const pagesBtn = _currentTool === 'merge' && f._mergePageCount > 1 && !isMergeImage(f) && !locked && !f._unreadable
-      ? `<button type="button" class="file-item-pages" data-pages="${i}" aria-expanded="${isPagesOpen(f)}" ${_locked ? 'disabled' : ''}>${isPagesOpen(f) ? '▾' : '▸'} ${esc(t('merge_pages_show'))}</button>` : '';
+    const canRotate = _currentTool === 'merge' && !locked && !f._unreadable;
+    const showPages = f._mergePageCount > 0 && !isMergeImage(f);
     el.innerHTML = `
       ${isDraggable ? '<span class="file-item-drag" aria-hidden="true">⠿</span>' : ''}
       <span style="font-size:16px;flex-shrink:0">${locked ? '🔒' : '📄'}</span>
@@ -577,7 +578,6 @@ export function renderList(keepSuccess = false) {
         ${f._unreadable ? `<span class="file-item-unreadable">⚠ ${esc(t('file_unreadable_badge'))}
           <button type="button" class="file-item-reselect" data-reselect="${i}" ${_locked ? 'disabled' : ''}>${esc(t('file_choose_again'))}</button>
         </span>` : ''}
-        ${pagesBtn}
         ${f._signed ? `<span class="file-item-signed" title="${esc(t('sig_badge_tip'))}">✍ ${esc(t('sig_badge'))}</span>` : ''}
         ${locked ? `<span class="file-item-enc-warn" title="${esc(lockTip)}">
           🔒 ${meta.aesVersion || 'AES'}-encrypted — editing blocked.
@@ -586,18 +586,15 @@ export function renderList(keepSuccess = false) {
       </div>
       <span class="file-item-size">${fmtSize(f.size)}${pages}</span>
       ${_batchStatusBadge(f._batchStatus)}
-      ${_currentTool === 'merge' ? `<button type="button" class="file-item-rot${f._rotate ? ' file-item-rot--on' : ''}" data-rot="${i}" ${_locked ? 'disabled aria-disabled="true"' : ''}>↻${f._rotate ? ` ${f._rotate}°` : ''}</button>` : ''}
       <button class="file-item-del" data-i="${i}" ${_locked ? 'disabled aria-disabled="true"' : ''}>×</button>
-      ${pagesBtn ? pagesStripHtml(f, i) : ''}
+      ${canRotate ? mergeRotationHtml(f, i, _locked, showPages) : ''}
     `;
 
     el.querySelector('.file-item-del').setAttribute('aria-label', t('j2p_remove_image', { name: f.name }));
-    const rot = el.querySelector('.file-item-rot');
-    if (rot) { rot.setAttribute('aria-label', t('merge_rotate_file', { name: f.name })); rot.title = rot.getAttribute('aria-label'); }
     list.appendChild(el);
   });
 
-  if (_currentTool === 'merge') syncMergePages(selectedFiles, list);
+  if (_currentTool === 'merge') syncMergePages(selectedFiles, list, mergeFocus);
 
   if (_currentTool === 'merge' && !_locked) {
     bindDragReorder({
@@ -616,29 +613,7 @@ export function renderList(keepSuccess = false) {
     const btn = e.target.closest('.file-item-del');
     if (btn) { removeFile(+btn.dataset.i); return; }
 
-    const pagesToggle = e.target.closest('[data-pages]');
-    if (pagesToggle) {
-      togglePages(selectedFiles[+pagesToggle.dataset.pages]);
-      renderList(true);
-      return;
-    }
-    const page = e.target.closest('.mpage');
-    if (page) {
-      turnPage(selectedFiles[+page.dataset.file], +page.dataset.page, page);
-      document.dispatchEvent(new CustomEvent('pdfree:merge-file-rotated', { detail: { page: true } }));
-      return;
-    }
-
-    // A file lying on its side (a scan, a phone photo): every page of it turns
-    // a quarter more each press, in the merged file only (merge idea, 2026-12-11).
-    const rot = e.target.closest('[data-rot]');
-    if (rot) {
-      const f = selectedFiles[+rot.dataset.rot];
-      f._rotate = ((f._rotate || 0) + 90) % 360;
-      renderList(true);
-      document.dispatchEvent(new CustomEvent('pdfree:merge-file-rotated'));
-      return;
-    }
+    if (_currentTool === 'merge' && handleMergeRotationClick(e.target)) return;
 
     const again = e.target.closest('[data-reselect]');
     if (again) {
@@ -712,6 +687,19 @@ function _updateMeta() {
     const mergeMin = _currentTool === 'merge' && !getWmRemove() && getMergeOrder().order !== 'alternate' ? 2 : 1;
     if (!_locked && count < mergeMin) metaStr += ` · ${t('merge_add_one_more')}`;
     countEl.textContent = metaStr;
+    if (!_locked && count < mergeMin && !isMergeImage(selectedFiles[0]) && !selectedFiles[0]._unreadable) {
+      const rotate = document.createElement('button');
+      rotate.type = 'button';
+      rotate.className = 'merge-open-rotate';
+      rotate.textContent = t('merge_open_rotate');
+      rotate.onclick = () => {
+        if (_locked || selectedFiles.length !== 1) return;
+        const [file] = selectedFiles;
+        file._mergeRotateHandoff = { whole: file._rotate || 0, pages: file._pageTurns?.slice() || [] };
+        document.dispatchEvent(new CustomEvent('pdfree:open-tool', { detail: { tool: 'rotate', files: [file] } }));
+      };
+      countEl.append(' ', rotate);
+    }
 
     const showHint = count > 1 && _currentTool === 'merge' && !_locked;
     const hint = id('reorderHint');
