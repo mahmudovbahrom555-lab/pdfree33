@@ -318,6 +318,18 @@ export function trackToolNotice(tool, notice) {
   _track('Tool Notice', { tool, notice });
 }
 
+/** A file (or files together) over the device's size limit (processor.js
+ *  _checkSize/_checkTotalSize): an 8 s toast and the run stops — never
+ *  counted, so a person pressing Start ten times with a 300 MB file showed up
+ *  only as Tool Starts with no outcome (229 sessions in 30 days, 2026-12-19).
+ *  The size in coarse bands above 50 MB, and the limit that applied. */
+export function trackTooLarge(tool, bytes, limitMb) {
+  const mb = bytes / 1048576;
+  const size = mb < 50 ? '< 50 MB' : mb < 100 ? '50–100 MB' : mb < 200 ? '100–200 MB'
+    : mb < 300 ? '200–300 MB' : mb < 500 ? '300–500 MB' : mb < 1024 ? '500 MB–1 GB' : '> 1 GB';
+  _track('Tool Notice', { tool, notice: 'too_large', size, limit: `${limitMb} MB` });
+}
+
 /** A page switched to the browser's language on arrival (theme.js), or the
  *  person went back from it — action 'auto' | 'back', the two page languages. */
 export function trackLangSwitch(action, from, to) {
