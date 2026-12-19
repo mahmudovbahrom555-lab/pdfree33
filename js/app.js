@@ -1754,6 +1754,16 @@ function initSearch() {
   searchEl.addEventListener('blur', _sendMiss);
   window.addEventListener('pagehide', _sendMiss);
 
+  // A search in the address — pdfree.io/?q=compress — as the homepages'
+  // WebSite markup tells search engines (SearchAction urlTemplate). Nothing
+  // read it: Google crawled ?q={search_term_string} on three homepages and
+  // found the plain page (2026-12-18). The literal template isn't a search.
+  const _qParam = new URLSearchParams(location.search).get('q');
+  if (_qParam && !/[{}]/.test(_qParam)) {
+    searchEl.value = _qParam.slice(0, 100);
+    _runSearch(searchEl.value);
+  }
+
   function _runSearch(query) {
     const q = query.trim();
     if (q.length < 2) { _dropMiss(); _clearResult(); return; }

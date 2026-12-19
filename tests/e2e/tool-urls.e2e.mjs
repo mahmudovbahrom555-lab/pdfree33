@@ -164,6 +164,23 @@ try {
       if (!/— PDFree$/.test(other) || /Word/.test(other)) throw new Error(`another tool's title: "${other}"`);
     } finally { await ctx.close(); }
   });
+  // The homepages' WebSite markup says pdfree.io/?q=… searches; nothing read
+  // ?q until 2026-12-18. The literal template Google crawled finds nothing.
+  await test('a search in the address: /?q=compress and /zh/?q=合并 show their tool; ?q={search_term_string} shows none', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    try {
+      for (const [path, want] of [['/?q=compress', /Compress/i], ['/zh/?q=' + encodeURIComponent('合并'), /合并/]]) {
+        await page.goto(BASE_URL + path, { waitUntil: 'load' });
+        await page.waitForFunction(() => document.getElementById('searchResult') && !document.getElementById('searchResult').hidden && getComputedStyle(document.getElementById('searchResult')).display !== 'none', null, { timeout: 10000 });
+        const name = await page.textContent('#srName');
+        if (!want.test(name)) throw new Error(`${path}: "${name}"`);
+      }
+      await page.goto(BASE_URL + '/?q={search_term_string}', { waitUntil: 'load' });
+      await page.waitForTimeout(1000);
+      expectEqual(await page.inputValue('#toolSearch'), '', 'search box for the literal template');
+    } finally { await ctx.close(); }
+  });
 } finally {
   await browser.close();
 }
