@@ -174,6 +174,24 @@ await test('D300 on Standard: a 72-dpi CMYK photo → a DeviceCMYK JPEG at its o
   if (!(d < 3)) throw new Error(`mean |Δ| ${d.toFixed(2)} of 255`);
 });
 
+// The report counts images the pre-pass made smaller: worker.js skips CMYK, so it
+// counted none and the report said the images were kept under a −71 % result (2026-12-19)
+await test('report on a CMYK-only file: its image is counted as recompressed, not "kept as they are"', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  try {
+    await page.goto(`${BASE_URL}/compress-pdf/`, { waitUntil: 'load', timeout: 30000 });
+    await page.setInputFiles('#fileInput', cmykFile);
+    await page.waitForTimeout(3000);
+    await page.click('label[data-preset="medium"]');
+    await page.click('#mergeBtn');
+    await page.waitForSelector('#compressReport', { timeout: 60000 });
+    const text = await page.innerText('#compressReport');
+    if (!/1 image recompressed/.test(text)) throw new Error(`no recompressed image in the report: ${text}`);
+    if (/kept as they are|CMYK color profiles/.test(text)) throw new Error(`says the images were kept: ${text}`);
+  } finally { await context.close(); }
+});
+
 // 1800×1200 drawn 3 × 2 in: 600 ppi → Maximum brings it to 300 (900×600)
 const BW = 1800, BH = 1200, BIG = Buffer.alloc(BW * BH * 4);
 for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
