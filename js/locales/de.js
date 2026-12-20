@@ -532,6 +532,8 @@ window.PDFREE_LOCALE = {
   cs_dark_title: "Dunklen Hintergrund weiß machen",
   cs_dark_sub: "Auf dieser Seite steht heller Text auf dunklem oder farbigem Hintergrund. Einschalten macht den Hintergrund weiß und den Text dunkel – prüfen Sie die Vorschau: Ein Foto unter dem Text kann verloren gehen.",
   cs_dark_auto_sub: "Der Hintergrund ist dunkel, daher wurde er weiß und der Text dunkel. Ausschalten, um die Seite so zu lassen.",
+  cs_surround_title: 'Dunkle Ränder um die Seite entfernen',
+  cs_surround_sub: 'Um die Seite lag eine dunkle Fläche oder dunkle Ränder; sie wurden weiß gemacht. Ausschalten, um sie zu behalten.',
   cs_straighten: "Schiefe Seiten begradigen",
   cs_straighten_sub: "Richtet jede Seite gerade aus, die leicht schräg gescannt oder fotografiert wurde (bis 5°)",
   cs_quality: 'Qualität',

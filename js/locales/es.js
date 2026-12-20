@@ -531,6 +531,8 @@ window.PDFREE_LOCALE = {
   cs_dark_title: "Hacer blanco el fondo oscuro",
   cs_dark_sub: "Esta página tiene texto claro sobre un fondo oscuro o de color. Actívalo para que el fondo quede blanco y el texto oscuro; revisa la vista previa: una foto bajo el texto puede perderse.",
   cs_dark_auto_sub: "El fondo es oscuro, así que se ha puesto blanco y el texto oscuro. Desactívalo para dejar la página como está.",
+  cs_surround_title: 'Quitar los bordes oscuros alrededor de la página',
+  cs_surround_sub: 'Había una superficie o bordes oscuros alrededor de la página; se han vuelto blancos. Desactívalo para conservarlos.',
   cs_straighten: "Enderezar páginas inclinadas",
   cs_straighten_sub: "Pone recta cada página escaneada o fotografiada con una ligera inclinación (hasta 5°)",
   cs_quality: 'Calidad',

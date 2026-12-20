@@ -540,6 +540,8 @@ window.PDFREE_LOCALE = {
   cs_dark_title: "将深色背景变白",
   cs_dark_sub: "此页是深色或彩色背景上的浅色文字。开启后背景变白、文字变深——请查看预览：文字下方的照片可能会丢失。",
   cs_dark_auto_sub: "背景是深色的，已自动变为白底黑字。如需保持原样，请关闭此开关。",
+  cs_surround_title: '去除页面周围的深色边缘',
+  cs_surround_sub: '页面周围有深色桌面或深色边缘，已变为白色。如需保留，请关闭此开关。',
   cs_straighten: "校正倾斜页面",
   cs_straighten_sub: "将扫描或拍摄时略有倾斜的页面摆正（最多 5°）",
   cs_quality:            '质量',

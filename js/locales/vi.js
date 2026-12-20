@@ -532,6 +532,8 @@ window.PDFREE_LOCALE = {
   cs_dark_title: "Đổi nền tối thành trắng",
   cs_dark_sub: "Trang này có chữ sáng trên nền tối hoặc nền màu. Bật để nền thành màu trắng và chữ thành màu tối — hãy xem bản xem trước: ảnh bên dưới chữ có thể bị mất.",
   cs_dark_auto_sub: "Nền tối nên đã được chuyển thành nền trắng, chữ tối. Tắt đi để giữ nguyên trang.",
+  cs_surround_title: 'Xóa viền tối quanh trang',
+  cs_surround_sub: 'Quanh trang có mặt nền hoặc viền tối; đã được làm trắng. Tắt để giữ nguyên.',
   cs_straighten: "Làm thẳng trang bị nghiêng",
   cs_straighten_sub: "Xoay thẳng lại mỗi trang được quét hoặc chụp hơi nghiêng (tối đa 5°)",
   cs_quality: 'Chất lượng',

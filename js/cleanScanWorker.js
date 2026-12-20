@@ -21,6 +21,8 @@
 //    lightOnDark: turn light-on-dark regions over before cleaning — true every
 //    region, 'sure' only sure ones (see _darkRegionMask); detectDark: only look
 //    for them; dark: 'sure', true (one was found) or false
+//    surround: make a desk or dark scanner edges around the page white (see
+//    _surroundMask) when sure; around: whether such surroundings were found
 //
 //    in  → { type: 'assemble', pages: [{index, bytes, format, width, height}], pageSizes: [{width, height}] }
 //    out → { type: 'progress', value, label } | { type: 'done', result, pageCount } | { type: 'error', message }
@@ -36,7 +38,7 @@ self.onmessage = async (e) => {
   try {
     const { type } = e.data;
     if (type === 'processPage') {
-      await handleProcessPage(e.data.index, e.data.bitmap, e.data.mode, e.data.strength, e.data.straighten, e.data.keepColor, e.data.lightOnDark, e.data.detectDark, e.data.preview);
+      await handleProcessPage(e.data.index, e.data.bitmap, e.data.mode, e.data.strength, e.data.straighten, e.data.keepColor, e.data.lightOnDark, e.data.detectDark, e.data.preview, e.data.surround);
     } else if (type === 'enhanceForOcr') {
       handleEnhanceForOcr(e.data.bitmap, e.data.contrast !== false);
     } else if (type === 'assemble') {
@@ -53,12 +55,14 @@ function progress(value, label) {
 
 // ── Per-page pixel pipeline ─────────────────────────────────────
 
-async function handleProcessPage(index, bitmap, mode, strength, straighten = false, keepColor = false, lightOnDark = false, detectDark = false, preview = false) {
+async function handleProcessPage(index, bitmap, mode, strength, straighten = false, keepColor = false, lightOnDark = false, detectDark = false, preview = false, surround = false) {
   const w = bitmap.width, h = bitmap.height;
   const src = new OffscreenCanvas(w, h);
   src.getContext('2d').drawImage(bitmap, 0, 0);
   bitmap.close?.();
 
+  // first: a desk or scanner edge around the page would read as a dark background
+  const around = _whitenSurroundings(src, surround);
   const dark = mode !== 'enhance' && (lightOnDark || detectDark) ? _invertDarkRegions(src, lightOnDark) : false;
   const gray = _toGrayscaleCanvas(src);
 
@@ -82,7 +86,113 @@ async function handleProcessPage(index, bitmap, mode, strength, straighten = fal
     : await page.convertToBlob({ type: 'image/png' });
   const bytes  = await blob.arrayBuffer();
 
-  self.postMessage({ type: 'pageDone', index, bytes, format, width: w, height: h, dark }, [bytes]);
+  self.postMessage({ type: 'pageDone', index, bytes, format, width: w, height: h, dark, around }, [bytes]);
+}
+
+// A page photographed on a desk, or photocopied with the lid open: the desk or
+// the black edges around the paper came back as a dark frame, with noise
+// (2026-12-19: brown frame around a phone photo; black, noisy edges of a
+// photocopy). Found only when sure: the dark pixels joined to the image's edge
+// (darker than the Otsu cut) cover 8–70 % of it and most of 3 or 4 of its
+// sides, are even (σ ≤ 11) and dark (mean ≤ 80), the rest is light paper
+// (mean ≥ 200) in one piece — light text cut off inside them (a dark band
+// with a title) refuses it. Measured: 4 of 4 desk and photocopy samples; of
+// 773 corpus first pages none (a catalogue's purple band at the page edge
+// covered 2 sides, refused). The mask is widened by ~1/300 of the long edge,
+// so the shaded rim of the paper goes too. Judged on a 1200 px copy, as below.
+const _SUR_MIN = 0.08, _SUR_MAX = 0.7, _SUR_SD = 11, _SUR_DARK = 80, _SUR_PAPER = 200, _SUR_ISLANDS = 0.002, _SUR_SIDES = 3;
+function _surroundMask(d, w, h) {
+  const n = w * h, lum = new Uint8Array(n), hist = new Float64Array(256);
+  for (let p = 0, i = 0; p < n; p++, i += 4) { lum[p] = (77 * d[i] + 150 * d[i + 1] + 29 * d[i + 2]) >> 8; hist[lum[p]]++; }
+  let sum = 0;
+  for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sB = 0, wB = 0, best = 0, cut = 128;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t];
+    if (!wB) continue;
+    const wF = n - wB;
+    if (!wF) break;
+    sB += t * hist[t];
+    const v = wB * wF * (sB / wB - (sum - sB) / wF) ** 2;
+    if (v > best) { best = v; cut = t; }
+  }
+  const out = new Uint8Array(n), stack = [];
+  const push = p => { if (!out[p] && lum[p] < cut) { out[p] = 1; stack.push(p); } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (stack.length) {
+    const p = stack.pop(), x = p % w, y = (p / w) | 0;
+    if (x > 0) push(p - 1);
+    if (x < w - 1) push(p + 1);
+    if (y > 0) push(p - w);
+    if (y < h - 1) push(p + w);
+  }
+  let area = 0, s1 = 0, s2 = 0, ps = 0, pn = 0;
+  for (let p = 0; p < n; p++) {
+    if (out[p]) { area++; s1 += lum[p]; s2 += lum[p] * lum[p]; } else if (lum[p] >= cut) { ps += lum[p]; pn++; }
+  }
+  if (area < _SUR_MIN * n || area > _SUR_MAX * n || !pn) return null;
+  const mean = s1 / area, sd = Math.sqrt(Math.max(0, s2 / area - mean * mean));
+  if (sd > _SUR_SD || mean > _SUR_DARK || ps / pn < _SUR_PAPER) return null;
+  let top = 0, bottom = 0, left = 0, right = 0;
+  for (let x = 0; x < w; x++) { top += out[x]; bottom += out[(h - 1) * w + x]; }
+  for (let y = 0; y < h; y++) { left += out[y * w]; right += out[y * w + w - 1]; }
+  if ((top >= w / 2) + (bottom >= w / 2) + (left >= h / 2) + (right >= h / 2) < _SUR_SIDES) return null;
+  // the rest in one piece
+  const seen = new Uint8Array(n);
+  let biggest = 0, rest = 0;
+  for (let s0 = 0; s0 < n; s0++) {
+    if (out[s0] || seen[s0]) continue;
+    let c = 0;
+    seen[s0] = 1; stack.push(s0);
+    while (stack.length) {
+      const p = stack.pop(), x = p % w, y = (p / w) | 0;
+      c++;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+        if (q >= 0 && !out[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
+      }
+    }
+    rest += c;
+    if (c > biggest) biggest = c;
+  }
+  if (rest - biggest >= _SUR_ISLANDS * n) return null;
+  // widened, by rows then columns
+  const g = Math.max(2, Math.round(Math.max(w, h) / 300)), wide = new Uint8Array(n), mask = new Uint8Array(n);
+  for (let y = 0; y < h; y++) {
+    let last = -1e9;
+    for (let x = 0; x < w; x++) if (out[y * w + x]) last = x; else if (x - last <= g) wide[y * w + x] = 1;
+    last = 1e9;
+    for (let x = w - 1; x >= 0; x--) if (out[y * w + x]) { last = x; wide[y * w + x] = 1; } else if (last - x <= g) wide[y * w + x] = 1;
+  }
+  for (let x = 0; x < w; x++) {
+    let last = -1e9;
+    for (let y = 0; y < h; y++) if (wide[y * w + x]) last = y; else if (y - last <= g) mask[y * w + x] = 1;
+    last = 1e9;
+    for (let y = h - 1; y >= 0; y--) if (wide[y * w + x]) { last = y; mask[y * w + x] = 1; } else if (last - y <= g) mask[y * w + x] = 1;
+  }
+  return mask;
+}
+
+// Whether the page has such surroundings; made white when `apply`.
+function _whitenSurroundings(canvas, apply) {
+  const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d');
+  const k = _DARK_SIZE / Math.max(w, h);
+  const sw = Math.max(1, Math.round(w * k)), sh = Math.max(1, Math.round(h * k));
+  const small = new OffscreenCanvas(sw, sh), sctx = small.getContext('2d');
+  sctx.imageSmoothingEnabled = true;
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(canvas, 0, 0, sw, sh);
+  const mask = _surroundMask(sctx.getImageData(0, 0, sw, sh).data, sw, sh);
+  if (!mask || !apply) return !!mask;
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  const col = new Uint32Array(w);
+  for (let x = 0; x < w; x++) col[x] = Math.min(sw - 1, Math.floor(x * sw / w));
+  for (let y = 0, i = 0; y < h; y++) {
+    const row = Math.min(sh - 1, Math.floor(y * sh / h)) * sw;
+    for (let x = 0; x < w; x++, i += 4) if (mask[row + col[x]]) d[i] = d[i + 1] = d[i + 2] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return true;
 }
 
 // Light text on a dark or coloured background — a dark-blue certificate, a

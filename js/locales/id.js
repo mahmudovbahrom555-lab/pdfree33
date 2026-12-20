@@ -532,6 +532,8 @@ window.PDFREE_LOCALE = {
   cs_dark_title: "Jadikan latar gelap putih",
   cs_dark_sub: "Halaman ini berisi teks terang di atas latar gelap atau berwarna. Aktifkan agar latar menjadi putih dan teks gelap — periksa pratinjau: foto di bawah teks bisa hilang.",
   cs_dark_auto_sub: "Latar belakangnya gelap, jadi dibuat putih dan teksnya gelap. Matikan untuk membiarkan halaman apa adanya.",
+  cs_surround_title: 'Hapus tepi gelap di sekitar halaman',
+  cs_surround_sub: 'Ada permukaan atau tepi gelap di sekitar halaman; sudah dibuat putih. Matikan untuk mempertahankannya.',
   cs_straighten: "Luruskan halaman yang miring",
   cs_straighten_sub: "Meluruskan setiap halaman yang dipindai atau difoto sedikit miring (hingga 5°)",
   cs_quality: 'Kualitas',
