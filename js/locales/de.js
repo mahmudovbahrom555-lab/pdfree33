@@ -6,7 +6,7 @@ window.PDFREE_LOCALE = {
   // when users type in German. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["bildkonverter", "bilder konvertieren", "png in jpg", "heic in jpg"],
+    imageConvert: ["bildkonverter", "bilder konvertieren", "png in jpg", "heic in jpg", "bild komprimieren", "photo komprimieren", "bild auf 100 kb"],
     merge:            ['zusammenführen', 'kombinieren', 'verbinden', 'vereinen', 'pdf zusammenfügen', 'mehrere pdfs', 'pdfs verbinden', 'seiten abwechselnd', 'verschachteln', 'vorder- und rückseiten', 'duplex scan'],
     split:            ['teilen', 'trennen', 'aufteilen', 'schneiden', 'seiten entfernen', 'seiten löschen'],
     compress:         ['komprimieren', 'verkleinern', 'kleiner machen', 'reduzieren', 'optimieren', 'dateigröße', 'zu groß'],
@@ -98,6 +98,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: 'von diesem Browser nicht unterstützt',
   imagec_timeout: "Die Konvertierung hat zu lange gedauert. Probiere ein kleineres Bild.",
   imagec_cta: "Bilder konvertieren",
+  imagec_target_label: "Maximale Dateigröße pro Bild",
+  imagec_target_off: "Kein Limit",
+  imagec_target_custom: "Eigenes Limit (KB)",
+  imagec_target_png: "Bei PNG werden die Pixelmaße verringert, um das Limit einzuhalten.",
+  imagec_target_invalid: "Gib eine ganze Zahl von 1 bis {max} KB ein.",
+  imagec_target_miss: "{name} konnte das Limit von {target} nicht einhalten. Kleinstes Ergebnis: {size} bei {width} × {height} px. Wähle ein höheres Limit oder ein anderes Format.",
   prog_compressing:  'Wird komprimiert...',
   prog_compress_image: 'Bild {n} von {total} wird komprimiert…',
   prog_reading_page: 'Seite {n} von {total} wird gelesen…',

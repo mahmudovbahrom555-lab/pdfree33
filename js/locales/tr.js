@@ -5,7 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Turkish. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["görsel dönüştürücü", "resim dönüştürme", "png jpg çevir", "heic jpg çevir"],
+    imageConvert: ["görsel dönüştürücü", "resim dönüştürme", "png jpg çevir", "heic jpg çevir", "görsel sıkıştır", "resim sıkıştır", "100 kb görsel"],
     merge:            ['birleştir', 'birleştirme', 'pdf birleştir', 'dosyaları birleştir', 'tek dosya yap', "pdf'leri birleştir", 'sayfaları dönüşümlü', 'tek ve çift sayfaları birleştir', 'çift taraflı tarama'],
     split:            ['böl', 'ayır', 'bölme', 'parçala'],
     compress:         ['sıkıştır', 'küçült', 'boyut küçült', 'optimize et', 'dosya boyutu', 'çok büyük'],
@@ -97,6 +97,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: 'bu tarayıcıda desteklenmiyor',
   imagec_timeout: "Dönüştürme zaman aşımına uğradı. Daha küçük bir görsel deneyin.",
   imagec_cta: "Görselleri dönüştür",
+  imagec_target_label: "Görsel başına en büyük dosya boyutu",
+  imagec_target_off: "Sınır yok",
+  imagec_target_custom: "Özel sınır (KB)",
+  imagec_target_png: "PNG dosyası sınıra uydurulurken piksel boyutları küçültülür.",
+  imagec_target_invalid: "1 ile {max} KB arasında bir tam sayı girin.",
+  imagec_target_miss: "{name}, {target} sınırını aşıyor. En küçük sonuç {width} × {height} px boyutunda {size}. Sınırı artırın veya başka bir biçim seçin.",
   prog_compressing:  'Sıkıştırılıyor...',
   prog_compress_image: 'Görsel sıkıştırılıyor {n}/{total}…',
   prog_reading_page: '{total} sayfadan {n}. sayfa okunuyor…',

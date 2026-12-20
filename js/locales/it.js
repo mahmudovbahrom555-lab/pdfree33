@@ -5,7 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Italian. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["convertitore immagini", "converti immagini", "png in jpg", "heic in jpg"],
+    imageConvert: ["convertitore immagini", "converti immagini", "png in jpg", "heic in jpg", "comprimere immagine", "comprimere foto", "immagine da 100 kb"],
     merge:            ['unisci', 'unire', 'combinare', 'fondere', 'unione file', 'più pdf', 'unisci pdf', 'alternare pagine', 'interfoliare', 'fronte e retro', 'scansione fronte retro'],
     split:            ['dividi', 'dividere', 'separare', 'tagliare', 'rimuovi pagine', 'elimina pagine'],
     compress:         ['comprimi', 'comprimere', 'ridurre', 'più piccolo', 'ottimizzare', 'dimensione file', 'file troppo grande'],
@@ -97,6 +97,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: 'non supportato da questo browser',
   imagec_timeout: "La conversione ha richiesto troppo tempo. Prova un’immagine più piccola.",
   imagec_cta: "Converti immagini",
+  imagec_target_label: "Dimensione massima per immagine",
+  imagec_target_off: "Senza limite",
+  imagec_target_custom: "Limite personalizzato (KB)",
+  imagec_target_png: "Per rispettare il limite in PNG si riducono le dimensioni in pixel.",
+  imagec_target_invalid: "Inserisci un numero intero da 1 a {max} KB.",
+  imagec_target_miss: "{name} supera il limite di {target}. Il risultato minimo è {size} a {width} × {height} px. Prova un limite più alto o un altro formato.",
   prog_compressing:  'Comprimendo...',
   prog_compress_image: 'Compressione immagine {n} di {total}…',
   prog_reading_page: 'Lettura della pagina {n} di {total}…',

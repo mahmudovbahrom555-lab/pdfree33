@@ -5,7 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Dutch. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["afbeeldingsconverter", "afbeeldingen converteren", "png naar jpg", "heic naar jpg"],
+    imageConvert: ["afbeeldingsconverter", "afbeeldingen converteren", "png naar jpg", "heic naar jpg", "afbeelding comprimeren", "foto verkleinen", "afbeelding van 100 kb"],
     merge:            ['samenvoegen', 'combineren', 'pdf\'s samenvoegen', 'meerdere pdf\'s', 'pdf combineren', 'documenten samenvoegen', "pagina's afwisselen", 'voor- en achterkant', 'dubbelzijdig scannen'],
     split:            ['splitsen', 'opsplitsen', 'scheiden', 'knippen', 'pagina\'s verwijderen', 'pagina\'s uitsnijden'],
     compress:         ['comprimeren', 'verkleinen', 'kleiner maken', 'optimaliseren', 'bestandsgrootte', 'te groot bestand'],
@@ -97,6 +97,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: 'niet ondersteund door deze browser',
   imagec_timeout: "De conversie duurde te lang. Probeer een kleinere afbeelding.",
   imagec_cta: "Afbeeldingen converteren",
+  imagec_target_label: "Maximale bestandsgrootte per afbeelding",
+  imagec_target_off: "Geen limiet",
+  imagec_target_custom: "Eigen limiet (KB)",
+  imagec_target_png: "Bij PNG worden de pixelafmetingen verkleind om aan de limiet te voldoen.",
+  imagec_target_invalid: "Voer een geheel getal van 1 tot {max} KB in.",
+  imagec_target_miss: "{name} past niet binnen {target}. Kleinste resultaat: {size} bij {width} × {height} px. Probeer een hogere limiet of een andere indeling.",
   prog_compressing:  'Comprimeren...',
   prog_compress_image: 'Afbeelding {n} van {total} comprimeren…',
   prog_reading_page: 'Pagina {n} van {total} lezen…',

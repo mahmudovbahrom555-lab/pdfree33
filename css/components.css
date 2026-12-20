@@ -175,25 +175,44 @@ button,
 }
 
 .image-convert-settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  max-width: 36rem;
+  border: 0;
   color: var(--text);
 }
-.image-convert-settings select {
+.image-convert-field {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 4px;
+  min-width: 0;
+}
+.image-convert-settings :is(select, input) {
   min-height: 44px;
-  min-width: 6rem;
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--text3);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
 }
-.image-convert-settings select:focus-visible {
+.image-convert-settings :is(select, input):focus-visible {
   outline: 2px solid var(--green-text);
   outline-offset: 2px;
+}
+.image-convert-settings [hidden] {
+  display: none;
+}
+.image-convert-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text2);
+  font-size: .875rem;
 }
 
 /* ── File list ── */

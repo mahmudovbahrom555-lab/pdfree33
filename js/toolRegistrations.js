@@ -56,7 +56,7 @@ import { initGlossaryOptions, hideGlossaryOptions,
          getGlossaryParams }            from './glossaryUI.js';
 import { initResizeOptions, hideResizeOptions,
          getResizeParams }              from './resizeUI.js';
-import { initImageConvertOptions, hideImageConvertOptions, getImageConvertParams } from './imageConvertUI.js';
+import { initImageConvertOptions, hideImageConvertOptions, getImageConvertParams, validateImageConvertParams } from './imageConvertUI.js';
 import { initNupOptions, hideNupOptions, getNupParams } from './nupUI.js';
 import { initMangaSplitOptions, hideMangaSplitOptions,
          getMangaSplitParams, renderMangaSurvey } from './mangaSplitUI.js';
@@ -526,6 +526,7 @@ registerTool('imageConvert', {
   init: initImageConvertOptions,
   hide: hideImageConvertOptions,
   getParams: getImageConvertParams,
+  validate: validateImageConvertParams,
 });
 
 registerTool('nup', {

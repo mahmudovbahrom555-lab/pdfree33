@@ -6,7 +6,7 @@ window.PDFREE_LOCALE = {
   // when users type in Indonesian. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["konverter gambar", "konversi gambar", "png ke jpg", "heic ke jpg"],
+    imageConvert: ["konverter gambar", "konversi gambar", "png ke jpg", "heic ke jpg", "kompres gambar", "kompres foto", "gambar 100 kb"],
     merge:            ['gabungkan', 'gabung', 'satukan', 'gabung pdf', 'gabungkan file', 'satukan file', 'jadi satu file', 'selang-seling halaman', 'gabung halaman ganjil genap', 'pindai bolak-balik'],
     split:            ['pisahkan', 'pisah', 'potong', 'bagi pdf', 'pecah pdf'],
     compress:         ['kompres', 'perkecil', 'kecilkan ukuran', 'mampatkan', 'ukuran file besar', 'terlalu besar', 'perkecil ukuran'],
@@ -98,6 +98,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: 'tidak didukung browser ini',
   imagec_timeout: "Waktu konversi habis. Coba gambar yang lebih kecil.",
   imagec_cta: "Konversi gambar",
+  imagec_target_label: "Ukuran maksimum per gambar",
+  imagec_target_off: "Tanpa batas",
+  imagec_target_custom: "Batas khusus (KB)",
+  imagec_target_png: "Dimensi piksel PNG dikurangi agar ukuran file sesuai batas.",
+  imagec_target_invalid: "Masukkan bilangan bulat dari 1 hingga {max} KB.",
+  imagec_target_miss: "{name} tidak muat dalam batas {target}. Hasil terkecil {size} pada {width} × {height} px. Coba batas lebih besar atau format lain.",
   prog_compressing:  'Sedang mengompres...',
   prog_compress_image: 'Mengompres gambar {n} dari {total}…',
   prog_reading_page: 'Membaca halaman {n} dari {total}…',

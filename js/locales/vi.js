@@ -6,7 +6,7 @@ window.PDFREE_LOCALE = {
   // when users type in Vietnamese. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["chuyển đổi hình ảnh", "đổi đuôi ảnh", "png sang jpg", "heic sang jpg"],
+    imageConvert: ["chuyển đổi hình ảnh", "đổi đuôi ảnh", "png sang jpg", "heic sang jpg", "nén ảnh", "nén hình ảnh", "ảnh 100 kb"],
     merge:            ['ghép', 'ghép file', 'gộp', 'hợp nhất', 'nối file', 'ghép pdf', 'gộp file', 'xen kẽ trang', 'gộp trang chẵn lẻ', 'quét hai mặt'],
     split:            ['tách', 'chia', 'cắt', 'tách trang', 'chia nhỏ pdf'],
     compress:         ['nén', 'giảm dung lượng', 'thu nhỏ', 'tối ưu', 'file quá nặng', 'giảm kích thước'],
@@ -98,6 +98,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: 'trình duyệt này không hỗ trợ',
   imagec_timeout: "Chuyển đổi quá thời gian chờ. Hãy thử ảnh nhỏ hơn.",
   imagec_cta: "Chuyển đổi ảnh",
+  imagec_target_label: "Dung lượng tối đa cho mỗi ảnh",
+  imagec_target_off: "Không giới hạn",
+  imagec_target_custom: "Giới hạn tùy chỉnh (KB)",
+  imagec_target_png: "PNG giảm kích thước điểm ảnh để đáp ứng giới hạn dung lượng.",
+  imagec_target_invalid: "Nhập số nguyên từ 1 đến {max} KB.",
+  imagec_target_miss: "{name} vượt giới hạn {target}. Kết quả nhỏ nhất là {size} ở {width} × {height} px. Hãy tăng giới hạn hoặc chọn định dạng khác.",
   prog_compressing:  'Đang nén...',
   prog_compress_image: 'Đang nén ảnh {n}/{total}…',
   prog_reading_page: 'Đang đọc trang {n}/{total}…',

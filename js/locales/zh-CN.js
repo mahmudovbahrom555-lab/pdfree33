@@ -8,7 +8,7 @@
 // locales (ru, de, es, fr, pt, id, tr, vi, ja, it, ko, nl, pl).
 window.PDFREE_LOCALE = {
   search_tags: {
-    imageConvert: ["图片格式转换", "图片转jpg", "png转化为", "格式", "heic转jpg", "tiff转jpg"],
+    imageConvert: ["图片格式转换", "图片转jpg", "png转化为", "格式", "heic转jpg", "tiff转jpg", "图片压缩", "照片压缩", "压缩到100k"],
     merge:        ['合并pdf', '合并文件', '拼接pdf', 'hebing', 'hebingpdf', 'pdfhebing', '交替合并', '奇偶页合并', '双面扫描合并', '正反面合并', '插入空白', '插入空白页', '拼合', '插入页面', '插入页', '添加页面'],
     split:        ['拆分pdf', '分割pdf', '拆分文件', 'chaifen', 'fenge', 'chaifenpdf', '分隔', '切割', '分割'],
     extract:      ['提取pdf页面', '提取页面', 'tiqu', 'tiquyemian', '删除空白页', '去除空白页', '截页', '截取页面', '只要前', '前几页', '只保留', '保留页面'],
@@ -100,6 +100,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: '此浏览器不支持',
   imagec_timeout: "图片转换超时。请尝试较小的图片。",
   imagec_cta: "转换图片",
+  imagec_target_label: "每张图片的大小上限",
+  imagec_target_off: "不限",
+  imagec_target_custom: "自定义上限（KB）",
+  imagec_target_png: "PNG 通过减小像素尺寸满足大小上限。",
+  imagec_target_invalid: "请输入 1 到 {max} KB 的整数。",
+  imagec_target_miss: "{name} 无法压缩到 {target} 以内。最小结果为 {size}（{width} × {height} 像素）。请调高上限或选择其他格式。",
   prog_compressing:  '正在压缩…',
   prog_compress_image: '正在压缩图片 {n}/{total}…',
   prog_reading_page: '正在读取第 {n} 页，共 {total} 页…',

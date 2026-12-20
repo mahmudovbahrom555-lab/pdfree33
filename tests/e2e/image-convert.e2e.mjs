@@ -66,6 +66,33 @@ async function readImage(page, bytes, type) {
   }, bytes.toString('base64'));
 }
 
+async function detailedImage(page, width, height) {
+  // Generate deterministic fine detail with broad RGB variation independently of the encoder.
+  const encoded = await page.evaluate(async ({ width, height }) => {
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    const pixels = ctx.createImageData(width, height);
+    let random = 0x642e7518;
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      random ^= random << 13;
+      random ^= random >>> 17;
+      random ^= random << 5;
+      pixels.data[i] = random & 255;
+      pixels.data[i + 1] = (random >>> 8) & 255;
+      pixels.data[i + 2] = (random >>> 16) & 255;
+      pixels.data[i + 3] = 255;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      canvas.convertToBlob({ type: 'image/png' }).then(blob => reader.readAsDataURL(blob), reject);
+    });
+  }, { width, height });
+  return { name: 'detailed.png', mimeType: 'image/png', buffer: Buffer.from(encoded, 'base64') };
+}
+
 async function readZip(file, expected) {
   assert.equal(file.name, 'converted-images.zip');
   const zip = await JSZip.loadAsync(file.bytes, { checkCRC32: true });
@@ -126,6 +153,36 @@ try {
       assert.deepEqual(actual.corner, format === 'jpg' ? [255, 255, 255, 255] : [0, 0, 0, 0]);
       assert.deepEqual([actual.width, actual.height], [160, 120]);
     }
+  });
+
+  await test('JPEG download meets the selected 100 KB limit after lowering quality and pixel size', async page => {
+    const file = await detailedImage(page, 1200, 800);
+    await page.locator('#fileInput').setInputFiles(file);
+    await page.locator('#imageConvertTarget').selectOption('100');
+    const result = await download(page);
+    assert(signature.jpg(result.bytes));
+    assert(result.bytes.length <= 100000, `downloaded ${result.bytes.length} bytes`);
+    const { width, height } = await readImage(page, result.bytes, 'jpg');
+    assert(width < 1200 && width >= 320);
+    assert.equal(height, Math.round(800 * width / 1200));
+  });
+
+  await test('PNG explains the resize rule and reports the measured smallest result if the limit is missed', async page => {
+    const file = await detailedImage(page, 320, 240);
+    const normal = await convert(page, file, 'png');
+    assert(normal.bytes.length > 1000);
+    await page.locator('#imageConvertTarget').selectOption('custom');
+    await page.locator('#imageConvertTargetKb').fill('1');
+    await page.locator('#imageConvertTargetHint').waitFor();
+    assert.match(await page.locator('#imageConvertTargetHint').textContent(), /PNG fits/);
+    let downloaded = false;
+    page.on('download', () => { downloaded = true; });
+    await page.locator('#mergeBtn').click();
+    await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('could not fit under 1 KB'));
+    const toast = await page.locator('#toast').textContent();
+    const size = new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(normal.bytes.length / 1000);
+    assert(toast.includes(size + ' KB at 320 × 240 px'), toast);
+    assert.equal(downloaded, false);
   });
 
   await test('drop-zone recommendation opens the converter with the selected file on a small phone', async page => {

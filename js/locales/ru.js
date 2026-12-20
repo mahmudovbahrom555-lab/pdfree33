@@ -6,7 +6,7 @@ window.PDFREE_LOCALE = {
   // when users type in Russian. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["конвертер картинок", "конвертер изображений", "картинку в jpg", "перевести png в jpg"],
+    imageConvert: ["конвертер картинок", "конвертер изображений", "картинку в jpg", "перевести png в jpg", "сжать изображение", "сжать фото", "сжать фото до 100 кб"],
     merge:            ['объединить', 'слияние', 'соединить', 'склеить', 'объединение файлов', 'соединить pdf', 'слить', 'чередовать страницы', 'чётные и нечётные страницы', 'двусторонний скан', 'лицевые и оборотные'],
     split:            ['разделить', 'разбить', 'разрезать', 'разделение'],
     compress:         ['сжать', 'сжатие', 'уменьшить размер', 'уменьшить', 'оптимизировать', 'большой файл'],
@@ -98,6 +98,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: 'не поддерживается этим браузером',
   imagec_timeout: "Время ожидания истекло. Попробуйте изображение поменьше.",
   imagec_cta: "Конвертировать изображения",
+  imagec_target_label: "Максимальный вес изображения",
+  imagec_target_off: "Без ограничения",
+  imagec_target_custom: "Свой лимит (КБ)",
+  imagec_target_png: "Для PNG лимит достигается уменьшением размеров в пикселях.",
+  imagec_target_invalid: "Введите целое число от 1 до {max} КБ.",
+  imagec_target_miss: "{name} не удалось уложить в {target}. Минимум — {size} при {width} × {height} пикс. Увеличьте лимит или выберите другой формат.",
   prog_compressing:  'Сжатие...',
   prog_compress_image: 'Сжатие изображения {n} из {total}…',
   prog_reading_page: 'Читаем страницу {n} из {total}…',
