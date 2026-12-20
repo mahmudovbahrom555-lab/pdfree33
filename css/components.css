@@ -264,7 +264,8 @@ body[data-tool="quickEdit"] .file-item-info { flex: 1; }
 .file-item-rot { min-width: 40px; min-height: 32px; border-radius: 16px; padding: 0 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); white-space: nowrap; flex-shrink: 0; }
 .file-item-rot--on { color: var(--green-text); border-color: var(--green); }
 .merge-file-actions,
-.merge-file-rotation {
+.merge-file-rotation,
+.merge-file-order {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -297,10 +298,11 @@ body[data-tool="quickEdit"] .file-item-info { flex: 1; }
 .file-item-pages { color: var(--green-text); }
 .file-item-pages::before { content: '▸'; margin-inline-end: 4px; }
 .file-item-pages[aria-expanded="true"]::before { content: '▾'; }
-.merge-rotation-btn:hover:not(:disabled),
+.merge-rotation-btn:hover:not(:disabled):not([aria-disabled="true"]),
 .file-item-pages:hover:not(:disabled),
 .merge-rotation-undo:hover:not([aria-disabled="true"]) { background: var(--surface2); }
 .merge-rotation-btn:disabled,
+.merge-rotation-btn[aria-disabled="true"],
 .file-item-pages:disabled,
 .merge-rotation-undo[aria-disabled="true"] { opacity: .5; cursor: default; }
 /* Nothing turned yet: no "0°" and no Undo to look past on every row — the
@@ -376,11 +378,22 @@ body[data-tool="quickEdit"] .file-item-info { flex: 1; }
 }
 .mpage__num { white-space: nowrap; line-height: 1.2; }
 .mpage__rotation { display: flex; gap: 4px; }
-@media (pointer: coarse) {
+body[data-tool="merge"] #fileList :is(button, a) { scroll-margin-block: 72px 88px; }
+:is(.merge-file-actions, .mpages) button:focus-visible,
+.merge-open-rotate:focus-visible {
+  outline: 2px solid var(--green-text);
+  outline-offset: 2px;
+}
+@media (any-pointer: coarse) {
+  .merge-rotation-btn { min-width: 44px; }
   .merge-rotation-btn,
   .file-item-pages,
-  .merge-rotation-undo { min-height: 40px; }
-  .merge-file-rotation .merge-rotation-btn { min-width: 40px; }
+  .merge-rotation-undo,
+  .merge-open-rotate { min-height: 44px; }
+  .mpage { flex-basis: 102px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mpage__img img { transition: none; }
 }
 .file-item-batch-status {
   font-size: 13px;
@@ -3045,8 +3058,8 @@ body[data-tool="quickEdit"] .file-item-info { flex: 1; }
 .merge-page-preview__stage canvas { max-width: 100%; max-height: 100%; }
 .merge-page-preview button {
   flex: none;
-  min-width: 42px;
-  min-height: 42px;
+  min-width: 44px;
+  min-height: 44px;
   border: none;
   border-radius: 8px;
   padding: 0 6px;
@@ -3055,8 +3068,9 @@ body[data-tool="quickEdit"] .file-item-info { flex: 1; }
   font-size: 21px;
   cursor: pointer;
 }
-.merge-page-preview button:hover:not(:disabled) { background: rgba(255, 255, 255, .25); }
-.merge-page-preview button:disabled { opacity: .35; cursor: default; }
+.merge-page-preview button:hover:not([aria-disabled="true"]) { background: rgba(255, 255, 255, .25); }
+.merge-page-preview button[aria-disabled="true"] { opacity: .35; cursor: default; }
+.merge-page-preview button:focus-visible { outline: 2px solid var(--green-bright); outline-offset: 2px; }
 .merge-page-preview__counter { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .merge-page-preview__status { padding: 12px; text-align: center; }
 

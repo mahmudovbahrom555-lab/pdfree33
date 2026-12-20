@@ -1040,7 +1040,11 @@ function initEvents() {
   // (see files.js's _updateMeta) — refresh it the moment the toggle changes, not
   // just on the next file add/remove.
   document.addEventListener('pdfree:wm-remove-changed', () => renderList(true));
-  document.addEventListener('pdfree:merge-order-changed', () => renderList(true));
+  document.addEventListener('pdfree:merge-order-changed', () => {
+    if (currentTool !== 'merge' || isProcessing) return;
+    invalidateResult('merge');
+    renderList(true);
+  });
   // A file turned in Merge's list: the merged file shown no longer matches it,
   // and how many people turn a file says whether pages need it too (2026-12-11).
   document.addEventListener('pdfree:merge-file-rotated', e => {

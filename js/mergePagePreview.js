@@ -46,8 +46,9 @@ function createDialog() {
       </div>
     </div>`;
   dialog.addEventListener('click', event => {
-    const action = event.target.closest('button')?.dataset.previewAction;
-    if (!action || !preview) return;
+    const button = event.target.closest('button');
+    const action = button?.dataset.previewAction;
+    if (!action || !preview || button.getAttribute('aria-disabled') === 'true') return;
     if (action === 'close') closeMergePagePreview(preview.file);
     else if (action === 'previous' || action === 'next') step(action === 'previous' ? -1 : 1);
     else {
@@ -56,6 +57,15 @@ function createDialog() {
     }
   });
   dialog.addEventListener('keydown', event => {
+    if (event.key === 'Tab') {
+      const buttons = dialog.querySelectorAll('button:not(:disabled)');
+      const first = buttons[0], last = buttons[buttons.length - 1];
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+      return;
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const rtl = getComputedStyle(dialog).direction === 'rtl';
@@ -100,8 +110,9 @@ async function renderPage() {
   const status = stage.querySelector('[role="status"]');
   dialog.querySelector('.merge-page-preview__filename').textContent = file.name;
   dialog.querySelector('.merge-page-preview__counter').textContent = `${index + 1} / ${count}`;
-  dialog.querySelector('[data-preview-action="previous"]').disabled = index === 0;
-  dialog.querySelector('[data-preview-action="next"]').disabled = index === count - 1;
+  // Keep the navigation button focused after reaching the first or last page.
+  dialog.querySelector('[data-preview-action="previous"]').setAttribute('aria-disabled', String(index === 0));
+  dialog.querySelector('[data-preview-action="next"]').setAttribute('aria-disabled', String(index === count - 1));
   canvas.hidden = true;
   status.hidden = false;
   status.textContent = t('rot_loading');
