@@ -531,6 +531,8 @@ window.PDFREE_LOCALE = {
   cs_dark_title: "Koyu arka planı beyaz yap",
   cs_dark_sub: "Bu sayfada koyu veya renkli arka plan üzerinde açık renkli metin var. Arka planı beyaz, metni koyu yapmak için açın — önizlemeyi kontrol edin: metnin altındaki fotoğraf kaybolabilir.",
   cs_dark_auto_sub: "Arka plan koyu olduğu için beyaz, metin koyu yapıldı. Sayfayı olduğu gibi bırakmak için kapatın.",
+  cs_surround_title: 'Sayfanın etrafındaki koyu kenarları kaldır',
+  cs_surround_sub: 'Sayfanın etrafında koyu bir yüzey veya koyu kenarlar vardı; beyaz yapıldı. Korumak için kapatın.',
   cs_straighten: "Eğik sayfaları düzelt",
   cs_straighten_sub: "Hafif eğik taranmış veya çekilmiş her sayfayı düzeltir (5°'ye kadar)",
   cs_quality: 'Kalite',

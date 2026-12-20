@@ -35,6 +35,11 @@ let _lightOnDark  = false;      // turn light-on-dark regions over: false, true 
 let _darkTouched  = false;
 let _darkCounted  = false;      // one notice a file: dark_auto_on or dark_offered
 let _hasDark      = false;      // the preview page has a region of light text on a dark background
+// A desk or dark scanner edges around the page (2026-12-19): made white when
+// sure, on every page, and said so; the switch turns it off.
+let _surround     = true;
+let _hasSurround  = false;      // the preview page has such surroundings
+let _surroundCounted = false;   // one notice a file: surround_auto_on
 let _pageCount    = 0;
 let _pdfJsDoc     = null;
 let _previewPage  = 1;
@@ -66,6 +71,7 @@ export function getCleanScanParams() {
     keepColor:  _keepColor,
     // Export checks every page for a dark background, even before preview.
     lightOnDark: _darkTouched ? _lightOnDark : 'sure',
+    surround: _surround,
     scale:    _exportScale(),
     hasFile:  !!_pdfJsDoc,
     pageCount: _pageCount,
@@ -121,6 +127,7 @@ export async function initCleanScanOptions(file) {
 
     _previewPage = 1;
     _lightOnDark = false; _hasDark = false; _darkTouched = false; _darkCounted = false; // a new file starts as it is
+    _surround = true; _hasSurround = false; _surroundCounted = false;
     await _checkLooksDigital(gen);
     if (gen !== _initGen) return;
     _render(file);
@@ -141,6 +148,7 @@ export function hideCleanScanOptions() {
   _mode = 'clean'; _strength = 0.5; _quality = 'standard'; _straighten = false; _keepColor = true; _lightOnDark = false;
   _pageCount = 0; _pdfJsDoc = null; _previewPage = 1;
   _hasColor = false; _looksDigital = false; _hasDark = false; _darkTouched = false; _darkCounted = false;
+  _surround = true; _hasSurround = false; _surroundCounted = false;
 }
 
 // ── Non-scanned-PDF detection ─────────────────────────────────
@@ -273,11 +281,16 @@ async function _updatePreview() {
     if (myGen !== _previewGen) return;
     const result = await _previewWorkerRequest({
       type: 'processPage', index: 0, bitmap, mode: _mode, strength: _strength,
-      straighten: _straighten, keepColor: _keepColor, lightOnDark: _lightOnDark, detectDark: true, preview: true,
+      straighten: _straighten, keepColor: _keepColor, lightOnDark: _lightOnDark, detectDark: true, preview: true, surround: _surround,
     }, bitmap);
     bitmap = null;
     if (myGen !== _previewGen) return;
     _hasDark = result.dark;
+    _hasSurround = result.around;
+    if (result.around && !_surroundCounted) {
+      _surroundCounted = true;
+      trackToolNotice('cleanScan', 'surround_auto_on');
+    }
     if (result.dark && !_darkCounted) {
       _darkCounted = true;
       trackToolNotice('cleanScan', result.dark === 'sure' ? 'dark_auto_on' : 'dark_offered');
@@ -336,6 +349,9 @@ function _render(file) {
     </div>
 
     <!-- first in the panel: below the preview it opened off-screen on a phone and under the sticky button on a desktop -->
+    <div id="csSurroundHint" class="cs-warning cs-warning--dark" style="display:none">
+      ${checkbox({ id: 'csRemoveSurround', checked: _surround, title: t('cs_surround_title'), subtitle: t('cs_surround_sub') })}
+    </div>
     <div id="csDarkHint" class="cs-warning cs-warning--dark" style="display:none">
       ${checkbox({ id: 'csLightOnDark', checked: _lightOnDark, title: t('cs_dark_title'), subtitle: t('cs_dark_sub') })}
     </div>
@@ -431,6 +447,12 @@ function _syncWarnings() {
     if (box) box.checked = !!_lightOnDark;
     if (sub) sub.textContent = t(_lightOnDark === 'sure' ? 'cs_dark_auto_sub' : 'cs_dark_sub');
   }
+  const around = id('csSurroundHint');
+  if (around) {
+    around.style.display = _hasSurround ? 'block' : 'none';
+    const box = id('csRemoveSurround');
+    if (box) box.checked = _surround;
+  }
 }
 
 function _syncChips(name, value) {
@@ -468,6 +490,12 @@ function _bindEvents() {
       else if (e.target.checked) trackToolNotice('cleanScan', 'dark_turned_on');
       _lightOnDark = e.target.checked;
       _darkTouched = true;
+      _syncWarnings();
+      _schedulePreview();
+    }
+    if (e.target.id === 'csRemoveSurround') {
+      _surround = e.target.checked;
+      trackToolNotice('cleanScan', _surround ? 'surround_turned_on' : 'surround_turned_off');
       _syncWarnings();
       _schedulePreview();
     }

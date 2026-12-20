@@ -531,6 +531,8 @@ window.PDFREE_LOCALE = {
   cs_dark_title: "Rendi bianco lo sfondo scuro",
   cs_dark_sub: "Questa pagina ha testo chiaro su sfondo scuro o colorato. Attiva per avere sfondo bianco e testo scuro — controlla l'anteprima: una foto sotto il testo può andare persa.",
   cs_dark_auto_sub: "Lo sfondo è scuro, quindi è stato reso bianco e il testo scuro. Disattiva per lasciare la pagina così com'è.",
+  cs_surround_title: 'Rimuovi i bordi scuri intorno alla pagina',
+  cs_surround_sub: 'Intorno alla pagina c\'era una superficie o dei bordi scuri; sono stati resi bianchi. Disattiva per mantenerli.',
   cs_straighten: "Raddrizza le pagine inclinate",
   cs_straighten_sub: "Rimette dritta ogni pagina scansionata o fotografata leggermente storta (fino a 5°)",
   cs_quality: 'Qualità',

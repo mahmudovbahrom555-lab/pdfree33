@@ -531,6 +531,8 @@ window.PDFREE_LOCALE = {
   cs_dark_title: "Rendre blanc le fond sombre",
   cs_dark_sub: "Cette page contient du texte clair sur un fond sombre ou coloré. Activez pour obtenir un fond blanc et un texte foncé — vérifiez l'aperçu : une photo sous le texte peut disparaître.",
   cs_dark_auto_sub: "Le fond est sombre : il a été rendu blanc et le texte foncé. Désactivez pour garder la page telle quelle.",
+  cs_surround_title: 'Supprimer les bords sombres autour de la page',
+  cs_surround_sub: 'Il y avait une surface ou des bords sombres autour de la page ; ils ont été rendus blancs. Désactivez pour les garder.',
   cs_straighten: "Redresser les pages inclinées",
   cs_straighten_sub: "Remet droite chaque page numérisée ou photographiée légèrement de travers (jusqu’à 5°)",
   cs_quality: 'Qualité',

@@ -63,11 +63,11 @@ const browser = await chromium.launch();
 // returns whether the switch was offered, whether the "after" preview changed
 // with it, the output's size, its page as a PNG file (for OCR) and the shares
 // of white and in-between pixels.
-async function clean(file, { keep = true, invert, base = BASE_URL, outputPage = 1 } = {}) {
+async function clean(file, { keep = true, invert, base = BASE_URL, outputPage = 1, surroundOff = false } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const notices = [];
   await context.route('**/api/analytics', r => {
-    for (const m of (r.request().postData() || '').matchAll(/dark_[a-z_]+/g)) notices.push(m[0]);
+    for (const m of (r.request().postData() || '').matchAll(/(?:dark|surround)_[a-z_]+/g)) notices.push(m[0]);
     r.fulfill({ status: 204, body: '' });
   });
   await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));   // counted, as for a person
@@ -85,6 +85,13 @@ async function clean(file, { keep = true, invert, base = BASE_URL, outputPage = 
   const offered = await page.isVisible('#csDarkHint').catch(() => false);
   const auto = offered && await page.isChecked('#csLightOnDark');
   const hint = offered ? (await page.locator('#csDarkHint small').innerText()).trim() : '';
+  const around = await page.isVisible('#csSurroundHint').catch(() => false);
+  const aroundOn = around && await page.isChecked('#csRemoveSurround');
+  if (surroundOff && aroundOn) {
+    const before = await page.getAttribute('#csAfterImg', 'src');
+    await page.click('label:has(#csRemoveSurround)');
+    await page.waitForFunction(b => document.querySelector('#csAfterImg')?.src !== b, before, { timeout: 30000 }).catch(() => {});
+  }
   // invert: true / false sets the switch by hand (a click only when it isn't so already)
   let previewChanged = null;
   if (invert !== undefined && offered && auto !== invert) {
@@ -123,7 +130,7 @@ async function clean(file, { keep = true, invert, base = BASE_URL, outputPage = 
   await context.close();
   const png = path.join(TMP, `${path.basename(file, '.pdf')}-${keep ? 'keep' : 'nokeep'}-${invert ? 'on' : 'off'}.png`);
   fs.writeFileSync(png, Buffer.from(r.png.split(',')[1], 'base64'));
-  return { ...r, offered, auto, hint, previewChanged, notices, png };
+  return { ...r, offered, auto, hint, previewChanged, notices, png, around, aroundOn };
 }
 
 const norm = s => s.replace(/\s+/g, '').toLowerCase();
@@ -194,6 +201,26 @@ try {
     console.log(`    white ${(r.white * 100).toFixed(1)} %, green ${(r.green * 100).toFixed(2)} % (off: white ${(off.white * 100).toFixed(1)} %)`);
     if (r.white < 0.7) throw new Error(`only ${(r.white * 100).toFixed(1)} % white`);
     if (r.green < 0.02) throw new Error(`the green bubbles lost their colour: ${(r.green * 100).toFixed(2)} %`);
+  });
+
+  // 2026-12-19: a page on a desk, a photocopy with black edges — the frame came back dark and noisy
+  for (const name of ['desk-paper', 'photocopy-edges']) {
+    await test(`${name}: the dark surroundings are made white by themselves, said so, counted; turned off they stay`, async () => {
+      const r = await clean(path.join(FIX, `${name}.pdf`));
+      if (!r.around || !r.aroundOn) throw new Error(`shown ${r.around}, on ${r.aroundOn}`);
+      if (!r.notices.includes('surround_auto_on')) throw new Error(`counted: ${r.notices.join()}`);
+      const off = await clean(path.join(FIX, `${name}.pdf`), { surroundOff: true });
+      console.log(`    white ${(r.white * 100).toFixed(1)} % (off ${(off.white * 100).toFixed(1)} %), neither paper nor ink ${(r.between * 100).toFixed(1)} % (off ${(off.between * 100).toFixed(1)} %)`);
+      if (!(r.white > off.white + 0.1)) throw new Error('not whiter than with the switch off');
+      if (r.between > 0.03) throw new Error(`${(r.between * 100).toFixed(1)} % of the page is neither paper nor ink`);
+      if (!off.notices.includes('surround_turned_off')) throw new Error(`turning off not counted: ${off.notices.join()}`);
+    });
+  }
+  await test('pages without surroundings: no switch (navy-white, mixed-box, photo-title)', async () => {
+    for (const name of ['navy-white', 'mixed-box', 'photo-title']) {
+      const r = await clean(path.join(FIX, `${name}.pdf`));
+      if (r.around) throw new Error(`${name}: the switch was shown`);
+    }
   });
 
   await test('a dark second page turns white without opening it in the preview', async () => {
