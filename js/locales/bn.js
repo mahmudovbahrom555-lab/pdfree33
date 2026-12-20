@@ -20,6 +20,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name} ৩২ মেগাপিক্সেলের সীমা ছাড়িয়েছে।",
   imagec_browser: "এই ব্রাউজারে ছবি রূপান্তর করা যায় না। নতুন সংস্করণ ব্যবহার করুন।",
   imagec_encoder: "এই ব্রাউজার {format} রপ্তানি করতে পারে না। অন্য ফরম্যাট বেছে নিন।",
+  imagec_webp_unsupported: 'এই ব্রাউজারে সমর্থিত নয়',
   imagec_timeout: "রূপান্তরের সময় শেষ। ছোট ছবি চেষ্টা করুন।",
   imagec_cta: "ছবি রূপান্তর",
   merge_file_order: "ফাইলের ক্রম",

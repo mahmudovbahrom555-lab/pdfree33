@@ -18,8 +18,9 @@ let passed = 0;
 let failed = 0;
 
 async function test(name, fn, options = {}) {
-  const { route = '/image-converter/', viewport = sizes.desktop, colorScheme = 'light' } = options;
+  const { route = '/image-converter/', viewport = sizes.desktop, colorScheme = 'light', init } = options;
   const context = await browser.newContext({ viewport, colorScheme, serviceWorkers: 'block' });
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -140,6 +141,16 @@ try {
     }), 'format control must remain reachable above the sticky action');
     assert(signature.jpg((await download(page)).bytes));
   }, { route: '/', viewport: sizes.mobile, colorScheme: 'dark' });
+  // A browser that can't write WebP (canvas gives PNG for it): WebP not offered, said why
+  await test('WebP is not offered where the browser cannot write it', async page => {
+    await page.locator('#fileInput').setInputFiles(fixture('image-exif-gps-rot6.jpg'));
+    const webp = page.locator('#imageConvertFormat option[value="webp"]');
+    assert.equal(await webp.isDisabled(), true);
+    assert.match(await webp.textContent(), /not supported/);
+  }, { init: () => {
+    const real = HTMLCanvasElement.prototype.toDataURL;
+    HTMLCanvasElement.prototype.toDataURL = function (type, ...rest) { return real.call(this, type === 'image/webp' ? 'image/png' : type, ...rest); };
+  } });
 } finally {
   await browser.close();
 }

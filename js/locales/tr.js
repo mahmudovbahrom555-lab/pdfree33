@@ -94,6 +94,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name}, 32 megapiksel sınırını aşıyor.",
   imagec_browser: "Bu tarayıcı görsel dönüştürmeyi desteklemiyor. Güncel bir tarayıcı deneyin.",
   imagec_encoder: "Tarayıcı {format} biçimine aktaramıyor. Başka bir biçim seçin.",
+  imagec_webp_unsupported: 'bu tarayıcıda desteklenmiyor',
   imagec_timeout: "Dönüştürme zaman aşımına uğradı. Daha küçük bir görsel deneyin.",
   imagec_cta: "Görselleri dönüştür",
   prog_compressing:  'Sıkıştırılıyor...',

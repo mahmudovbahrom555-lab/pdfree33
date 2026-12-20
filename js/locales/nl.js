@@ -94,6 +94,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name} overschrijdt de limiet van 32 megapixels.",
   imagec_browser: "Deze browser ondersteunt de conversie niet. Probeer een recente versie.",
   imagec_encoder: "De browser kan {format} niet exporteren. Kies een ander formaat.",
+  imagec_webp_unsupported: 'niet ondersteund door deze browser',
   imagec_timeout: "De conversie duurde te lang. Probeer een kleinere afbeelding.",
   imagec_cta: "Afbeeldingen converteren",
   prog_compressing:  'Comprimeren...',

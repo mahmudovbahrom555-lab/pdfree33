@@ -96,6 +96,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name}이(가) 3200만 화소 제한을 초과합니다.",
   imagec_browser: "이 브라우저에서는 변환할 수 없습니다. 최신 브라우저를 사용하세요.",
   imagec_encoder: "브라우저에서 {format} 형식으로 내보낼 수 없습니다. 다른 형식을 선택하세요.",
+  imagec_webp_unsupported: '이 브라우저에서 지원되지 않음',
   imagec_timeout: "변환 시간이 초과되었습니다. 더 작은 이미지를 사용해 보세요.",
   imagec_cta: "이미지 변환",
   prog_compressing:  '압축 중...',

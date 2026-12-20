@@ -20,6 +20,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name} بتیس میگا پکسل کی حد سے بڑی ہے۔",
   imagec_browser: "یہ براؤزر تصاویر تبدیل نہیں کر سکتا۔ تازہ ورژن آزمائیں۔",
   imagec_encoder: "براؤزر {format} میں محفوظ نہیں کر سکتا۔ کوئی اور فارمیٹ چنیں۔",
+  imagec_webp_unsupported: 'اس براؤزر میں تعاون یافتہ نہیں',
   imagec_timeout: "تبدیلی کا وقت ختم ہو گیا۔ چھوٹی تصویر آزمائیں۔",
   imagec_cta: "تصاویر تبدیل کریں",
   merge_file_order: "فائلوں کی ترتیب",

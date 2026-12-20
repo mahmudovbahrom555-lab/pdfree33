@@ -95,6 +95,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name} melebihi batas 32 megapiksel.",
   imagec_browser: "Browser ini tidak mendukung konversi. Coba versi terbaru.",
   imagec_encoder: "Browser tidak dapat mengekspor {format}. Pilih format lain.",
+  imagec_webp_unsupported: 'tidak didukung browser ini',
   imagec_timeout: "Waktu konversi habis. Coba gambar yang lebih kecil.",
   imagec_cta: "Konversi gambar",
   prog_compressing:  'Sedang mengompres...',

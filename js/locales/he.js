@@ -20,6 +20,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name} חורג ממגבלת 32 מגה־פיקסל.",
   imagec_browser: "הדפדפן הזה אינו תומך בהמרה כאן. נסו גרסה עדכנית.",
   imagec_encoder: "לא ניתן לייצא {format} בדפדפן הזה. בחרו פורמט אחר.",
+  imagec_webp_unsupported: 'לא נתמך בדפדפן זה',
   imagec_timeout: "תם הזמן שהוקצב להמרה. נסו תמונה קטנה יותר.",
   imagec_cta: "המרת תמונות",
   merge_file_order: "סדר הקבצים",

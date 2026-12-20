@@ -20,6 +20,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name} از حد ۳۲ مگاپیکسل بیشتر است.",
   imagec_browser: "این مرورگر از تبدیل تصویر پشتیبانی نمی‌کند. نسخه‌ای جدیدتر را امتحان کنید.",
   imagec_encoder: "مرورگر نمی‌تواند {format} صادر کند. قالب دیگری را انتخاب کنید.",
+  imagec_webp_unsupported: 'در این مرورگر پشتیبانی نمی\u200cشود',
   imagec_timeout: "مهلت تبدیل تمام شد. تصویر کوچک‌تری را امتحان کنید.",
   imagec_cta: "تبدیل تصاویر",
   merge_file_order: "ترتیب فایل‌ها",

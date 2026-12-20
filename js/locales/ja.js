@@ -97,6 +97,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name} は 3200 万画素の上限を超えています。",
   imagec_browser: "このブラウザーでは画像を変換できません。最新版をお試しください。",
   imagec_encoder: "このブラウザーでは {format} で保存できません。別の形式を選んでください。",
+  imagec_webp_unsupported: 'このブラウザーでは非対応',
   imagec_timeout: "変換がタイムアウトしました。小さい画像をお試しください。",
   imagec_cta: "画像を変換",
   prog_compressing:  '圧縮しています...',

@@ -95,6 +95,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name} vượt giới hạn 32 megapixel.",
   imagec_browser: "Trình duyệt này không hỗ trợ chuyển đổi. Hãy thử phiên bản mới.",
   imagec_encoder: "Trình duyệt không xuất được {format}. Chọn định dạng khác.",
+  imagec_webp_unsupported: 'trình duyệt này không hỗ trợ',
   imagec_timeout: "Chuyển đổi quá thời gian chờ. Hãy thử ảnh nhỏ hơn.",
   imagec_cta: "Chuyển đổi ảnh",
   prog_compressing:  'Đang nén...',

@@ -70,6 +70,7 @@ export const EN = {
   imagec_pixels: "{name} exceeds the 32 megapixel limit.",
   imagec_browser: "This browser cannot convert images here. Try a current browser.",
   imagec_encoder: "This browser cannot export {format}. Choose another format.",
+  imagec_webp_unsupported: 'not supported by this browser',
   imagec_timeout: "Image conversion timed out. Try a smaller image.",
   imagec_cta: "Convert images",
   prog_compressing:  'Compressing...',

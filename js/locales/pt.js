@@ -94,6 +94,7 @@ window.PDFREE_LOCALE = {
   imagec_pixels: "{name} ultrapassa o limite de 32 megapixels.",
   imagec_browser: "Este navegador não converte imagens aqui. Use uma versão recente.",
   imagec_encoder: "O navegador não exporta {format}. Escolha outro formato.",
+  imagec_webp_unsupported: 'não suportado por este navegador',
   imagec_timeout: "A conversão demorou demais. Tente uma imagem menor.",
   imagec_cta: "Converter imagens",
   prog_compressing:  'A comprimir...',
