@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src  'self' 'wasm-unsafe-eval' blob:
+                https://cdnjs.cloudflare.com https://esm.sh
+                https://static.cloudflareinsights.com;
+    style-src   'self' 'unsafe-inline';
+    font-src    'self';
+    img-src     'self' data: blob: https:;
+    connect-src 'self' https://cdnjs.cloudflare.com https://*.workers.dev
+                https://cloudflareinsights.com;
+    worker-src  'self' blob:;
+    object-src  'none';
+  ">
+
+  <title>免费压缩大 PDF 文件 — 最大 500 MB，无需上传 | PDFree</title>
+  <meta name="description" content="免费压缩大 PDF 文件 — 电脑（Chrome/Edge，内存 8 GB 以上）最大 500 MB，手机 150 MB。无每日次数限制，无需上传，无需注册。">
+
+  <meta property="og:title"       content="免费压缩大 PDF 文件 — 没有 25 MB 限制 | PDFree">
+  <meta property="og:description" content="免费压缩大 PDF 文件 — 电脑最大 500 MB，没有 25 MB 上传限制，没有每日次数限制。全部在浏览器中压缩 — 文件不会离开您的设备。">
+  <meta property="og:type"        content="website">
+  <meta property="og:url"         content="https://pdfree.io/zh/da-pdf-yasuo/">
+  <meta property="og:site_name"   content="PDFree">
+  <meta property="og:image"        content="https://pdfree.io/icons/og-image.jpg">
+  <meta property="og:image:width"  content="1200">
+  <meta property="og:image:height" content="633">
+  <meta property="og:image:alt"    content="免费压缩大 PDF 文件 — 没有 25 MB 限制 | PDFree">
+  <meta name="twitter:card"       content="summary_large_image">
+  <meta name="twitter:site"       content="@pdfree_io">
+  <meta name="twitter:title"      content="免费压缩大 PDF 文件 — 没有 25 MB 限制 | PDFree">
+  <meta name="twitter:description" content="免费压缩大 PDF 文件 — 电脑最大 500 MB，没有 25 MB 上传限制，没有每日次数限制。全部在浏览器中压缩 — 文件不会离开您的设备。">
+  <meta name="twitter:image"       content="https://pdfree.io/icons/og-image.jpg">
+  <meta name="twitter:image:alt"   content="免费压缩大 PDF 文件 — 没有 25 MB 限制 | PDFree">
+
+  <link rel="canonical" href="https://pdfree.io/zh/da-pdf-yasuo/">
+  <link rel="alternate" hreflang="en"        href="https://pdfree.io/compress-large-pdf-free/">
+  <link rel="alternate" hreflang="de"        href="https://pdfree.io/de/pdf-komprimieren-grosse-dateien/">
+  <link rel="alternate" hreflang="es"        href="https://pdfree.io/es/comprimir-pdf-archivos-grandes/">
+  <link rel="alternate" hreflang="fr"        href="https://pdfree.io/fr/compresser-pdf-fichiers-volumineux/">
+  <link rel="alternate" hreflang="pt"        href="https://pdfree.io/pt/comprimir-pdf-arquivos-grandes/">
+  <link rel="alternate" hreflang="id"        href="https://pdfree.io/id/kompres-pdf-file-besar/">
+  <link rel="alternate" hreflang="vi"        href="https://pdfree.io/vi/nen-pdf-file-lon/">
+  <link rel="alternate" hreflang="ru"        href="https://pdfree.io/ru/szhat-bolshie-pdf/">
+  <link rel="alternate" hreflang="ja"        href="https://pdfree.io/ja/pdf-daiyouryou-atsuryoku/">
+  <link rel="alternate" hreflang="it"        href="https://pdfree.io/it/comprimi-pdf-file-grandi/">
+  <link rel="alternate" hreflang="ko"        href="https://pdfree.io/ko/pdf-daeyongryang-apchuk/">
+  <link rel="alternate" hreflang="nl"        href="https://pdfree.io/nl/pdf-comprimeren-grote-bestanden/">
+  <link rel="alternate" hreflang="pl"        href="https://pdfree.io/pl/kompresuj-duze-pliki-pdf/">
+  <link rel="alternate" hreflang="tr"        href="https://pdfree.io/tr/buyuk-pdf-dosyalarini-sikistir/">
+  <link rel="alternate" hreflang="zh-CN"     href="https://pdfree.io/zh/da-pdf-yasuo/">
+  <link rel="alternate" hreflang="x-default" href="https://pdfree.io/compress-large-pdf-free/">
+
+  <link rel="manifest" href="../../manifest.json">
+  <meta name="theme-color" content="#2D7A4F">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PDFree">
+  <link rel="apple-touch-icon" href="../../icons/icon-192.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="96x96" href="/icons/icon-96.png">
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+
+  <link rel="preconnect" href="https://static.cloudflareinsights.com">
+  <link rel="preload" href="../../fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../css/fonts.css">
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/animations.css">
+  <link rel="stylesheet" href="../../css/layout.css">
+  <link rel="stylesheet" href="../../css/components.css">
+
+  <script src="../../js/theme.js"></script>
+  <script src="../../js/priorityNav.js" defer></script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "压缩大 PDF 文件 — 最大 500 MB",
+    "description": "免费压缩大 PDF 文件 — 内存 8 GB 以上电脑上的浏览器最大 500 MB，手机和其他浏览器 150 MB。没有每日次数限制。所有处理都在浏览器本地完成 — 文件不会离开您的设备。",
+    "url": "https://pdfree.io/zh/da-pdf-yasuo/",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "支持大文件 — 电脑（Chrome/Edge，内存 8 GB 以上）最大 500 MB，手机 150 MB",
+      "没有每日任务次数限制",
+      "不上传到服务器 — 文件留在您的设备上",
+      "无需注册账号",
+      "可离线使用"
+    ],
+    "dateModified": "2026-08-07",
+    "provider": {
+      "@type": "Organization",
+      "name": "PDFree",
+      "url": "https://pdfree.io",
+      "description": "PDFree is a free, privacy-first PDF toolkit that runs entirely in the browser — files are processed locally and never uploaded to a server.",
+      "logo": "https://pdfree.io/icons/icon-512.png"
+    }
+  }
+  </script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    "name": "如何免费压缩大 PDF 文件",
+    "description": "在电脑上把最大 500 MB 的 PDF 变小，无需上传，完全免费。",
+    "totalTime": "PT2M",
+    "tool": [{ "@type": "HowToTool", "name": "PDFree — 免费的浏览器端 PDF 压缩工具" }],
+    "step": [
+      { "@type": "HowToStep", "position": 1, "name": "打开 PDFree 压缩工具", "text": "在 Chrome、Edge、Firefox 或 Safari 中打开 pdfree.io/zh/da-pdf-yasuo/。无需安装，无需账号。", "url": "https://pdfree.io/zh/da-pdf-yasuo/#step1" },
+      { "@type": "HowToStep", "position": 2, "name": "拖入大 PDF 文件", "text": "点击“选择文件”或直接拖放。内存 8 GB 以上的电脑（Chrome/Edge）最大支持 500 MB，手机、Safari 和 Firefox 最大 150 MB。处理在浏览器中完成，因此没有服务器上传限制。", "url": "https://pdfree.io/zh/da-pdf-yasuo/#step2" },
+      { "@type": "HowToStep", "position": 3, "name": "选择压缩级别", "text": "选择压缩程度。压缩越强，文件越小，但图片质量可能略有下降。以文字为主的文档，即使最大压缩，看起来也几乎没有变化。", "url": "https://pdfree.io/zh/da-pdf-yasuo/#step3" },
+      { "@type": "HowToStep", "position": 4, "name": "压缩并下载", "text": "点击“压缩 PDF”。非常大的文件可能需要 15–90 秒。压缩后的 PDF 会直接下载到您的设备。", "url": "https://pdfree.io/zh/da-pdf-yasuo/#step4" }
+    ]
+  }
+  </script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+        {
+            "@type": "Question",
+            "name": "可以免费压缩超过 100 MB 的 PDF 吗？",
+            "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "可以 — 内存 8 GB 以上的电脑（Chrome/Edge）最大 500 MB，手机、Safari 和 Firefox 最大 150 MB（这些浏览器不报告设备内存，因此使用更安全的上限）。文件完全不上传，所以没有上传限制；这个上限只是为了保护您设备的内存。在我们的测试中，内存 8 GB 的笔记本电脑压缩 500 MB 的扫描 PDF 约需 30 秒。"
+            }
+        },
+        {
+            "@type": "Question",
+            "name": "为什么云端工具限制免费压缩，而 PDFree 不限制？",
+            "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "云端工具在自己的服务器上处理文件，会产生真实的带宽和计算成本。PDFree 在浏览器本地处理文件，没有服务器成本，因此没有每日次数限制，也没有 25 MB 限制，电脑上最大可压缩 500 MB。这个上限只是为了保护设备内存。"
+            }
+        },
+        {
+            "@type": "Question",
+            "name": "PDFree 能把大 PDF 压缩多少？",
+            "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "结果取决于内容。图片多的 PDF 常常能缩小 40–80%；以文字为主的 PDF 压缩率较低，通常为 10–30%。所有处理都在浏览器中完成。"
+            }
+        },
+        {
+            "@type": "Question",
+            "name": "每天能压缩的 PDF 数量有限制吗？",
+            "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "没有。PDFree 没有每日使用限制。与免费版有每日上限的云端工具不同，您可以随时免费压缩任意数量的 PDF。"
+            }
+        },
+        {
+            "@type": "Question",
+            "name": "压缩会降低 PDF 的质量吗？",
+            "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "以文字为主的文档，压缩对质量的影响肉眼看不出来 — 文字依然清晰。含照片的 PDF，压缩越强，图片分辨率越低，仔细看可能会注意到。想在体积和画质之间取得平衡，请选择中等压缩级别。"
+            }
+        }
+    ]
+}
+  </script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "PDFree", "item": "https://pdfree.io/" },
+      { "@type": "ListItem", "position": 2, "name": "压缩 PDF", "item": "https://pdfree.io/zh/yasuo-pdf/" },
+      { "@type": "ListItem", "position": 3, "name": "压缩大 PDF 文件", "item": "https://pdfree.io/zh/da-pdf-yasuo/" }
+    ]
+  }
+  </script>
+</head>
+<body data-tool="compress">
+
+  <nav>
+    <a href="/zh/" class="logo" id="logo" style="text-decoration:none"><span class="logo-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="logo-text">PDF<span>ree</span></span></a>
+    <div class="nav-links">
+      <a href="/zh/hebing-pdf/" class="nav-link" data-tool="merge">合并</a>
+      <a href="/zh/chaifen-pdf/" class="nav-link" data-tool="split">拆分</a>
+      <a href="/zh/yasuo-pdf/" class="nav-link" data-tool="compress">压缩</a>
+      <a href="/zh/jpg-zhuan-pdf/" class="nav-link" data-tool="jpg2pdf">JPG→PDF</a>
+      <a href="/zh/pdf-zhuan-jpg/" class="nav-link" data-tool="pdf2jpg">PDF→JPG</a>
+      <a href="/zh/shuiyin-pdf/" class="nav-link" data-tool="watermark">水印</a>
+      <a href="/zh/yema-pdf/" class="nav-link" data-tool="pagenum">页码</a>
+      <a href="/zh/tiqu-pdf/" class="nav-link" data-tool="extract">提取</a>
+      <a href="/zh/xuanzhuan-pdf/" class="nav-link" data-tool="rotate">旋转</a>
+      <a href="/zh/zhengli-pdf/" class="nav-link" data-tool="organize">整理</a>
+      <a href="/zh/baohu-pdf/" class="nav-link" data-tool="protect">加密</a>
+      <a href="/zh/pdf-wenzi-shibie/" class="nav-link" data-tool="ocr">OCR</a>
+      <a href="/zh/pdf-zhuan-word/" class="nav-link" data-tool="pdf2word">PDF→Word</a>
+      <a href="/zh/duibi-pdf/" class="nav-link" data-tool="compare">对比</a>
+    </div>
+    <details class="nav-more" id="navMore">
+      <summary>更多 <span class="nav-more__badge"></span></summary>
+      <div class="nav-more__menu"></div>
+    </details>
+    <details class="lang-switch" id="langSwitch">
+      <summary><span class="sr-only">切换语言：</span>🌐 ZH-CN</summary>
+      <div class="lang-switch__menu" role="menu">
+        <a href="https://pdfree.io/compress-large-pdf-free/" role="menuitem">English</a>
+        <a href="https://pdfree.io/de/pdf-komprimieren-grosse-dateien/" role="menuitem">Deutsch</a>
+        <a href="https://pdfree.io/es/comprimir-pdf-archivos-grandes/" role="menuitem">Español</a>
+        <a href="https://pdfree.io/fr/compresser-pdf-fichiers-volumineux/" role="menuitem">Français</a>
+        <a href="https://pdfree.io/pt/comprimir-pdf-arquivos-grandes/" role="menuitem">Português</a>
+        <a href="https://pdfree.io/id/kompres-pdf-file-besar/" role="menuitem">Bahasa Indonesia</a>
+        <a href="https://pdfree.io/vi/nen-pdf-file-lon/" role="menuitem">Tiếng Việt</a>
+        <a href="https://pdfree.io/ru/szhat-bolshie-pdf/" role="menuitem">Русский</a>
+        <a href="https://pdfree.io/ja/pdf-daiyouryou-atsuryoku/" role="menuitem">日本語</a>
+        <a href="https://pdfree.io/it/comprimi-pdf-file-grandi/" role="menuitem">Italiano</a>
+        <a href="https://pdfree.io/ko/pdf-daeyongryang-apchuk/" role="menuitem">한국어</a>
+        <a href="https://pdfree.io/nl/pdf-comprimeren-grote-bestanden/" role="menuitem">Nederlands</a>
+        <a href="https://pdfree.io/pl/kompresuj-duze-pliki-pdf/" role="menuitem">Polski</a>
+        <a href="https://pdfree.io/tr/buyuk-pdf-dosyalarini-sikistir/" role="menuitem">Türkçe</a>
+        <a href="https://pdfree.io/zh/da-pdf-yasuo/" role="menuitem" aria-current="true">中文</a>
+      </div>
+    </details>
+    <button id="themeToggle" class="theme-toggle" aria-label="切换深色主题" title="切换深色主题" data-light-label="切换浅色主题" data-dark-label="切换深色主题"></button>
+  </nav>
+
+  <nav aria-label="Breadcrumb" style="position:static;padding:8px 24px;border-bottom:1px solid var(--border);background:var(--surface);">
+    <ol style="list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text3);"
+        itemscope itemtype="https://schema.org/BreadcrumbList">
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a href="../../" itemprop="item" style="color:var(--green);text-decoration:none;font-weight:500;">
+          <span itemprop="name">PDFree</span></a>
+        <meta itemprop="position" content="1">
+      </li>
+      <li aria-hidden="true" style="color:var(--text3);">›</li>
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a href="../da-pdf-yasuo/" itemprop="item" style="color:var(--green);text-decoration:none;font-weight:500;">
+          <span itemprop="name">压缩 PDF</span></a>
+        <meta itemprop="position" content="2">
+      </li>
+      <li aria-hidden="true" style="color:var(--text3);">›</li>
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <span itemprop="name" aria-current="page" style="color:var(--text2);">压缩大 PDF 文件</span>
+        <meta itemprop="position" content="3">
+      </li>
+    </ol>
+  </nav>
+
+  <!-- compact title banner -->
+  <section style="background:var(--green-light);border-bottom:1px solid rgba(45,122,79,0.15);padding:24px 24px 20px;text-align:center;">
+    <div style="max-width:720px;margin:0 auto;">
+      <h1 style="font-size:clamp(22px,3.5vw,34px);font-weight:700;letter-spacing:-0.5px;line-height:1.2;color:var(--text);margin:0 0 6px;">免费压缩大 PDF 文件 — 最大 500 MB，没有 25 MB 限制</h1>
+      <p style="font-size:14px;color:var(--green);margin:0;font-weight:500;">电脑最大 500 MB，手机 150 MB。无需上传，无需账号，没有每日次数限制。</p>
+    </div>
+  </section>
+
+  <!-- tool -->
+  <div id="tool"></div>
+  <main id="toolArea" class="main-area" aria-busy="false">
+    <div class="tool-header">
+      <div class="tool-header-icon" id="toolIcon" aria-hidden="true">🗜️</div>
+      <div class="tool-header-text">
+        <h2 id="toolTitle">压缩 PDF — 支持大文件</h2>
+        <p  id="toolDesc">内存 8 GB 以上的电脑最大 500 MB，手机 150 MB — 没有服务器，没有上传限制。</p>
+      </div>
+    </div>
+
+    <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="添加文件 — 点击或拖放（文件不会上传）">
+      <input type="file" id="fileInput" accept=".pdf" aria-hidden="true">
+      <span class="drop-icon" aria-hidden="true">📂</span>
+      <div class="drop-title">将大 PDF 文件拖放到此处</div>
+      <div class="drop-sub">电脑最大 500 MB · 手机、Safari、Firefox 150 MB</div>
+      <label class="drop-btn" id="chooseFilesBtn" for="fileInput">选择文件</label>
+    </div>
+
+    <div id="fileList"    class="file-list" aria-live="polite"></div>
+    <div id="fileCount"   class="file-count"   style="display:none"></div>
+    <div id="reorderHint" class="reorder-hint" style="display:none"></div>
+
+    <div id="splitOptions"     style="display:none"></div>
+    <div id="compressOptions"  style="display:none"></div>
+    <div id="jpg2pdfOptions"   style="display:none"></div>
+    <div id="pdf2jpgOptions"   style="display:none"></div>
+    <div id="watermarkOptions" style="display:none"></div>
+    <div id="pageNumOptions"   style="display:none"></div>
+    <div id="metaOptions"      style="display:none"></div>
+    <div id="protectOptions"   style="display:none"></div>
+    <div id="redactOptions"    style="display:none"></div>
+    <div id="rotateOptions"    style="display:none"></div>
+    <div id="pdf2wordOptions"  class="j2p-options"     style="display:none" aria-label="PDF to Word options"></div>
+
+    <button id="mergeBtn"  class="merge-btn"  type="button" disabled data-mode="process">压缩 PDF</button>
+    <button id="cancelBtn" class="cancel-btn" type="button" style="display:none">✕ 取消</button>
+
+    <div id="progressBar"   class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+    <div id="progressLabel" class="progress-label"></div>
+
+    <div id="successCard" class="success-card" role="alert" aria-live="polite" style="display:none">
+      <div class="success-top">
+        <div class="success-icon">✓</div>
+        <div class="success-text">
+          <h3 id="successTitle">完成！</h3>
+          <p  id="successDesc"></p>
+        </div>
+        <button id="downloadBtn" class="download-btn" type="button">⬇ 下载</button>
+        <button id="shareBtn" class="share-btn" type="button" style="display:none" aria-label="用设备上的应用发送"></button>
+      </div>
+      <div id="privacyCleared" class="privacy-cleared" aria-live="polite">
+        <span class="privacy-cleared__icon" aria-hidden="true">🛡️</span>
+        <div class="privacy-cleared__body">
+          <strong class="privacy-cleared__title">文件已从内存中清除</strong>
+          <span class="privacy-cleared__sub">您的文档没有在任何服务器上留下痕迹。</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- SEO content -->
+  <hr style="border:none;border-top:2px solid var(--border);margin:48px 24px 0;" aria-hidden="true">
+  <section class="seo-article">
+    <div class="seo-article__inner">
+      <div class="seo-content" style="max-width:800px;margin:60px auto 40px;padding:0 24px;color:var(--text2);line-height:1.8;">
+
+        <h2 style="font-size:26px;color:var(--text);margin:0 0 16px;font-weight:700;">为什么其他 PDF 工具把压缩限制在 25 MB</h2>
+        <p>PDF 压缩工具限制文件大小，是因为在服务器上压缩需要花钱。每上传 100 MB，都会消耗服务商的带宽、存储和 CPU 时间。为了防止滥用——也为了促使用户升级付费版——免费版常被限制为 25 MB、5 MB，或每天 2 次。</p>
+        <p>PDFree 彻底避开了这个问题。<strong>文件从不离开您的浏览器。</strong>压缩在您的设备上运行。没有服务器成本，因此没有每日次数限制，也没有上传限制。文件大小上限只是为了保护您设备的内存。</p>
+
+        <div style="background:var(--green-light);border-left:4px solid var(--green);padding:18px 20px;border-radius:0 8px 8px 0;margin:28px 0;">
+          <p style="margin:0;font-size:14px;color:var(--text);"><strong>真正的限制：</strong>您设备的内存。内存 8 GB 以上的电脑（Chrome/Edge）可接受最大 500 MB 的文件 — 测试中 800 MB 的扫描 PDF 约用 2 GB 浏览器内存即可处理，所以 500 MB 时即使开着其他标签页也有余量。手机、Safari 和 Firefox 不报告设备内存，因此使用更安全的 150 MB 上限。压缩大文件前，请关闭其他浏览器标签页。</p>
+        </div>
+
+        <!-- when -->
+        <h2 style="font-size:26px;color:var(--text);margin:48px 0 16px;font-weight:700;">什么时候需要压缩大 PDF</h2>
+        <div style="display:flex;flex-direction:column;gap:16px;margin:16px 0 32px;">
+          <div style="border-left:3px solid var(--green);padding:14px 18px;background:var(--surface);border-radius:0 8px 8px 0;">
+            <strong style="color:var(--text);">邮件附件</strong>
+            <p style="margin:6px 0 0;font-size:14px;">邮箱通常会限制附件大小，几十 MB 的扫描报告往往发不出去。压缩到几 MB，就能直接作为附件发送，不必再用网盘链接。</p>
+          </div>
+          <div style="border-left:3px solid var(--green);padding:14px 18px;background:var(--surface);border-radius:0 8px 8px 0;">
+            <strong style="color:var(--text);">政务、学校和单位的上传系统</strong>
+            <p style="margin:6px 0 0;font-size:14px;">很多在线提交系统把上传限制在 10 MB 或 20 MB，而含扫描件的材料常常有 50–200 MB。先在本地压缩，就能控制在系统的限制之内。</p>
+          </div>
+          <div style="border-left:3px solid var(--green);padding:14px 18px;background:var(--surface);border-radius:0 8px 8px 0;">
+            <strong style="color:var(--text);">用手机分享</strong>
+            <p style="margin:6px 0 0;font-size:14px;">聊天软件发送文件也有大小限制，大的图纸或扫描件可能发不出去。先压缩，就能直接从手机分享。</p>
+          </div>
+          <div style="border-left:3px solid var(--green);padding:14px 18px;background:var(--surface);border-radius:0 8px 8px 0;">
+            <strong style="color:var(--text);">合并多个大 PDF 之前</strong>
+            <p style="margin:6px 0 0;font-size:14px;">5 个 80 MB 的 PDF 合并后就是 400 MB。先逐个压缩，再<a href="../da-pdf-hebing/" style="color:var(--green);">合并</a>，最终文件更便于保存和分享。</p>
+          </div>
+        </div>
+
+        <!-- comparison -->
+        <h2 style="font-size:26px;color:var(--text);margin:48px 0 16px;font-weight:700;">PDF 压缩的文件大小限制：PDFree 与常见云端工具</h2>
+        <div style="overflow-x:auto;margin:16px 0 32px;">
+          <table style="width:100%;border-collapse:collapse;font-size:14px;min-width:480px;">
+            <thead>
+              <tr style="border-bottom:2px solid var(--border);">
+                <th style="text-align:left;padding:10px 14px;color:var(--text);font-weight:600;">工具</th>
+                <th style="text-align:center;padding:10px 14px;color:var(--text);font-weight:600;">文件大小限制</th>
+                <th style="text-align:center;padding:10px 14px;color:var(--text);font-weight:600;">每日任务次数</th>
+                <th style="text-align:center;padding:10px 14px;color:var(--text);font-weight:600;">文件上传</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px solid var(--border);background:var(--green-light);">
+                <td style="padding:10px 14px;color:var(--green);font-weight:700;">PDFree</td>
+                <td style="text-align:center;padding:10px 14px;color:var(--green);font-weight:700;">500 MB（电脑）· 150 MB（手机）</td>
+                <td style="text-align:center;padding:10px 14px;color:var(--green);font-weight:700;">无限制</td>
+                <td style="text-align:center;padding:10px 14px;color:var(--green);font-weight:700;">完全不上传</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:10px 14px;color:var(--text);">常见云端 PDF 工具</td>
+                <td style="text-align:center;padding:10px 14px;color:var(--text2);">因工具而异</td>
+                <td style="text-align:center;padding:10px 14px;color:var(--text2);">因工具而异</td>
+                <td style="text-align:center;padding:10px 14px;color:var(--text2);">因工具而异</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- tips -->
+        <h2 style="font-size:26px;color:var(--text);margin:48px 0 16px;font-weight:700;">压缩超大 PDF 文件的建议</h2>
+        <div style="display:flex;flex-direction:column;gap:16px;margin:16px 0;">
+          <div style="display:flex;gap:14px;align-items:flex-start;">
+            <div style="background:var(--green);color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;">1</div>
+            <div><strong style="color:var(--text);">在电脑上使用 Chrome 或 Edge</strong> — 这些浏览器会报告设备内存，因此适用 500 MB 上限。Safari 和 Firefox 为 150 MB。</div>
+          </div>
+          <div style="display:flex;gap:14px;align-items:flex-start;">
+            <div style="background:var(--green);color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;">2</div>
+            <div><strong style="color:var(--text);">先关闭其他标签页</strong> — 释放内存后，浏览器能把更多资源用于压缩。每个标签页约占 100–300 MB，处理大文件时很快就会累积起来。</div>
+          </div>
+          <div style="display:flex;gap:14px;align-items:flex-start;">
+            <div style="background:var(--green);color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;">3</div>
+            <div><strong style="color:var(--text);">选择合适的压缩级别</strong> — 以文字为主的 PDF 用哪个级别都能压得不错；高清照片多的 PDF 用中等级别，才能避免明显的画质下降。</div>
+          </div>
+          <div style="display:flex;gap:14px;align-items:flex-start;">
+            <div style="background:var(--green);color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;">4</div>
+            <div><strong style="color:var(--text);">超大文件请耐心等待</strong> — 在我们的测试中，内存 8 GB 的笔记本电脑压缩 500 MB 的扫描 PDF 约需 30 秒。进度条会显示进度，处理期间请不要关闭标签页。</div>
+          </div>
+        </div>
+
+        <!-- FAQ -->
+        <h2 style="font-size:26px;color:var(--text);margin:52px 0 20px;font-weight:700;">常见问题</h2>
+        <div style="display:flex;flex-direction:column;gap:20px;">
+          <div style="border-bottom:1px solid var(--border);padding-bottom:20px;">
+            <h3 style="font-size:17px;color:var(--text);margin:0 0 8px;font-weight:600;">可以免费压缩超过 100 MB 的 PDF 吗？</h3>
+            <p style="margin:0;font-size:14px;">可以 — 内存 8 GB 以上的电脑（Chrome/Edge）最大 500 MB，手机、Safari 和 Firefox 最大 150 MB（这些浏览器不报告设备内存，因此使用更安全的上限）。文件完全不上传，所以没有上传限制；这个上限只是为了保护您设备的内存。在我们的测试中，内存 8 GB 的笔记本电脑压缩 500 MB 的扫描 PDF 约需 30 秒。</p>
+          </div>
+          <div style="border-bottom:1px solid var(--border);padding-bottom:20px;">
+            <h3 style="font-size:17px;color:var(--text);margin:0 0 8px;font-weight:600;">为什么云端工具限制免费压缩，而 PDFree 不限制？</h3>
+            <p style="margin:0;font-size:14px;">云端工具在自己的服务器上处理文件，会产生真实的带宽和计算成本。PDFree 在浏览器本地处理文件，没有服务器成本，因此没有每日次数限制，也没有 25 MB 限制，电脑上最大可压缩 500 MB。这个上限只是为了保护设备内存。</p>
+          </div>
+          <div style="border-bottom:1px solid var(--border);padding-bottom:20px;">
+            <h3 style="font-size:17px;color:var(--text);margin:0 0 8px;font-weight:600;">压缩能让 PDF 变小多少？</h3>
+            <p style="margin:0;font-size:14px;">结果取决于内容。图片多的 PDF 通常缩小 40–80%，以文字为主的 PDF 缩小 10–30%。</p>
+          </div>
+          <div style="border-bottom:1px solid var(--border);padding-bottom:20px;">
+            <h3 style="font-size:17px;color:var(--text);margin:0 0 8px;font-weight:600;">PDF 压缩有每日次数限制吗？</h3>
+            <p style="margin:0;font-size:14px;">没有。与免费版有每日上限的云端工具不同，PDFree 没有每日限制，您可以随时压缩任意数量的 PDF。</p>
+          </div>
+          <div>
+            <h3 style="font-size:17px;color:var(--text);margin:0 0 8px;font-weight:600;">压缩时文件会上传到服务器吗？</h3>
+            <p style="margin:0;font-size:14px;">不会。PDFree 从不上传文件，压缩全部在您设备上的浏览器中完成。文档完全保持私密 — 不会到达任何服务器。</p>
+          </div>
+          <div>
+            <h3 style="font-size:17px;color:var(--text);margin:0 0 8px;font-weight:600;">PDFree 能把大 PDF 压缩多少？</h3>
+            <p style="margin:0;font-size:14px;">结果取决于内容。图片多的 PDF 常常能缩小 40–80%；以文字为主的 PDF 压缩率较低，通常为 10–30%。所有处理都在浏览器中完成。</p>
+          </div>
+          <div>
+            <h3 style="font-size:17px;color:var(--text);margin:0 0 8px;font-weight:600;">每天能压缩的 PDF 数量有限制吗？</h3>
+            <p style="margin:0;font-size:14px;">没有。PDFree 没有每日使用限制。与免费版有每日上限的云端工具不同，您可以随时免费压缩任意数量的 PDF。</p>
+          </div>
+          <div>
+            <h3 style="font-size:17px;color:var(--text);margin:0 0 8px;font-weight:600;">压缩会降低 PDF 的质量吗？</h3>
+            <p style="margin:0;font-size:14px;">以文字为主的文档，压缩对质量的影响肉眼看不出来 — 文字依然清晰。含照片的 PDF，压缩越强，图片分辨率越低，仔细看可能会注意到。想在体积和画质之间取得平衡，请选择中等压缩级别。</p>
+          </div>
+        </div>
+
+        <!-- related -->
+        <h2 style="font-size:26px;color:var(--text);margin:52px 0 12px;font-weight:700;">其他免费工具 — 都没有每日次数限制</h2>
+        <ul style="margin:12px 0;padding-left:24px;display:flex;flex-direction:column;gap:8px;">
+          <li><a href="../da-pdf-hebing/" style="color:var(--green);font-weight:500;">免费合并大 PDF 文件</a> — 无需上传即可合并 500 MB 的 PDF</li>
+          <li><a href="../yasuo-pdf/" style="color:var(--green);font-weight:500;">压缩 PDF</a> — 适用于任何 PDF 的标准压缩工具</li>
+          <li><a href="../chaifen-pdf/" style="color:var(--green);font-weight:500;">拆分 PDF</a> — 压缩前先提取需要的页面，减小体积</li>
+          <li><a href="../baohu-pdf/" style="color:var(--green);font-weight:500;">加密 PDF</a> — 给压缩后的文件加上密码</li>
+          <li><a href="/blog/how-to-compress-pdf-for-email/" style="color:var(--green);font-weight:500;">如何压缩 PDF 以便发邮件</a> — 应对邮件附件大小限制的分步指南</li>
+        </ul>
+
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    PDFree · <strong>所有处理 100% 在浏览器中完成</strong> · 文件绝不上传<br>
+    <span style="color:var(--green)">🔒</span> 您的文档不会离开您的设备 &nbsp;·&nbsp;
+    <span style="color:var(--green)">♥</span> 对所有人永久免费<br>
+    <span style="font-size:11px;margin-top:8px;display:inline-block;color:var(--text3)">
+      <a href="/privacy/" style="color:var(--green)">隐私</a> &nbsp;·&nbsp;
+      <a href="/terms/" style="color:var(--green)">条款</a> &nbsp;·&nbsp;
+      <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener" style="color:var(--green)">GNU AGPLv3</a> &nbsp;·&nbsp;
+      <a href="https://github.com/mahmudovbahrom555-lab/pdfree33" target="_blank" rel="noopener" style="color:var(--green)">GitHub</a>
+    </span>
+  </footer>
+
+  <div id="toast"      class="toast" role="status" aria-live="polite"></div>
+  <div id="hero"       style="display:none"></div>
+  <div id="trustAlert" style="display:none"></div>
+  <div id="noLimitBar" style="display:none"></div>
+  <div id="toolsGrid"  style="display:none"></div>
+  <div id="pwaNudge"   style="display:none"></div>
+
+  <script type="module" src="../../js/locales/zh-CN.js"></script>
+  <script type="module" src="../../js/app.js"></script>
+  <script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "5cbef445bc6d4370af5d5ad3d9633534"}'></script>
+</body>
+</html>
