@@ -816,6 +816,7 @@ def _write_sitemap(config, out_dir):
             'nl': 'nl/pdf-samenvoegen-grote-bestanden',
             'pl': 'pl/polacz-duze-pliki-pdf',
             'tr': 'tr/buyuk-pdf-dosyalarini-birlestir',
+            'zh-CN': 'zh/da-pdf-hebing',
         },
         'compress-large-pdf-free': {
             'en': 'compress-large-pdf-free',
@@ -832,6 +833,7 @@ def _write_sitemap(config, out_dir):
             'nl': 'nl/pdf-comprimeren-grote-bestanden',
             'pl': 'pl/kompresuj-duze-pliki-pdf',
             'tr': 'tr/buyuk-pdf-dosyalarini-sikistir',
+            'zh-CN': 'zh/da-pdf-yasuo',
         },
 
     }

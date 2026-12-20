@@ -710,6 +710,48 @@ test('requests that found nothing find their tool (Search Miss 2026-11-30 … 12
   }
 });
 
+// Search Miss 2026-12-15 … 12-18, and the words behind them checked in every language
+test('signing and changing a PDF find Fill & Sign and Quick Edit in every language (Search Miss 2026-12-16, 12-18)', () => {
+  const cases = {
+    en: [['sign', 'fill'], ['signature', 'fill'], ['modification', 'quickEdit'], ['modify', 'quickEdit']],
+    es: [['firmar', 'fill'], ['firmar . introducir texto', 'fill'], ['modificar', 'quickEdit']],
+    fr: [['signer', 'fill'], ['signature', 'fill'], ['modification', 'quickEdit']],
+    de: [['unterschreiben', 'fill'], ['ändern', 'quickEdit']], pt: [['assinar', 'fill']], it: [['firmare', 'fill']],
+    ru: [['подписать', 'fill'], ['изменить', 'quickEdit']], ja: [['署名', 'fill']], ko: [['서명', 'fill']],
+    'zh-CN': [['签名', 'fill'], ['签字', 'fill'], ['png转化为', 'jpg2pdf']], id: [['tanda tangan', 'fill']],
+    vi: [['chữ ký', 'fill'], ['ký pdf', 'fill']], tr: [['imzala', 'fill']], nl: [['ondertekenen', 'fill']], pl: [['podpisz', 'fill']], ar: [['توقيع', 'fill']],
+  };
+  for (const [lang, list] of Object.entries(cases)) {
+    const idx = buildIndex(TOOLS, lang, lang === 'en' ? {} : loadLocaleSearchTags(lang));
+    for (const [q, key] of list) {
+      const got = topKey(q, idx);
+      if (got !== key) throw new Error(`${lang} "${q}" → ${got}, expected ${key}`);
+    }
+  }
+});
+
+// "power point to pdf" found PDF to PowerPoint, "da word a pdf" PDF to Word (Search Miss 2026-12)
+test('a converter is found only the way the request goes', () => {
+  const cases = {
+    en: [['word to pdf', 'docx2pdf'], ['pdf to word', 'pdf2word'], ['pdf to png', 'pdf2jpg'], ['png to pdf', 'jpg2pdf'],
+      ['power point to pdf', null], ['excel to pdf', null], ['jpg to png', null]],
+    it: [['da word a pdf', 'docx2pdf'], ['pdf a word', 'pdf2word']], es: [['word a pdf', 'docx2pdf']],
+    'zh-CN': [['PPT转PDF', null], ['word转pdf', 'docx2pdf'], ['pdf转图片', 'pdf2jpg']], ru: [['ворд в пдф', 'docx2pdf']],
+  };
+  for (const [lang, list] of Object.entries(cases)) {
+    const idx = buildIndex(TOOLS, lang, lang === 'en' ? {} : loadLocaleSearchTags(lang));
+    for (const [q, key] of list) {
+      const got = topKey(q, idx);
+      if (got !== key) throw new Error(`${lang} "${q}" → ${got}, expected ${key}`);
+    }
+  }
+});
+
+test('a web address is not sent', () => {
+  for (const q of ['www.nezakr.net', 'https://x.cn', 'example.com']) expect(missText(q)).toBe(null);
+  expect(missText('Altyazı silme')).toBe('Altyazı silme');
+});
+
 // ── Summary ───────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
