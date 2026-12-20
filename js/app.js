@@ -79,6 +79,7 @@ const TOOL_SLUGS = {
   organize:         '/organize-pdf/',
   resize:           '/resize-pdf-for-printing/',
   nup:              '/pages-per-sheet/',
+  imageConvert:     '/image-converter/',
   mangaSplit:       '/split-manga-pages/',
   unlock:           '/unlock-pdf/',
   docx2pdf:         '/word-to-pdf/',
@@ -1060,6 +1061,10 @@ function initEvents() {
     if (!e.detail?.undo) trackToolNotice('merge', e.detail?.page ? 'rotate_page' : 'rotate_file');
   });
 
+  document.addEventListener('pdfree:image-convert-settings-changed', () => {
+    if (currentTool === 'imageConvert' && !isProcessing) invalidateResult('imageConvert');
+  });
+
   document.addEventListener('pdfree:excel-format-changed', () => {
     if (currentTool === 'pdf2excel' && !isProcessing) invalidateResult('pdf2excel');
   });
@@ -1305,7 +1310,7 @@ function initSearch() {
       summary.appendChild(row);
       heroDetected.appendChild(summary);
       heroDetected.appendChild(kind === 'image'
-        ? _buildRecsGrid(files.some(_isTiffFile) ? ['jpg2pdf'] : ['jpg2pdf', 'scanDocument'], 'jpg2pdf')
+        ? _buildRecsGrid(files.some(_isTiffFile) ? ['jpg2pdf', 'imageConvert'] : ['jpg2pdf', 'imageConvert', 'scanDocument'], 'jpg2pdf')
         : kind === 'docx'
         ? _buildRecsGrid(['docx2pdf'], 'docx2pdf')
         : kind === 'ofd'
@@ -1350,8 +1355,8 @@ function initSearch() {
       // than jpg2pdf (embeds the raw image as-is), but both stay one tap
       // away since we can't reliably tell camera-capture from gallery-pick.
       heroDetected.appendChild(files.some(_isTiffFile)
-        ? _buildRecsGrid(['jpg2pdf'], 'jpg2pdf')
-        : _buildRecsGrid(['scanDocument', 'jpg2pdf'], 'scanDocument'));
+        ? _buildRecsGrid(['jpg2pdf', 'imageConvert'], 'jpg2pdf')
+        : _buildRecsGrid(['scanDocument', 'imageConvert', 'jpg2pdf'], 'scanDocument'));
       heroDetected.hidden = false;
       return;
     }
@@ -1475,6 +1480,7 @@ function initSearch() {
       scanDocument: 'Scan & Save',
       docx2pdf:     'Convert to PDF',
       nup:          'Print invoices',
+      imageConvert: t('imagec_cta'),
     };
     const wrapper = document.createElement('div');
     const labelEl = document.createElement('p');
@@ -1495,7 +1501,7 @@ function initSearch() {
       iconEl.textContent = tool.icon || '📄';
       const nameEl = document.createElement('span');
       nameEl.className = 'hero-rec-name';
-      nameEl.textContent = tool.title;
+      nameEl.textContent = key === 'imageConvert' ? getLocalizedTool(tool).title : tool.title;
       btn.append(iconEl, nameEl);
       if (isBest) {
         const matchEl = document.createElement('span');

@@ -5,6 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in French. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
+    imageConvert: ["convertisseur images", "convertir des images", "png en jpg", "heic en jpg"],
     merge:            ['fusionner', 'combiner', 'joindre', 'unir', 'fusion de fichiers', 'plusieurs pdf', 'joindre des pdf', 'intercaler les pages', 'alterner les pages', 'recto verso', 'numérisation recto verso'],
     split:            ['diviser', 'séparer', 'découper', 'couper', 'retirer des pages', 'fractionner', 'fractionner pdf'],
     compress:         ['compresser', 'réduire', 'plus petit', 'diminuer', 'optimiser', 'taille du fichier', 'trop lourd'],
@@ -87,6 +88,14 @@ window.PDFREE_LOCALE = {
   prog_loading_imgs: 'Chargement des images...',
   prog_packaging:    'Mise en paquet...',
   prog_zip:          'Création du ZIP...',
+  imagec_progress: "Conversion de l’image {current} sur {total}…",
+  imagec_result: "Images converties : {count} · {format} · {size}",
+  imagec_decode: "Impossible d’ouvrir {name}. Essayez une autre copie.",
+  imagec_pixels: "{name} dépasse la limite de 32 mégapixels.",
+  imagec_browser: "Ce navigateur ne peut pas convertir les images ici. Essayez une version récente.",
+  imagec_encoder: "Ce navigateur ne peut pas exporter en {format}. Choisissez un autre format.",
+  imagec_timeout: "La conversion a pris trop de temps. Essayez une image plus petite.",
+  imagec_cta: "Convertir les images",
   prog_compressing:  'Compression...',
   prog_compress_image: 'Compression de l’image {n} sur {total}…',
   prog_reading_page: 'Lecture de la page {n} sur {total}…',

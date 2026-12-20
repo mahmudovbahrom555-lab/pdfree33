@@ -6,6 +6,7 @@ window.PDFREE_LOCALE = {
   // when users type in Vietnamese. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
+    imageConvert: ["chuyển đổi hình ảnh", "đổi đuôi ảnh", "png sang jpg", "heic sang jpg"],
     merge:            ['ghép', 'ghép file', 'gộp', 'hợp nhất', 'nối file', 'ghép pdf', 'gộp file', 'xen kẽ trang', 'gộp trang chẵn lẻ', 'quét hai mặt'],
     split:            ['tách', 'chia', 'cắt', 'tách trang', 'chia nhỏ pdf'],
     compress:         ['nén', 'giảm dung lượng', 'thu nhỏ', 'tối ưu', 'file quá nặng', 'giảm kích thước'],
@@ -88,6 +89,14 @@ window.PDFREE_LOCALE = {
   prog_loading_imgs: 'Đang tải ảnh...',
   prog_packaging:    'Đang đóng gói...',
   prog_zip:          'Đang tạo ZIP...',
+  imagec_progress: "Đang chuyển đổi ảnh {current}/{total}…",
+  imagec_result: "Đã đổi {count} ảnh · {format} · {size}",
+  imagec_decode: "Không thể mở {name}. Hãy thử bản sao khác.",
+  imagec_pixels: "{name} vượt giới hạn 32 megapixel.",
+  imagec_browser: "Trình duyệt này không hỗ trợ chuyển đổi. Hãy thử phiên bản mới.",
+  imagec_encoder: "Trình duyệt không xuất được {format}. Chọn định dạng khác.",
+  imagec_timeout: "Chuyển đổi quá thời gian chờ. Hãy thử ảnh nhỏ hơn.",
+  imagec_cta: "Chuyển đổi ảnh",
   prog_compressing:  'Đang nén...',
   prog_compress_image: 'Đang nén ảnh {n}/{total}…',
   prog_reading_page: 'Đang đọc trang {n}/{total}…',

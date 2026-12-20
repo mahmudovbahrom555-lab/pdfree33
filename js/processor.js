@@ -194,7 +194,8 @@ const _RUNNER_SCRIPTS = {
   // ("importScripts failed: /js/watermarkImage.js", 3 people, 2026-11-11)
   merge: ['mergeWorker.js', ..._SHARED_WORKER], split: ['splitWorker.js', 'pageTreeCounts.js'], organize: ['organizeWorker.js'],
   compress: [..._SHARED_WORKER, 'compressPrepWorker.js', 'cmykD.js', 'vendor/UTIF.js'], worker: _SHARED_WORKER,
-  jpg2pdf: [..._SHARED_WORKER, 'tiffWorker.js', 'vendor/UTIF.js', 'vendor/pako_inflate.min.js'],
+  jpg2pdf: [..._SHARED_WORKER, 'tiffWorker.js', 'tiffRaster.js', 'vendor/UTIF.js', 'vendor/pako_inflate.min.js'],
+  imageConvert: ['imageConvertWorker.js', 'tiffRaster.js', 'vendor/UTIF.js', 'vendor/pako_inflate.min.js'],
   resize: ['resizeWorker.js'], nup: ['nupWorker.js', 'nupLayout.js'], mangaSplit: ['mangaSplitWorker.js'],
   fillOrder: ['fillOrderWorker.js'], cleanScan: ['cleanScanWorker.js'], ereader: ['ereaderWorker.js'],
   glossary: ['glossaryWorker.js'],
@@ -209,7 +210,8 @@ const _ALWAYS = ['pdfjsLoader.js', 'atPolyfill.js', 'vendor/pdfjs-4.10.38/pdf.mi
 const _warmed = new Set();
 export function warmToolScripts(tool) {
   const own = _RUNNER_SCRIPTS[getRunner(tool)];
-  for (const path of [..._ALWAYS, ...(own ? ['vendor/pdf-lib.min.js', ...own] : [])]) {
+  const paths = tool === 'imageConvert' ? own : [..._ALWAYS, ...(own ? ['vendor/pdf-lib.min.js', ...own] : [])];
+  for (const path of paths) {
     const url = new URL('./' + path, import.meta.url).href;
     if (_warmed.has(url)) continue;
     _warmed.add(url);
@@ -324,6 +326,7 @@ let _batchCancelReject = null;
 let _scanOcrAbort = null;
 let _compressAbort = null;
 let _pdf2excelAbort = null;
+let _imageConvertAbort = null;
 
 export function cancelProcess(currentTool) {
   if (!isProcessing) return;
@@ -331,6 +334,8 @@ export function cancelProcess(currentTool) {
   _compressAbort?.abort();
   _pdf2excelAbort?.abort();
   _pdf2excelAbort = null;
+  _imageConvertAbort?.abort();
+  _imageConvertAbort = null;
   if (_batchCancelReject) {
     const reject = _batchCancelReject;
     reject(new _BatchCancelled());
@@ -419,13 +424,15 @@ export async function doProcess(currentTool, extraParams = {}) {
   const signal = compressAbort?.signal;
   const excelRun = currentTool === 'pdf2excel' ? new AbortController() : null;
   if (excelRun) _pdf2excelAbort = excelRun;
+  const imageRun = currentTool === 'imageConvert' ? new AbortController() : null;
+  if (imageRun) _imageConvertAbort = imageRun;
 
   setFilesLocked(true);
   setButtonProcessing();
   setProgress(5, t('prog_reading'));
   if (compressAbort || excelRun) showCancelBtn();
-  await _warmPdfLib();
-  if (signal?.aborted || excelRun?.signal.aborted) return;
+  if (!imageRun) await _warmPdfLib();
+  if (signal?.aborted || excelRun?.signal.aborted || imageRun?.signal.aborted) return;
   startLongOpHint(12000);
   showCancelBtn();
 
@@ -460,6 +467,7 @@ export async function doProcess(currentTool, extraParams = {}) {
     split:    () => _runSplit(filesSnapshot, extraParams, currentTool),
     compress: () => _runCompress(filesSnapshot, extraParams, currentTool, signal),
     jpg2pdf:  () => _runJpg2Pdf(filesSnapshot, extraParams, currentTool),
+    imageConvert: () => _runImageConvert(filesSnapshot, extraParams, imageRun.signal),
     pdf2jpg:  () => _runPdf2Jpg(filesSnapshot, extraParams),
     pdf2word: () => _runPdf2Word(filesSnapshot, extraParams),
     pdf2excel: () => _runPdf2Excel(filesSnapshot, excelRun.signal, extraParams.decimalSeparator),
@@ -492,14 +500,99 @@ export async function doProcess(currentTool, extraParams = {}) {
     const run    = runnerMap[runner] ?? (() => _runStub(currentTool));
     await run();
   } catch (err) {
-    if (signal?.aborted || excelRun?.signal.aborted) return;
+    if (signal?.aborted || excelRun?.signal.aborted || imageRun?.signal.aborted) return;
     isProcessing = false;
     setFilesLocked(false);
     hideCancelBtn();
     _handleError(currentTool, err.message);
   } finally {
     if (_pdf2excelAbort === excelRun) _pdf2excelAbort = null;
+    if (_imageConvertAbort === imageRun) _imageConvertAbort = null;
   }
+}
+
+// ── Image Converter ────────────────────────────────────────────
+
+async function _runImageConvert(files, { format }, signal) {
+  const tool = 'imageConvert';
+  if (files.some(file => !_checkSize(file, maxFileMb(tool)))) { _abortUI(); return; }
+  const formatLabel = format === 'webp' ? 'WebP' : format.toUpperCase();
+  const worker = new Worker(new URL('./imageConvertWorker.js', import.meta.url));
+  const data = await new Promise(resolve => {
+    const watchdog = startWatchdog(() => finish({ code: 'timeout' }), 45000);
+    const cancel = () => finish(null);
+    const finish = result => {
+      signal.removeEventListener('abort', cancel);
+      watchdog.stop();
+      worker.terminate();
+      resolve(result);
+    };
+    signal.addEventListener('abort', cancel, { once: true });
+    worker.onerror = () => finish({ code: 'worker' });
+    worker.onmessage = ({ data }) => {
+      if (data.type !== 'progress') { finish(data); return; }
+      watchdog.reset();
+      setProgress(5 + 85 * (data.fileIndex + data.index / data.count) / files.length,
+        t('imagec_progress', { current: data.fileIndex + 1, total: files.length }));
+    };
+    // Sequential decoding bounds memory even when a TIFF contains many pages.
+    worker.postMessage({ files, format, maxPixels: 32000000 });
+  });
+  if (!data || signal.aborted) return;
+
+  const issue = {
+    browser: 'imagec_browser', encoder: 'imagec_encoder', worker: 'err_worker_load', timeout: 'imagec_timeout',
+    pixels: 'imagec_pixels', decode: 'imagec_decode',
+  };
+  if (!data.results) {
+    _abortUI();
+    _handleError(tool, t(issue[data.code], { format: formatLabel }), `image_${data.code}`);
+    return;
+  }
+
+  const outputs = [], failed = [], used = new Set();
+  data.results.forEach((result, index) => {
+    const { name } = files[index];
+    if (!result.images?.length) {
+      failed.push(t(issue[result.code] || 'imagec_decode', { name }));
+      return;
+    }
+    const stem = name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_').replace(/^[. ]+|[. ]+$/g, '') || 'image';
+    result.images.forEach((blob, page) => {
+      const base = result.images.length > 1 ? `${stem}-p${page + 1}` : stem;
+      let filename = `${base}.${format}`, suffix = 2;
+      while (used.has(filename.toLowerCase())) filename = `${base}-${suffix++}.${format}`;
+      used.add(filename.toLowerCase());
+      outputs.push({ filename, blob });
+    });
+  });
+  if (!outputs.length) {
+    _abortUI();
+    _handleError(tool, failed.join(' · '), 'image_decode');
+    return;
+  }
+
+  let { filename, blob } = outputs[0];
+  if (outputs.length > 1) {
+    setProgress(91, t('prog_zip'));
+    await loadJSZip();
+    if (signal.aborted) return;
+    const zip = new window.JSZip();
+    for (const item of outputs) zip.file(item.filename, item.blob);
+    blob = await zip.generateAsync({ type: 'blob', streamFiles: true }, ({ percent }) => {
+      if (!signal.aborted) setProgress(91 + percent * .08, t('prog_zip'));
+    });
+    filename = 'converted-images.zip';
+  }
+  if (signal.aborted) return;
+
+  isProcessing = false;
+  setFilesLocked(false);
+  hideCancelBtn();
+  setProgress(100, t('prog_done'));
+  let desc = t('imagec_result', { count: outputs.length, format: formatLabel, size: fmtSize(blob.size) });
+  if (failed.length) desc += ` · ${failed.join(' · ')}`;
+  document.dispatchEvent(new CustomEvent('pdfree:success', { detail: { tool, blob, desc, filename, mode: format } }));
 }
 
 // ── Size guards ────────────────────────────────────────────────
