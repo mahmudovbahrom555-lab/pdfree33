@@ -228,6 +228,26 @@ try {
       assert.equal(await read(page, 'number'), '1,3,5,6,4,2');
     } finally { await context.close(); }
   });
+  // which way people reorder (2026-12-21): counted once each a page load, nothing about the file
+  await test('reordering is counted: order_buttons for the ↑/↓ buttons, order_drag for dragging, once each', async () => {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    try {
+      const notices = [];
+      await context.route('**/api/analytics', r => {
+        for (const m of (r.request().postData() || '').matchAll(/order_(?:buttons|drag)/g)) notices.push(m[0]);
+        r.fulfill({ status: 204, body: '' });
+      });
+      await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+      const page = await context.newPage();
+      await page.goto(BASE_URL + '/merge-pdf/');
+      await page.setInputFiles('#fileInput', ['fronts.pdf', 'backs-reversed.pdf'].map(file => path.join(FIX, file)));
+      await page.getByRole('button', { name: 'Move fronts.pdf down' }).click();
+      await page.getByRole('button', { name: 'Move fronts.pdf up' }).click();
+      await page.evaluate(() => document.dispatchEvent(new CustomEvent('pdfree:merge-order-changed', { detail: { via: 'drag' } })));
+      await page.waitForTimeout(2500);   // analytics go in batches
+      assert.deepEqual(notices.sort(), ['order_buttons', 'order_drag']);
+    } finally { await context.close(); }
+  });
   await test('keyboard controls stay above the sticky Merge button at 320 CSS pixels', async () => {
     const source = await PDFDocument.create();
     for (let i = 0; i < 12; i++) {
