@@ -56,6 +56,7 @@ import { initGlossaryOptions, hideGlossaryOptions,
          getGlossaryParams }            from './glossaryUI.js';
 import { initResizeOptions, hideResizeOptions,
          getResizeParams }              from './resizeUI.js';
+import { initImageConvertOptions, hideImageConvertOptions, getImageConvertParams } from './imageConvertUI.js';
 import { initNupOptions, hideNupOptions, getNupParams } from './nupUI.js';
 import { initMangaSplitOptions, hideMangaSplitOptions,
          getMangaSplitParams, renderMangaSurvey } from './mangaSplitUI.js';
@@ -517,6 +518,14 @@ registerTool('glossary', {
   },
   // No presetFilter — the dictionary is pasted fresh per document, same
   // reasoning as organize's page order: nothing here generalizes.
+});
+
+registerTool('imageConvert', {
+  runner: 'imageConvert',
+  multiFile: true,
+  init: initImageConvertOptions,
+  hide: hideImageConvertOptions,
+  getParams: getImageConvertParams,
 });
 
 registerTool('nup', {

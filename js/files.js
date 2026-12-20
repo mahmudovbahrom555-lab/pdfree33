@@ -171,8 +171,9 @@ export function setFilesLocked(locked) {
   dz.style.pointerEvents = locked ? 'none' : '';
   const chooseBtn = id('chooseFilesBtn');
   chooseBtn.disabled = locked;
-  const excelFormat = id('p2eDecimalSeparator');
-  if (excelFormat) excelFormat.disabled = locked;
+  for (const setting of [id('p2eDecimalSeparator'), id('imageConvertFormat')]) {
+    if (setting) setting.disabled = locked;
+  }
   // aria-disabled дублирует disabled для скринридеров которые не всегда
   // читают disabled на кастомных компонентах
   chooseBtn.setAttribute('aria-disabled', locked ? 'true' : 'false');

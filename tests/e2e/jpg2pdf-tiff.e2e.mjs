@@ -275,14 +275,14 @@ try {
     if (errors.length) throw new Error(errors.join('; '));
     await done(page);
   });
-  await test('homepage: a TIFF dropped on the hero is offered Images → PDF only (Scan Document can\'t read it), and converts', async () => {
+  await test('homepage: a TIFF dropped on the hero is offers JPG to PDF first and Image Converter second, and converts to PDF', async () => {
     const { page } = await newPage();
     await page.goto(BASE_URL + '/', { waitUntil: 'load' });
     await page.setInputFiles('#heroFileInput', path.join(FIX, 'fax-g4-3p.tif'));
     await page.waitForSelector('.hero-recs .hero-rec-card', { timeout: 10000 });
     const recs = await page.$$eval('.hero-recs .hero-rec-card .hero-rec-name', els => els.map(e => e.textContent));
-    if (recs.length !== 1 || !/JPG to PDF/.test(recs[0])) throw new Error(JSON.stringify(recs));
-    await page.click('.hero-recs .hero-rec-card');
+    if (recs.join('|') !== 'JPG to PDF|Image Converter') throw new Error(JSON.stringify(recs));
+    await page.locator('.hero-recs .hero-rec-card').first().click();
     await page.waitForSelector('.j2p-thumb__canvas', { timeout: 20000 });
     await page.click('#mergeBtn');
     const { pages } = await readPdf(page);

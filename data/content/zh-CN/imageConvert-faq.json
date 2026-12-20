@@ -1,0 +1,26 @@
+[
+  {
+    "@type": "Question",
+    "name": "多页 TIFF 会怎样转换？",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "每一页会生成一张单独的图片，文件名带有页码。三页 TIFF 会生成一个包含三张图片的 ZIP。"
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "透明区域会怎样处理？",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "PNG 和 WebP 可以保留透明区域。转换成 JPG 时，透明区域会填充为白色。"
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "图片会上传到服务器吗？",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "转换完全在浏览器中完成，原始文件留在您的设备上。"
+    }
+  }
+]

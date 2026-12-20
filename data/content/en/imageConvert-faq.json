@@ -1,0 +1,26 @@
+[
+  {
+    "@type": "Question",
+    "name": "What happens to a multi-page TIFF?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Each page becomes a separate image, named with its page number. A three-page TIFF gives you one ZIP containing three images."
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "What happens to transparent areas?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "PNG and WebP can keep transparency. JPG fills transparent areas with white."
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "Are my files uploaded?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Conversion happens entirely in your browser. The original files stay on your device."
+    }
+  }
+]

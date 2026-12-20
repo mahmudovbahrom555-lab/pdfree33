@@ -10,6 +10,7 @@
 // reused as-is, no new investigation needed for the homepage/other pages.
 window.PDFREE_LOCALE = {
   search_tags: {
+    imageConvert: ["محول الصور", "تحويل صيغة الصور", "png إلى jpg", "heic إلى jpg"],
     merge:        ['دمج pdf', 'دمج ملفات', 'ضم ملفات pdf', 'تبديل الصفحات', 'دمج الصفحات الفردية والزوجية', 'مسح الوجهين'],
     split:        ['تقسيم pdf', 'فصل الصفحات', 'تجزئة pdf'],
     extract:      ['استخراج صفحات pdf', 'استخراج صفحات', 'حذف الصفحات الفارغة'],
@@ -92,6 +93,14 @@ window.PDFREE_LOCALE = {
   prog_loading_imgs: 'جارٍ تحميل الصور…',
   prog_packaging:    'جارٍ التجهيز…',
   prog_zip:          'جارٍ إنشاء ملف ZIP…',
+  imagec_progress: "جارٍ تحويل الصورة {current} من {total}…",
+  imagec_result: "الصور المحوّلة: {count} · {format} · {size}",
+  imagec_decode: "تعذّر فتح {name}. جرّب نسخة أخرى.",
+  imagec_pixels: "تتجاوز {name} حدّ 32 ميغابكسل.",
+  imagec_browser: "لا يدعم هذا المتصفح تحويل الصور هنا. جرّب إصدارًا أحدث.",
+  imagec_encoder: "لا يمكن للمتصفح التصدير بتنسيق {format}. اختر تنسيقًا آخر.",
+  imagec_timeout: "انتهت مهلة التحويل. جرّب صورة أصغر.",
+  imagec_cta: "تحويل الصور",
   prog_compressing:  'جارٍ الضغط…',
   prog_compress_image: 'ضغط الصورة {n} من {total}…',
   prog_reading_page: 'جارٍ قراءة الصفحة {n} من {total}…',

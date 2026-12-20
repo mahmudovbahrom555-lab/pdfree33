@@ -7,10 +7,11 @@ window.PDFREE_LOCALE = {
   // Includes both native Korean phrasings and common loanwords (written in
   // Hangul, e.g. 드로잉/워터마크) since real search behavior mixes registers.
   search_tags: {
+    imageConvert: ["이미지 변환", "이미지 형식 변환", "png jpg 변환", "heic jpg 변환"],
     merge:            ['병합', '합치기', '결합', '합체', '여러 pdf', '파일 합치기', 'pdf 합치기', '머지', '페이지 번갈아', '홀수 짝수 페이지 합치기', '양면 스캔'],
     split:            ['분할', '나누기', '분리', '자르기', '페이지 제거', '스플릿'],
     compress:         ['압축', '압축하기', '용량 줄이기', '축소', '최적화', '파일 크기', '용량 너무 큼'],
-    jpg2pdf:          ['이미지를 pdf로', '사진을 pdf로', 'png를 pdf로', '이미지 변환'],
+    jpg2pdf:          ['이미지를 pdf로', '사진을 pdf로', 'png를 pdf로'],
     pdf2jpg:          ['pdf를 이미지로', '페이지 내보내기', 'jpg로 변환', '이미지 추출', 'pdf cbz 변환'],
     redact:           ['가리기', '숨기기', '검열', '검게 칠하기', '마스킹', '블러', '텍스트 삭제'],
     rotate:           ['회전', '돌리기', '방향', '가로', '세로', '회전하기'],
@@ -89,6 +90,14 @@ window.PDFREE_LOCALE = {
   prog_loading_imgs: '이미지 로딩 중...',
   prog_packaging:    '패키징 중...',
   prog_zip:          'ZIP 생성 중...',
+  imagec_progress: "이미지 변환 중 {current}/{total}…",
+  imagec_result: "변환한 이미지 {count}장 · {format} · {size}",
+  imagec_decode: "{name}을(를) 열 수 없습니다. 다른 복사본을 사용해 보세요.",
+  imagec_pixels: "{name}이(가) 3200만 화소 제한을 초과합니다.",
+  imagec_browser: "이 브라우저에서는 변환할 수 없습니다. 최신 브라우저를 사용하세요.",
+  imagec_encoder: "브라우저에서 {format} 형식으로 내보낼 수 없습니다. 다른 형식을 선택하세요.",
+  imagec_timeout: "변환 시간이 초과되었습니다. 더 작은 이미지를 사용해 보세요.",
+  imagec_cta: "이미지 변환",
   prog_compressing:  '압축 중...',
   prog_compress_image: '이미지 압축 중 {n}/{total}…',
   prog_reading_page: '{total}페이지 중 {n}페이지 읽는 중…',

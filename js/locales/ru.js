@@ -6,6 +6,7 @@ window.PDFREE_LOCALE = {
   // when users type in Russian. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
+    imageConvert: ["конвертер картинок", "конвертер изображений", "картинку в jpg", "перевести png в jpg"],
     merge:            ['объединить', 'слияние', 'соединить', 'склеить', 'объединение файлов', 'соединить pdf', 'слить', 'чередовать страницы', 'чётные и нечётные страницы', 'двусторонний скан', 'лицевые и оборотные'],
     split:            ['разделить', 'разбить', 'разрезать', 'разделение'],
     compress:         ['сжать', 'сжатие', 'уменьшить размер', 'уменьшить', 'оптимизировать', 'большой файл'],
@@ -88,6 +89,14 @@ window.PDFREE_LOCALE = {
   prog_loading_imgs: 'Загрузка изображений...',
   prog_packaging:    'Упаковка...',
   prog_zip:          'Создание ZIP...',
+  imagec_progress: "Преобразование изображения {current} из {total}…",
+  imagec_result: "Готовых изображений — {count} · {format} · {size}",
+  imagec_decode: "Не удалось открыть {name}. Попробуйте другую копию.",
+  imagec_pixels: "{name} превышает лимит в 32 мегапикселя.",
+  imagec_browser: "Этот браузер не поддерживает конвертацию. Попробуйте актуальную версию браузера.",
+  imagec_encoder: "Браузер не может сохранить {format}. Выберите другой формат.",
+  imagec_timeout: "Время ожидания истекло. Попробуйте изображение поменьше.",
+  imagec_cta: "Конвертировать изображения",
   prog_compressing:  'Сжатие...',
   prog_compress_image: 'Сжатие изображения {n} из {total}…',
   prog_reading_page: 'Читаем страницу {n} из {total}…',
