@@ -616,7 +616,7 @@ export function renderList(keepSuccess = false) {
       container:  list,
       itemSelector: '.file-item',
       arrays:     [selectedFiles],
-      onReorder:  () => document.dispatchEvent(new CustomEvent('pdfree:merge-order-changed')),
+      onReorder:  () => document.dispatchEvent(new CustomEvent('pdfree:merge-order-changed', { detail: { via: 'drag' } })),
       isLocked:   () => _locked,
       mode:       'list',
     });
@@ -637,7 +637,7 @@ export function renderList(keepSuccess = false) {
         const to = index + Number(move.dataset.mergeMove);
         const [file] = selectedFiles.splice(index, 1);
         selectedFiles.splice(to, 0, file);
-        document.dispatchEvent(new CustomEvent('pdfree:merge-order-changed'));
+        document.dispatchEvent(new CustomEvent('pdfree:merge-order-changed', { detail: { via: 'buttons' } }));
         id('mergeFileOrderStatus').textContent = t('merge_file_position', {
           name: file.name, position: to + 1, total: selectedFiles.length,
         });
