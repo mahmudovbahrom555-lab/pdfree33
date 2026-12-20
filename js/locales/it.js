@@ -5,7 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Italian. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["convertitore immagini", "converti immagini", "png in jpg", "heic in jpg", "comprimere immagine", "comprimere foto", "immagine da 100 kb"],
+    imageConvert: ["convertitore immagini", "converti immagini", "png in jpg", "heic in jpg", "comprimere immagine", "comprimere foto", "immagine da 100 kb", "cambiare dpi", "modificare risoluzione immagine", "ridimensionare immagine"],
     merge:            ['unisci', 'unire', 'combinare', 'fondere', 'unione file', 'più pdf', 'unisci pdf', 'alternare pagine', 'interfoliare', 'fronte e retro', 'scansione fronte retro'],
     split:            ['dividi', 'dividere', 'separare', 'tagliare', 'rimuovi pagine', 'elimina pagine'],
     compress:         ['comprimi', 'comprimere', 'ridurre', 'più piccolo', 'ottimizzare', 'dimensione file', 'file troppo grande'],
@@ -103,6 +103,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "Per rispettare il limite in PNG si riducono le dimensioni in pixel.",
   imagec_target_invalid: "Inserisci un numero intero da 1 a {max} KB.",
   imagec_target_miss: "{name} supera il limite di {target}. Il risultato minimo è {size} a {width} × {height} px. Prova un limite più alto o un altro formato.",
+  imagec_dpi_keep: "Originali",
+  imagec_dpi_custom: "DPI personalizzati",
+  imagec_dpi_webp: "I DPI vengono salvati nei file JPG e PNG.",
+  imagec_dpi_invalid: "Inserisci un numero intero da 1 a {max} DPI.",
+  imagec_dimensions: "Dimensioni immagine",
+  imagec_dimensions_keep: "Originali",
+  imagec_width: "Larghezza ({unit})",
+  imagec_height: "Altezza ({unit})",
+  imagec_dimensions_fit: "L’immagine viene adattata senza ingrandirla; se necessario vengono aggiunti margini.",
+  imagec_dimensions_dpi: "Scegli i DPI per impostare le dimensioni in cm o mm.",
+  imagec_dimensions_invalid: "Inserisci larghezza e altezza maggiori di zero.",
+  imagec_dimensions_limit: "Le dimensioni richieste superano 32 megapixel.",
+  imagec_target_exact_miss: "{name} supera {target} a {width} × {height} px. Il risultato minimo è {size}. Prova dimensioni minori, un limite più alto o un altro formato.",
   prog_compressing:  'Comprimendo...',
   prog_compress_image: 'Compressione immagine {n} di {total}…',
   prog_reading_page: 'Lettura della pagina {n} di {total}…',

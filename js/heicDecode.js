@@ -13,11 +13,9 @@
 //  loaded lazily so the ~1.46MB WASM payload never touches users who
 //  don't select a HEIC file.
 //
-//  worker.js itself is off-limits (CLAUDE.md) — this runs entirely on
-//  the main thread BEFORE processor.js's _runJpg2Pdf() hands buffers to
-//  the shared worker, so worker.js keeps seeing exactly what it already
-//  understands (JPEG/PNG/WebP bytes). Same "pre-process, then fall
-//  through to the shared pipeline" shape as js/fillOrderWorker.js.
+//  Images → PDF converts HEIC before handing data to the shared PDF
+//  worker. The Image Converter's worker uses the decoded pixels directly
+//  so a PNG or WebP export avoids an intermediate lossy encode.
 //
 //  libheif's image.display() bakes in any irot/imir orientation
 //  transform stored in the HEIC container during decode, so the output
@@ -72,7 +70,7 @@ export function decodeHeicToJpegBlob(file, quality = 0.92) {
 
 // Decode once into oriented pixels so callers choosing PNG or WebP do not
 // have to put the source through a lossy intermediate JPEG.
-export async function decodeHeicPixels(file, maxPixels = Infinity) {
+export async function decodeHeicPixels(file, maxPixels = Infinity, readExif = false) {
   const libheif = await _loadLibheif();
   const decoder = new libheif.HeifDecoder();
   let images = [];
@@ -87,11 +85,45 @@ export async function decodeHeicPixels(file, maxPixels = Infinity) {
     await new Promise((resolve, reject) => {
       image.display(pixels, result => result ? resolve() : reject(new Error('HEIC decode failed')));
     });
+    if (readExif) pixels.exif = _readHeicExif(libheif, image.handle);
     return pixels;
   } finally {
     for (const image of images) image.free();
     // The bundled binding exposes the context handle but no decoder destructor.
     if (decoder.decoder) libheif.heif_context_free(decoder.decoder);
+  }
+}
+
+// The bundled WASM exposes libheif's C metadata accessors. Its wasm32 ABI
+// writes the returned heif_error struct into the caller's 12-byte buffer.
+function _readHeicExif(lib, handle) {
+  // The high-level decoder hands back an Embind object. The raw C accessor
+  // needs its address. If the binding changes, density is optional.
+  const address = typeof handle === 'number' ? handle : handle?.$$?.ptr;
+  if (!address) return null;
+  const scratch = lib._malloc(24);
+  if (!scratch) return null;
+  const idPointer = scratch + 8, errorPointer = scratch + 12;
+  let payload = 0;
+  try {
+    lib.HEAPU8.set([69, 120, 105, 102, 0], scratch); // "Exif"
+    const count = lib.heif_image_handle_get_list_of_metadata_block_IDs(address, scratch, idPointer, 1);
+    if (!count) return null;
+    const id = new DataView(lib.HEAPU8.buffer).getUint32(idPointer, true);
+    const size = lib.heif_image_handle_get_metadata_size(address, id);
+    if (size < 12 || size > 1024 * 1024) return null;
+    payload = lib._malloc(size);
+    if (!payload) return null;
+    lib.heif_image_handle_get_metadata(errorPointer, address, id, payload);
+    const heap = new DataView(lib.HEAPU8.buffer);
+    if (heap.getInt32(errorPointer, true) !== 0) return null;
+    const start = 4 + heap.getUint32(payload);
+    if (start + 8 > size) return null;
+    return new DataView(lib.HEAPU8.slice(payload + start, payload + size).buffer);
+  } catch { return null; }
+  finally {
+    if (payload) lib._free(payload);
+    lib._free(scratch);
   }
 }
 

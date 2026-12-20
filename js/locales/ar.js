@@ -10,7 +10,7 @@
 // reused as-is, no new investigation needed for the homepage/other pages.
 window.PDFREE_LOCALE = {
   search_tags: {
-    imageConvert: ["محول الصور", "تحويل صيغة الصور", "png إلى jpg", "heic إلى jpg", "ضغط الصور", "تصغير حجم الصورة", "صورة 100 kb"],
+    imageConvert: ["محول الصور", "تحويل صيغة الصور", "png إلى jpg", "heic إلى jpg", "ضغط الصور", "تصغير حجم الصورة", "صورة 100 kb", "تغيير dpi", "تغيير دقة الصورة", "تغيير أبعاد الصورة"],
     merge:        ['دمج pdf', 'دمج ملفات', 'ضم ملفات pdf', 'تبديل الصفحات', 'دمج الصفحات الفردية والزوجية', 'مسح الوجهين'],
     split:        ['تقسيم pdf', 'فصل الصفحات', 'تجزئة pdf'],
     extract:      ['استخراج صفحات pdf', 'استخراج صفحات', 'حذف الصفحات الفارغة'],
@@ -108,6 +108,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "تُقلَّل أبعاد PNG بالبكسل للوصول إلى الحجم المطلوب.",
   imagec_target_invalid: "أدخل عددًا صحيحًا بين 1 و{max} KB.",
   imagec_target_miss: "تعذّر تقليل {name} إلى {target}. أصغر نتيجة هي {size} بأبعاد {width} × {height} بكسل. جرّب حدًا أعلى أو اختر تنسيقًا آخر.",
+  imagec_dpi_keep: "الأصلية",
+  imagec_dpi_custom: "دقة DPI مخصصة",
+  imagec_dpi_webp: "تُحفَظ دقة DPI في JPG وPNG.",
+  imagec_dpi_invalid: "أدخل عددًا صحيحًا بين 1 و{max} DPI.",
+  imagec_dimensions: "أبعاد الصورة",
+  imagec_dimensions_keep: "الأصلية",
+  imagec_width: "العرض ({unit})",
+  imagec_height: "الارتفاع ({unit})",
+  imagec_dimensions_fit: "تتلاءم الصورة دون تكبيرها، وتُضاف هوامش عند الحاجة.",
+  imagec_dimensions_dpi: "اختر قيمة DPI لتعيين الأبعاد بالسنتيمتر أو الملليمتر.",
+  imagec_dimensions_invalid: "أدخل عرضًا وارتفاعًا أكبر من صفر.",
+  imagec_dimensions_limit: "تتجاوز الأبعاد المطلوبة 32 ميغابكسل.",
+  imagec_target_exact_miss: "تعذّر ضبط {name} إلى {target} عند {width} × {height} بكسل. أصغر نتيجة هي {size}. جرّب أبعادًا أقل أو حدًا أكبر أو تنسيقًا آخر.",
   prog_compressing:  'جارٍ الضغط…',
   prog_compress_image: 'ضغط الصورة {n} من {total}…',
   prog_reading_page: 'جارٍ قراءة الصفحة {n} من {total}…',

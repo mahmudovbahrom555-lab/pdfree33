@@ -37,21 +37,24 @@ export async function readExifAngle(file) {
   return 0;
 }
 
+// JPEG EXIF and raw TIFF use the same IFD0 entry layout.
+export function* exifIfdEntries(view, tiffStart) {
+  const little = view.getUint16(tiffStart) === 0x4949;
+  const ifd = tiffStart + view.getUint32(tiffStart + 4, little);
+  const count = view.getUint16(ifd, little);
+  for (let i = 0; i < count; i++) {
+    const offset = ifd + 2 + i * 12;
+    yield { tag: view.getUint16(offset, little), offset, little };
+  }
+}
+
 function _extractOrientation(view, tiffStart) {
   try {
-    const littleEndian = view.getUint16(tiffStart) === 0x4949;
-    const ifdOffset    = view.getUint32(tiffStart + 4, littleEndian);
-    const entryCount   = view.getUint16(tiffStart + ifdOffset, littleEndian);
-    for (let i = 0; i < entryCount; i++) {
-      const entryOffset = tiffStart + ifdOffset + 2 + i * 12;
-      if (view.getUint16(entryOffset, littleEndian) === 0x0112) {
-        const val = view.getUint16(entryOffset + 8, littleEndian);
-        return { 1: 0, 3: 180, 6: 90, 8: -90 }[val] ?? 0;
-      }
+    for (const { tag, offset, little } of exifIfdEntries(view, tiffStart)) {
+      if (tag !== 0x0112) continue;
+      const val = view.getUint16(offset + 8, little);
+      return { 1: 0, 3: 180, 6: 90, 8: -90 }[val] ?? 0;
     }
-    return 0;
-  } catch {
-    // Corrupted EXIF structure — safe fallback, no rotation applied
-    return 0;
-  }
+  } catch { /* corrupted or truncated EXIF */ }
+  return 0;
 }

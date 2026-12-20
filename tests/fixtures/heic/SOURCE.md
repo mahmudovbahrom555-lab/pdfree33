@@ -20,3 +20,9 @@ genuine, real-codec HEIC file (`file sample.heic` reports "ISO Media, HEIF Image
 Still Picture Profile") — not a relabeled JPEG/PNG. Used by `tests/heicDecode.integration.test.js`
 to verify `js/heicDecode.js` actually decodes real HEIC bytes via the vendored libheif WASM build,
 not just that it recognizes the file extension.
+
+`density-144.heic` is a second synthetic sample for DPI preservation. Its pixels
+come from `../image-exif-gps-rot6.jpg`. Pillow wrote a JPEG with EXIF X/Y
+resolution 144, resolution unit inches, and orientation removed. The JPEG
+was then encoded with `heif-enc -q 85`. The coordinates in the source JPEG
+are synthetic and exercise removal of EXIF on export.

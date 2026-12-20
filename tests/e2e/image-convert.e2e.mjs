@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -48,7 +49,8 @@ async function download(page) {
   const pending = page.waitForEvent('download', { timeout: 25000 });
   await page.locator('#mergeBtn').click();
   const result = await pending;
-  return { name: result.suggestedFilename(), bytes: await readFile(await result.path()) };
+  const path = await result.path();
+  return { name: result.suggestedFilename(), path, bytes: await readFile(path) };
 }
 
 async function readImage(page, bytes, type) {
@@ -64,6 +66,23 @@ async function readImage(page, bytes, type) {
     image.close();
     return { width, height, corner };
   }, bytes.toString('base64'));
+}
+
+function pillowImage(file) {
+  const script = [
+    'import json, sys',
+    'from PIL import Image',
+    'with Image.open(sys.argv[1]) as i: i.verify()',
+    'with Image.open(sys.argv[1]) as i:',
+    '    i.load()',
+    "    print(json.dumps({'dpi': i.info.get('dpi'), 'size': i.size, 'format': i.format, 'exif': bool(i.getexif())}))",
+  ].join('\n');
+  return JSON.parse(execFileSync(process.env.PDFREE_PYTHON || 'python3', ['-c', script, file.path], { encoding: 'utf8' }));
+}
+
+function checkDpi({ dpi }, expected) {
+  assert(dpi?.length === 2, 'download had no usable DPI metadata');
+  assert(dpi.every(value => Math.abs(value - expected) < 0.01), `expected ${expected} DPI, got ${dpi}`);
 }
 
 async function detailedImage(page, width, height) {
@@ -183,6 +202,87 @@ try {
     const size = new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(normal.bytes.length / 1000);
     assert(toast.includes(size + ' KB at 320 × 240 px'), toast);
     assert.equal(downloaded, false);
+  });
+
+  await test('Pillow reads 300 DPI from both downloaded JPG and PNG', async page => {
+    await page.locator('#fileInput').setInputFiles(fixture('merge_alpha.png'));
+    await page.locator('#imageConvertDpi').selectOption('300');
+    await page.locator('#imageConvertTarget').selectOption('100');
+    for (const format of ['jpg', 'png']) {
+      await page.locator('#imageConvertFormat').selectOption(format);
+      const result = await download(page);
+      assert(result.bytes.length <= 100000);
+      assert(signature[format](result.bytes));
+      const independent = pillowImage(result);
+      assert.deepEqual(independent.size, [160, 120]);
+      assert.equal(independent.exif, false);
+      checkDpi(independent, 300);
+    }
+  });
+
+  await test('the default preserves known source DPI from genuine HEIC', async page => {
+    const result = await convert(page, fixture('heic/density-144.heic'), 'png');
+    const independent = pillowImage(result);
+    checkDpi(independent, 144);
+    assert.equal(independent.exif, false);
+  });
+
+  await test('exact physical dimensions use the requested DPI and preserve aspect ratio', async page => {
+    await page.locator('#fileInput').setInputFiles(fixture('merge_alpha.png'));
+    await page.locator('#imageConvertFormat').selectOption('png');
+    await page.locator('#imageConvertDpi').selectOption('300');
+    await page.locator('#imageConvertSizeUnit').selectOption('cm');
+    await page.locator('#imageConvertWidth').fill('2.54');
+    await page.locator('#imageConvertHeight').fill('1.27');
+    const result = await download(page);
+    const independent = pillowImage(result);
+    assert.deepEqual(independent.size, [300, 150]);
+    checkDpi(independent, 300);
+    assert.deepEqual((await readImage(page, result.bytes, 'png')).corner, [0, 0, 0, 0]);
+  });
+
+  await test('exact pixel dimensions remain fixed when the requested byte limit is impossible', async page => {
+    const file = await detailedImage(page, 640, 480);
+    await page.locator('#fileInput').setInputFiles(file);
+    await page.locator('#imageConvertDpi').selectOption('300');
+    await page.locator('#imageConvertSizeUnit').selectOption('px');
+    await page.locator('#imageConvertWidth').fill('600');
+    await page.locator('#imageConvertHeight').fill('450');
+    await page.locator('#imageConvertTarget').selectOption('custom');
+    await page.locator('#imageConvertTargetKb').fill('1');
+
+    let downloaded = false;
+    const onDownload = () => { downloaded = true; };
+    page.on('download', onDownload);
+    await page.locator('#mergeBtn').click();
+    await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('1 KB at 600 × 450 px'));
+    assert.equal(downloaded, false);
+    assert.equal(await page.locator('#imageConvertWidth').inputValue(), '600');
+    assert.equal(await page.locator('#imageConvertHeight').inputValue(), '450');
+    page.off('download', onDownload);
+
+    await page.locator('#imageConvertTarget').selectOption('');
+    const independent = pillowImage(await download(page));
+    assert.deepEqual(independent.size, [600, 450]);
+    checkDpi(independent, 300);
+  });
+
+  await test('WebP disables DPI and keeps the equivalent dimensions in pixels when switching format', async page => {
+    await page.locator('#fileInput').setInputFiles(fixture('merge_alpha.png'));
+    await page.locator('#imageConvertDpi').selectOption('150');
+    await page.locator('#imageConvertSizeUnit').selectOption('mm');
+    await page.locator('#imageConvertWidth').fill('25.4');
+    await page.locator('#imageConvertHeight').fill('12.7');
+    await page.locator('#imageConvertFormat').selectOption('webp');
+    assert(await page.locator('#imageConvertDpi').isDisabled());
+    await page.locator('#imageConvertDpiHint').waitFor();
+    assert.match(await page.locator('#imageConvertDpiHint').textContent(), /DPI is saved in JPG and PNG/);
+    assert.equal(await page.locator('#imageConvertSizeUnit').inputValue(), 'px');
+    const result = await download(page);
+    assert(signature.webp(result.bytes));
+    const independent = pillowImage(result);
+    assert.deepEqual(independent.size, [150, 75]);
+    assert.equal(independent.dpi, null);
   });
 
   await test('drop-zone recommendation opens the converter with the selected file on a small phone', async page => {

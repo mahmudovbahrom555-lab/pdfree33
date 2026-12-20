@@ -6,7 +6,7 @@ window.PDFREE_LOCALE = {
   // when users type in Indonesian. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["konverter gambar", "konversi gambar", "png ke jpg", "heic ke jpg", "kompres gambar", "kompres foto", "gambar 100 kb"],
+    imageConvert: ["konverter gambar", "konversi gambar", "png ke jpg", "heic ke jpg", "kompres gambar", "kompres foto", "gambar 100 kb", "ubah dpi", "ubah resolusi gambar", "ubah dimensi gambar"],
     merge:            ['gabungkan', 'gabung', 'satukan', 'gabung pdf', 'gabungkan file', 'satukan file', 'jadi satu file', 'selang-seling halaman', 'gabung halaman ganjil genap', 'pindai bolak-balik'],
     split:            ['pisahkan', 'pisah', 'potong', 'bagi pdf', 'pecah pdf'],
     compress:         ['kompres', 'perkecil', 'kecilkan ukuran', 'mampatkan', 'ukuran file besar', 'terlalu besar', 'perkecil ukuran'],
@@ -104,6 +104,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "Dimensi piksel PNG dikurangi agar ukuran file sesuai batas.",
   imagec_target_invalid: "Masukkan bilangan bulat dari 1 hingga {max} KB.",
   imagec_target_miss: "{name} tidak muat dalam batas {target}. Hasil terkecil {size} pada {width} × {height} px. Coba batas lebih besar atau format lain.",
+  imagec_dpi_keep: "Asli",
+  imagec_dpi_custom: "DPI khusus",
+  imagec_dpi_webp: "DPI disimpan dalam JPG dan PNG.",
+  imagec_dpi_invalid: "Masukkan bilangan bulat dari 1 hingga {max} DPI.",
+  imagec_dimensions: "Dimensi gambar",
+  imagec_dimensions_keep: "Asli",
+  imagec_width: "Lebar ({unit})",
+  imagec_height: "Tinggi ({unit})",
+  imagec_dimensions_fit: "Gambar disesuaikan tanpa diperbesar, dengan ruang tepi bila perlu.",
+  imagec_dimensions_dpi: "Pilih nilai DPI untuk mengatur dimensi dalam cm atau mm.",
+  imagec_dimensions_invalid: "Masukkan lebar dan tinggi yang lebih besar dari nol.",
+  imagec_dimensions_limit: "Dimensi yang diminta melebihi 32 megapiksel.",
+  imagec_target_exact_miss: "{name} melebihi {target} pada {width} × {height} px. Hasil terkecil {size}. Coba dimensi lebih kecil, batas lebih besar, atau format lain.",
   prog_compressing:  'Sedang mengompres...',
   prog_compress_image: 'Mengompres gambar {n} dari {total}…',
   prog_reading_page: 'Membaca halaman {n} dari {total}…',

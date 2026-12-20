@@ -6,7 +6,7 @@ window.PDFREE_LOCALE = {
   // when users type in Vietnamese. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["chuyển đổi hình ảnh", "đổi đuôi ảnh", "png sang jpg", "heic sang jpg", "nén ảnh", "nén hình ảnh", "ảnh 100 kb"],
+    imageConvert: ["chuyển đổi hình ảnh", "đổi đuôi ảnh", "png sang jpg", "heic sang jpg", "nén ảnh", "nén hình ảnh", "ảnh 100 kb", "đổi dpi", "đổi độ phân giải ảnh", "thay đổi kích thước ảnh"],
     merge:            ['ghép', 'ghép file', 'gộp', 'hợp nhất', 'nối file', 'ghép pdf', 'gộp file', 'xen kẽ trang', 'gộp trang chẵn lẻ', 'quét hai mặt'],
     split:            ['tách', 'chia', 'cắt', 'tách trang', 'chia nhỏ pdf'],
     compress:         ['nén', 'giảm dung lượng', 'thu nhỏ', 'tối ưu', 'file quá nặng', 'giảm kích thước'],
@@ -104,6 +104,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "PNG giảm kích thước điểm ảnh để đáp ứng giới hạn dung lượng.",
   imagec_target_invalid: "Nhập số nguyên từ 1 đến {max} KB.",
   imagec_target_miss: "{name} vượt giới hạn {target}. Kết quả nhỏ nhất là {size} ở {width} × {height} px. Hãy tăng giới hạn hoặc chọn định dạng khác.",
+  imagec_dpi_keep: "Giá trị gốc",
+  imagec_dpi_custom: "DPI tùy chỉnh",
+  imagec_dpi_webp: "DPI được lưu trong JPG và PNG.",
+  imagec_dpi_invalid: "Nhập số nguyên từ 1 đến {max} DPI.",
+  imagec_dimensions: "Kích thước ảnh",
+  imagec_dimensions_keep: "Kích thước gốc",
+  imagec_width: "Chiều rộng ({unit})",
+  imagec_height: "Chiều cao ({unit})",
+  imagec_dimensions_fit: "Ảnh được đặt vừa khung mà không phóng to, có thể thêm viền nếu cần.",
+  imagec_dimensions_dpi: "Chọn DPI để đặt kích thước theo cm hoặc mm.",
+  imagec_dimensions_invalid: "Nhập chiều rộng và chiều cao lớn hơn 0.",
+  imagec_dimensions_limit: "Kích thước yêu cầu vượt quá 32 megapixel.",
+  imagec_target_exact_miss: "{name} vượt quá {target} ở {width} × {height} px. Kết quả nhỏ nhất là {size}. Hãy giảm kích thước, tăng giới hạn hoặc đổi định dạng.",
   prog_compressing:  'Đang nén...',
   prog_compress_image: 'Đang nén ảnh {n}/{total}…',
   prog_reading_page: 'Đang đọc trang {n}/{total}…',

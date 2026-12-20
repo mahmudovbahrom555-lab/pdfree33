@@ -6,7 +6,7 @@ window.PDFREE_LOCALE = {
   // when users type in Russian. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["конвертер картинок", "конвертер изображений", "картинку в jpg", "перевести png в jpg", "сжать изображение", "сжать фото", "сжать фото до 100 кб"],
+    imageConvert: ["конвертер картинок", "конвертер изображений", "картинку в jpg", "перевести png в jpg", "сжать изображение", "сжать фото", "сжать фото до 100 кб", "изменить dpi", "изменить разрешение фото", "размер изображения"],
     merge:            ['объединить', 'слияние', 'соединить', 'склеить', 'объединение файлов', 'соединить pdf', 'слить', 'чередовать страницы', 'чётные и нечётные страницы', 'двусторонний скан', 'лицевые и оборотные'],
     split:            ['разделить', 'разбить', 'разрезать', 'разделение'],
     compress:         ['сжать', 'сжатие', 'уменьшить размер', 'уменьшить', 'оптимизировать', 'большой файл'],
@@ -104,6 +104,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "Для PNG лимит достигается уменьшением размеров в пикселях.",
   imagec_target_invalid: "Введите целое число от 1 до {max} КБ.",
   imagec_target_miss: "{name} не удалось уложить в {target}. Минимум — {size} при {width} × {height} пикс. Увеличьте лимит или выберите другой формат.",
+  imagec_dpi_keep: "Исходный",
+  imagec_dpi_custom: "Свой DPI",
+  imagec_dpi_webp: "DPI записывается в JPG и PNG.",
+  imagec_dpi_invalid: "Введите целое число от 1 до {max} DPI.",
+  imagec_dimensions: "Размеры изображения",
+  imagec_dimensions_keep: "Исходные",
+  imagec_width: "Ширина ({unit})",
+  imagec_height: "Высота ({unit})",
+  imagec_dimensions_fit: "Изображение вписывается в заданные размеры с полями при необходимости. Исходник не увеличивается.",
+  imagec_dimensions_dpi: "Выберите DPI, чтобы задать размеры в см или мм.",
+  imagec_dimensions_invalid: "Введите ширину и высоту больше нуля.",
+  imagec_dimensions_limit: "Заданные размеры превышают 32 мегапикселя.",
+  imagec_target_exact_miss: "{name} при {width} × {height} пикс. не удалось уложить в {target}. Минимум — {size}. Уменьшите размеры, увеличьте лимит или смените формат.",
   prog_compressing:  'Сжатие...',
   prog_compress_image: 'Сжатие изображения {n} из {total}…',
   prog_reading_page: 'Читаем страницу {n} из {total}…',

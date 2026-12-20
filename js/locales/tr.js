@@ -5,7 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Turkish. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["görsel dönüştürücü", "resim dönüştürme", "png jpg çevir", "heic jpg çevir", "görsel sıkıştır", "resim sıkıştır", "100 kb görsel"],
+    imageConvert: ["görsel dönüştürücü", "resim dönüştürme", "png jpg çevir", "heic jpg çevir", "görsel sıkıştır", "resim sıkıştır", "100 kb görsel", "dpi değiştir", "görsel çözünürlüğünü değiştir", "görsel boyutlandır"],
     merge:            ['birleştir', 'birleştirme', 'pdf birleştir', 'dosyaları birleştir', 'tek dosya yap', "pdf'leri birleştir", 'sayfaları dönüşümlü', 'tek ve çift sayfaları birleştir', 'çift taraflı tarama'],
     split:            ['böl', 'ayır', 'bölme', 'parçala'],
     compress:         ['sıkıştır', 'küçült', 'boyut küçült', 'optimize et', 'dosya boyutu', 'çok büyük'],
@@ -103,6 +103,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "PNG dosyası sınıra uydurulurken piksel boyutları küçültülür.",
   imagec_target_invalid: "1 ile {max} KB arasında bir tam sayı girin.",
   imagec_target_miss: "{name}, {target} sınırını aşıyor. En küçük sonuç {width} × {height} px boyutunda {size}. Sınırı artırın veya başka bir biçim seçin.",
+  imagec_dpi_keep: "Orijinal",
+  imagec_dpi_custom: "Özel DPI",
+  imagec_dpi_webp: "DPI, JPG ve PNG dosyalarına kaydedilir.",
+  imagec_dpi_invalid: "1 ile {max} DPI arasında bir tam sayı girin.",
+  imagec_dimensions: "Görsel boyutları",
+  imagec_dimensions_keep: "Orijinal",
+  imagec_width: "Genişlik ({unit})",
+  imagec_height: "Yükseklik ({unit})",
+  imagec_dimensions_fit: "Görsel büyütülmeden sığdırılır, gerekirse kenar boşluğu eklenir.",
+  imagec_dimensions_dpi: "Boyutları cm veya mm olarak ayarlamak için DPI seçin.",
+  imagec_dimensions_invalid: "Pozitif bir genişlik ve yükseklik girin.",
+  imagec_dimensions_limit: "İstenen boyutlar 32 megapikseli aşıyor.",
+  imagec_target_exact_miss: "{name}, {width} × {height} px boyutunda {target} sınırını aşıyor. En küçük sonuç {size}. Boyutları küçültün, sınırı artırın veya biçimi değiştirin.",
   prog_compressing:  'Sıkıştırılıyor...',
   prog_compress_image: 'Görsel sıkıştırılıyor {n}/{total}…',
   prog_reading_page: '{total} sayfadan {n}. sayfa okunuyor…',

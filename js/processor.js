@@ -13,7 +13,7 @@ import { setProgress, hideProgress, setButtonProcessing, setButtonReady,
 import { selectedFiles, setFilesLocked, renderList, markUnreadable, removeFile } from './files.js';
 import { trackToolError, trackBatchStart, trackBatchSuccess, trackRepair, trackFileUnreadable, trackToolNotice, trackTooLarge } from './analytics.js';
 import { TOOLS } from './config.js';
-import { maxFileMb, isLargeDevice, imageLanes } from './fileLimits.js';
+import { maxFileMb, isLargeDevice, imageLanes, MAX_IMAGE_CONVERT_PIXELS } from './fileLimits.js';
 import { getRunner, getWorkerTool } from './toolRegistry.js';
 import { copyText } from './quickEditCopyText.js';
 import { watermarkTextRequest } from './watermarkTextRequest.js';
@@ -513,7 +513,7 @@ export async function doProcess(currentTool, extraParams = {}) {
 
 // ── Image Converter ────────────────────────────────────────────
 
-async function _runImageConvert(files, { format, target, targetBytes }, signal) {
+async function _runImageConvert(files, { format, target, targetBytes, dpi, dpiChoice, exact }, signal) {
   const tool = 'imageConvert';
   if (files.some(file => !_checkSize(file, maxFileMb(tool)))) { _abortUI(); return; }
   const formatLabel = format === 'webp' ? 'WebP' : format.toUpperCase();
@@ -536,7 +536,7 @@ async function _runImageConvert(files, { format, target, targetBytes }, signal) 
         t('imagec_progress', { current: data.fileIndex + 1, total: files.length }));
     };
     // Sequential decoding bounds memory even when a TIFF contains many pages.
-    worker.postMessage({ files, format, maxPixels: 32000000, targetBytes });
+    worker.postMessage({ files, format, maxPixels: MAX_IMAGE_CONVERT_PIXELS, targetBytes, dpi, exact });
   });
   if (!data || signal.aborted) return;
 
@@ -562,7 +562,7 @@ async function _runImageConvert(files, { format, target, targetBytes }, signal) 
     result.images.forEach(({ blob, code, size, width, height }, page) => {
       const base = result.images.length > 1 ? `${stem}-p${page + 1}` : stem;
       if (code === 'target') {
-        const message = t('imagec_target_miss', {
+        const message = t(exact ? 'imagec_target_exact_miss' : 'imagec_target_miss', {
           name: base, target: formatTargetBytes(targetBytes), size: formatTargetBytes(size), width, height,
         });
         targetWarning ??= message;
@@ -601,7 +601,9 @@ async function _runImageConvert(files, { format, target, targetBytes }, signal) 
   setProgress(100, t('prog_done'));
   let desc = t('imagec_result', { count: outputs.length, format: formatLabel, size: fmtSize(blob.size) });
   if (failed.length) desc += ` · ${failed.join(' · ')}`;
-  const mode = target ? `${format};target=${target}${target === 'custom' ? '' : 'kb'};fit=${targetWarning ? 'partial' : 'met'}` : format;
+  const targetMode = target ? `;target=${target}${target === 'custom' ? '' : 'kb'};fit=${targetWarning ? 'partial' : 'met'}` : '';
+  const dpiMode = dpiChoice ? `;dpi=${dpiChoice}` : '';
+  const mode = format + targetMode + dpiMode;
   document.dispatchEvent(new CustomEvent('pdfree:success', { detail: { tool, blob, desc, filename, mode } }));
   if (targetWarning) showToast(targetWarning, 8000);
 }

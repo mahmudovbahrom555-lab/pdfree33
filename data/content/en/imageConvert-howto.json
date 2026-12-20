@@ -25,6 +25,12 @@
     {
       "@type": "HowToStep",
       "position": 4,
+      "name": "Set DPI or exact dimensions (optional)",
+      "text": "Choose DPI for JPG or PNG. Enter exact dimensions in pixels, or use cm or mm at the chosen DPI."
+    },
+    {
+      "@type": "HowToStep",
+      "position": 5,
       "name": "Convert and download",
       "text": "Press Convert images. One resulting picture downloads directly. Two or more are packaged in a ZIP."
     }

@@ -5,7 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Polish. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["konwerter obrazów", "konwertuj obrazy", "png na jpg", "heic na jpg", "kompresuj obraz", "kompresuj zdjęcie", "obraz do 100 kb"],
+    imageConvert: ["konwerter obrazów", "konwertuj obrazy", "png na jpg", "heic na jpg", "kompresuj obraz", "kompresuj zdjęcie", "obraz do 100 kb", "zmień dpi", "zmień rozdzielczość obrazu", "zmień wymiary obrazu"],
     merge:            ['scal', 'scalanie', 'połącz', 'złącz', 'łączenie plików', 'wiele pdf', 'połącz pdf', 'przeplataj strony', 'strony parzyste i nieparzyste', 'skan dwustronny'],
     split:            ['podziel', 'podzielić', 'rozdziel', 'wytnij', 'usuwanie stron'],
     compress:         ['kompresuj', 'kompresja', 'zmniejsz', 'mniejszy', 'optymalizuj', 'rozmiar pliku', 'za duży plik'],
@@ -103,6 +103,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "Aby zmieścić PNG w limicie, zmniejszamy wymiary w pikselach.",
   imagec_target_invalid: "Wpisz liczbę całkowitą od 1 do {max} KB.",
   imagec_target_miss: "{name} przekracza {target}. Najmniejszy wynik to {size} przy {width} × {height} px. Zwiększ limit lub wybierz inny format.",
+  imagec_dpi_keep: "Źródłowe",
+  imagec_dpi_custom: "Własne DPI",
+  imagec_dpi_webp: "DPI zapisuje się w JPG i PNG.",
+  imagec_dpi_invalid: "Wpisz liczbę całkowitą od 1 do {max} DPI.",
+  imagec_dimensions: "Wymiary obrazu",
+  imagec_dimensions_keep: "Źródłowe",
+  imagec_width: "Szerokość ({unit})",
+  imagec_height: "Wysokość ({unit})",
+  imagec_dimensions_fit: "Obraz mieści się w tych wymiarach bez powiększania, w razie potrzeby z marginesami.",
+  imagec_dimensions_dpi: "Wybierz DPI, aby ustawić wymiary w cm lub mm.",
+  imagec_dimensions_invalid: "Wpisz dodatnią szerokość i wysokość.",
+  imagec_dimensions_limit: "Żądane wymiary przekraczają 32 megapiksele.",
+  imagec_target_exact_miss: "{name} przekracza {target} przy {width} × {height} px. Najmniejszy wynik to {size}. Zmniejsz wymiary, podnieś limit lub wybierz inny format.",
   prog_compressing:  'Kompresowanie...',
   prog_compress_image: 'Kompresja obrazu {n} z {total}…',
   prog_reading_page: 'Czytanie strony {n} z {total}…',

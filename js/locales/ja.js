@@ -8,7 +8,7 @@ window.PDFREE_LOCALE = {
   // Includes both native kanji/hiragana forms and katakana/romaji loanword
   // variants, since real users mix scripts and IME conversion habits.
   search_tags: {
-    imageConvert: ["画像変換", "画像形式変換", "pngをjpgに", "heicをjpgに", "画像圧縮", "写真圧縮", "画像を100kbに"],
+    imageConvert: ["画像変換", "画像形式変換", "pngをjpgに", "heicをjpgに", "画像圧縮", "写真圧縮", "画像を100kbに", "dpiを変更", "画像の解像度を変える", "画像のサイズ変更"],
     merge:            ['結合', '結合する', '合体', 'ファイルを結合', 'まとめる', 'マージ', 'PDF結合', 'ページを交互に', '奇数ページ 偶数ページ 結合', '両面スキャン', '表裏 結合'],
     split:            ['分割', '分ける', 'ページを削除', '切り分ける', 'スプリット'],
     compress:         ['圧縮', '圧縮する', '小さくする', 'ファイルサイズを小さく', '最適化', '容量が大きい'],
@@ -106,6 +106,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "PNG はピクセル寸法を縮小して上限に合わせます。",
   imagec_target_invalid: "1〜{max} KB の整数を入力してください。",
   imagec_target_miss: "{name} を {target} 以下にできませんでした。最小は {width} × {height} px で {size} です。上限を増やすか、別の形式を選んでください。",
+  imagec_dpi_keep: "元の DPI",
+  imagec_dpi_custom: "任意の DPI",
+  imagec_dpi_webp: "DPI は JPG と PNG に保存されます。",
+  imagec_dpi_invalid: "1〜{max} DPI の整数を入力してください。",
+  imagec_dimensions: "画像の寸法",
+  imagec_dimensions_keep: "元の寸法",
+  imagec_width: "幅（{unit}）",
+  imagec_height: "高さ（{unit}）",
+  imagec_dimensions_fit: "画像は拡大せずに収め、必要に応じて余白を追加します。",
+  imagec_dimensions_dpi: "cm または mm で寸法を指定するには DPI を選んでください。",
+  imagec_dimensions_invalid: "幅と高さに正の値を入力してください。",
+  imagec_dimensions_limit: "指定した寸法は 3200 万画素を超えています。",
+  imagec_target_exact_miss: "{name} を {width} × {height} px で {target} 以下にできませんでした。最小は {size} です。寸法を小さくするか、上限を増やすか、別の形式を選んでください。",
   prog_compressing:  '圧縮しています...',
   prog_compress_image: '画像を圧縮中 {n}/{total}…',
   prog_reading_page: '{total} ページ中 {n} ページ目を読み込み中…',
