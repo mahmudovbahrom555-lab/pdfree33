@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import JSZip from 'jszip';
+
+const fixture = name => fileURLToPath(new URL('../fixtures/' + name, import.meta.url));
+const base = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
+const browser = await chromium.launch(process.env.PDFREE_BROWSER_CHANNEL ? { channel: process.env.PDFREE_BROWSER_CHANNEL } : {});
+const sizes = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 664 } };
+const signature = {
+  jpg: bytes => bytes.subarray(0, 3).toString('hex') === 'ffd8ff',
+  png: bytes => bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a',
+  webp: bytes => bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP',
+};
+let passed = 0;
+let failed = 0;
+
+async function test(name, fn, options = {}) {
+  const { route = '/image-converter/', viewport = sizes.desktop, colorScheme = 'light', init } = options;
+  const context = await browser.newContext({ viewport, colorScheme, serviceWorkers: 'block' });
+  if (init) await context.addInitScript(init);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto(base + route, { waitUntil: 'load' });
+    await fn(page);
+    assert.deepEqual(errors, []);
+    console.log('  ✓ ' + name);
+    passed++;
+  } catch (error) {
+    console.error('  ✗ ' + name + '\n    ' + error.stack);
+    failed++;
+  } finally {
+    await context.close();
+  }
+}
+
+async function convert(page, files, format = 'jpg') {
+  await page.locator('#fileInput').setInputFiles(files);
+  await page.locator('#imageConvertFormat').selectOption(format);
+  return download(page);
+}
+
+async function download(page) {
+  const pending = page.waitForEvent('download', { timeout: 25000 });
+  await page.locator('#mergeBtn').click();
+  const result = await pending;
+  return { name: result.suggestedFilename(), bytes: await readFile(await result.path()) };
+}
+
+async function readImage(page, bytes, type) {
+  assert(signature[type](bytes), 'file signature must match requested format ' + type);
+  return page.evaluate(async encoded => {
+    const buffer = Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([buffer]));
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { width, height } = image;
+    const corner = Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    image.close();
+    return { width, height, corner };
+  }, bytes.toString('base64'));
+}
+
+async function readZip(file, expected) {
+  assert.equal(file.name, 'converted-images.zip');
+  const zip = await JSZip.loadAsync(file.bytes, { checkCRC32: true });
+  assert.deepEqual(Object.keys(zip.files), expected);
+  return Promise.all(expected.map(name => zip.file(name).async('nodebuffer')));
+}
+
+try {
+  await test('one JPEG downloads directly, with EXIF rotation applied and GPS removed', async page => {
+    const source = await readFile(fixture('image-exif-gps-rot6.jpg'));
+    assert(source.includes(Buffer.from('Exif\0\0')));
+    const result = await convert(page, fixture('image-exif-gps-rot6.jpg'));
+    assert.equal(result.name, 'image-exif-gps-rot6.jpg');
+    assert(!result.bytes.includes(Buffer.from('Exif\0\0')));
+    const { width, height } = await readImage(page, result.bytes, 'jpg');
+    assert.deepEqual([width, height], [100, 200]);
+  });
+
+  await test('one three-page TIFF yields three correctly sized PNGs in a ZIP', async page => {
+    const result = await convert(page, fixture('tiff/fax-g4-3p.tif'), 'png');
+    const members = await readZip(result, [1, 2, 3].map(n => 'fax-g4-3p-p' + n + '.png'));
+    assert.equal(new Set(members.map(bytes => bytes.toString('base64'))).size, 3);
+    for (const bytes of members) {
+      const { width, height } = await readImage(page, bytes, 'png');
+      assert.deepEqual([width, height], [420, 594]);
+    }
+  });
+
+  await test('all eight TIFF orientations produce the same upright raster', async page => {
+    const names = Array.from({ length: 8 }, (_, i) => 'orient-' + (i + 1));
+    const result = await convert(page, names.map(name => fixture('tiff/' + name + '.tif')), 'png');
+    const images = await readZip(result, names.map(name => name + '.png'));
+    const { width, height } = await readImage(page, images[0], 'png');
+    assert.deepEqual([width, height], [420, 594]);
+    for (const [index, bytes] of images.entries()) assert(bytes.equals(images[0]), names[index]);
+  });
+
+  await test('three JPEGs yield one ZIP with collision-free filenames and WebP bytes', async page => {
+    const buffer = await readFile(fixture('merge_exif_rot6.jpg'));
+    const files = ['photo.jpg', 'photo.jpeg', 'Photo.JPG'].map(name => ({ name, mimeType: 'image/jpeg', buffer }));
+    const archive = await convert(page, files, 'webp');
+    const members = await readZip(archive, ['photo.webp', 'photo-2.webp', 'Photo-3.webp']);
+    for (const bytes of members) assert(signature.webp(bytes));
+  });
+
+  await test('real HEIC retains its dimensions when exported as JPG on the Chinese page', async page => {
+    const result = await convert(page, fixture('heic/sample.heic'));
+    const { width, height } = await readImage(page, result.bytes, 'jpg');
+    assert.deepEqual([width, height], [400, 300]);
+  }, { route: '/zh/tupian-geshi-zhuanhuan/' });
+
+  await test('PNG and WebP keep transparency, JPEG uses white', async page => {
+    await page.locator('#fileInput').setInputFiles(fixture('merge_alpha.png'));
+    for (const format of ['png', 'webp', 'jpg']) {
+      await page.locator('#imageConvertFormat').selectOption(format);
+      const result = await download(page);
+      const actual = await readImage(page, result.bytes, format);
+      assert.deepEqual(actual.corner, format === 'jpg' ? [255, 255, 255, 255] : [0, 0, 0, 0]);
+      assert.deepEqual([actual.width, actual.height], [160, 120]);
+    }
+  });
+
+  await test('drop-zone recommendation opens the converter with the selected file on a small phone', async page => {
+    await page.locator('#heroFileInput').setInputFiles(fixture('merge_green.png'));
+    const recommendation = page.locator('.hero-rec-card').nth(1);
+    await recommendation.getByText('Image Converter', { exact: true }).waitFor();
+    await recommendation.click();
+    const format = page.locator('#imageConvertFormat');
+    await format.scrollIntoViewIfNeeded();
+    assert(await format.evaluate(element => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return height >= 44 && document.elementFromPoint(left + width / 2, top + height / 2) === element;
+    }), 'format control must remain reachable above the sticky action');
+    assert(signature.jpg((await download(page)).bytes));
+  }, { route: '/', viewport: sizes.mobile, colorScheme: 'dark' });
+  // A browser that can't write WebP (canvas gives PNG for it): WebP not offered, said why
+  await test('WebP is not offered where the browser cannot write it', async page => {
+    await page.locator('#fileInput').setInputFiles(fixture('image-exif-gps-rot6.jpg'));
+    const webp = page.locator('#imageConvertFormat option[value="webp"]');
+    assert.equal(await webp.isDisabled(), true);
+    assert.match(await webp.textContent(), /not supported/);
+  }, { init: () => {
+    const real = HTMLCanvasElement.prototype.toDataURL;
+    HTMLCanvasElement.prototype.toDataURL = function (type, ...rest) { return real.call(this, type === 'image/webp' ? 'image/png' : type, ...rest); };
+  } });
+} finally {
+  await browser.close();
+}
+console.log(`\nImage Converter: ${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;

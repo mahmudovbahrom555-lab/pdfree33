@@ -196,7 +196,7 @@ const _FORMATS = [
 ];
 const _CONVERTS = {
   pdf2word: ['pdf', 'word'], docx2pdf: ['word', 'pdf'], pdf2ppt: ['pdf', 'ppt'], pdf2excel: ['pdf', 'excel'],
-  pdf2md: ['pdf', 'md'], jpg2pdf: ['image', 'pdf'], pdf2jpg: ['pdf', 'image'],
+  pdf2md: ['pdf', 'md'], jpg2pdf: ['image', 'pdf'], pdf2jpg: ['pdf', 'image'], imageConvert: ['image', 'image'],
 };
 function _direction(q) {
   const at = [];
@@ -204,9 +204,10 @@ function _direction(q) {
     const m = q.match(re);
     if (m) at.push([m.index, fmt]);
   }
-  // one image format to another, "jpg to png": no converter here goes that way
-  const imgRe = _FORMATS.find(([f]) => f === 'image')[1];
-  if (at.length === 1 && at[0][1] === 'image' && new Set(q.match(new RegExp(imgRe.source, 'g'))).size > 1) return ['image', 'image'];
+  // Match image-to-image requests to the converter, even when a tag is absent.
+  if (at.length === 1 && at[0][1] === 'image' && new Set(q.match(/\b(?:jpe?g|png|webp|hei[cf]|tiff?)\b/g)).size > 1) {
+    return ['image', 'image'];
+  }
   if (at.length !== 2) return null;
   at.sort((a, b) => a[0] - b[0]);
   return [at[0][1], at[1][1]];

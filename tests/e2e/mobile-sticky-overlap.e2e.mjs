@@ -26,12 +26,12 @@
 //  a refactor that drops the scroll-into-view call, fails the build
 //  instead of shipping unnoticed.
 //
-//  Two tools checked (not all ~30 — this asserts the SHARED mechanism,
+//  Three tools checked (not all tools — this asserts the SHARED mechanism,
 //  which a manual full-site audit already confirmed applies uniformly;
 //  see the memory this test was written from): Merge (multi:true, the
 //  originally-reported tool) and Watermark (a different preceding-content
 //  height/options-panel shape, confirming the fix isn't accidentally
-//  tuned to Merge's specific layout).
+//  tuned to Merge's specific layout), plus the Image Converter.
 //
 //  And a toast you can tap (every error's — it opens the report, or a
 //  repair) kept catching taps after it faded (2026-10-24): it only lost
@@ -54,6 +54,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE_URL  = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
 const FILE_1    = path.join(__dirname, '..', 'fixtures', 'normal-1page.pdf');
 const FILE_2    = path.join(__dirname, '..', 'fixtures', 'normal-3page.pdf');
+const imageFiles = ['merge_green.png', 'merge_exif_rot6.jpg'].map(name => path.join(__dirname, '..', 'fixtures', name));
 
 let passed = 0, failed = 0;
 async function test(name, fn) {
@@ -109,16 +110,18 @@ try {
   process.exit(1);
 }
 
-for (const slug of ['merge-pdf', 'watermark-pdf']) {
+for (const slug of ['merge-pdf', 'watermark-pdf', 'image-converter']) {
+  const [first, second] = slug === 'image-converter' ? imageFiles : [FILE_1, FILE_2];
   await test(`${slug}: single first file — no overlap, tap hits the file item`, async () => {
     const context = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
     const page = await context.newPage();
     try {
       await page.goto(`${BASE_URL}/${slug}/`, { waitUntil: 'load', timeout: 30000 });
-      await page.setInputFiles('#fileInput', FILE_1);
+      await page.setInputFiles('#fileInput', first);
       await page.waitForTimeout(1200); // let the smooth scroll finish
 
       const result = await checkNoOverlap(page);
+      if (result.skipped && slug === 'image-converter') throw new Error(result.skipped);
       if (result.skipped) { console.log(`    (skipped: ${result.skipped})`); return; }
       if (result.overlapArea > 0) throw new Error(`#fileList overlaps a sticky/fixed element (area=${result.overlapArea}px²)`);
       expect(result.tapHitsFileList).toBe(true);
@@ -134,10 +137,11 @@ for (const slug of ['merge-pdf', 'watermark-pdf']) {
     const page = await context.newPage();
     try {
       await page.goto(`${BASE_URL}/${slug}/`, { waitUntil: 'load', timeout: 30000 });
-      await page.setInputFiles('#fileInput', [FILE_1, FILE_2]);
+      await page.setInputFiles('#fileInput', [first, second]);
       await page.waitForTimeout(1200);
 
       const result = await checkNoOverlap(page);
+      if (result.skipped && slug === 'image-converter') throw new Error(result.skipped);
       if (result.skipped) { console.log(`    (skipped: ${result.skipped})`); return; }
       if (result.overlapArea > 0) throw new Error(`#fileList overlaps a sticky/fixed element (area=${result.overlapArea}px²)`);
       expect(result.tapHitsFileList).toBe(true);
@@ -151,14 +155,14 @@ for (const slug of ['merge-pdf', 'watermark-pdf']) {
     const page = await context.newPage();
     try {
       await page.goto(`${BASE_URL}/${slug}/`, { waitUntil: 'load', timeout: 30000 });
-      await page.setInputFiles('#fileInput', FILE_1);
+      await page.setInputFiles('#fileInput', first);
       await page.waitForTimeout(1200);
 
       await page.evaluate(() => window.scrollTo(0, 50));
       await page.waitForTimeout(200);
       const scrollBefore = await page.evaluate(() => window.scrollY);
 
-      await page.setInputFiles('#fileInput', [FILE_1, FILE_2]);
+      await page.setInputFiles('#fileInput', [first, second]);
       await page.waitForTimeout(800);
       const scrollAfter = await page.evaluate(() => window.scrollY);
 

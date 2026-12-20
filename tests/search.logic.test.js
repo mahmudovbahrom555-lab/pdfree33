@@ -718,7 +718,7 @@ test('signing and changing a PDF find Fill & Sign and Quick Edit in every langua
     fr: [['signer', 'fill'], ['signature', 'fill'], ['modification', 'quickEdit']],
     de: [['unterschreiben', 'fill'], ['ändern', 'quickEdit']], pt: [['assinar', 'fill']], it: [['firmare', 'fill']],
     ru: [['подписать', 'fill'], ['изменить', 'quickEdit']], ja: [['署名', 'fill']], ko: [['서명', 'fill']],
-    'zh-CN': [['签名', 'fill'], ['签字', 'fill'], ['png转化为', 'jpg2pdf']], id: [['tanda tangan', 'fill']],
+    'zh-CN': [['签名', 'fill'], ['签字', 'fill']], id: [['tanda tangan', 'fill']],
     vi: [['chữ ký', 'fill'], ['ký pdf', 'fill']], tr: [['imzala', 'fill']], nl: [['ondertekenen', 'fill']], pl: [['podpisz', 'fill']], ar: [['توقيع', 'fill']],
   };
   for (const [lang, list] of Object.entries(cases)) {
@@ -734,9 +734,9 @@ test('signing and changing a PDF find Fill & Sign and Quick Edit in every langua
 test('a converter is found only the way the request goes', () => {
   const cases = {
     en: [['word to pdf', 'docx2pdf'], ['pdf to word', 'pdf2word'], ['pdf to png', 'pdf2jpg'], ['png to pdf', 'jpg2pdf'],
-      ['power point to pdf', null], ['excel to pdf', null], ['jpg to png', null]],
+      ['power point to pdf', null], ['excel to pdf', null], ['jpg to png', 'imageConvert'], ['jpg tp png', 'imageConvert'], ['heic to jpg', 'imageConvert']],
     it: [['da word a pdf', 'docx2pdf'], ['pdf a word', 'pdf2word']], es: [['word a pdf', 'docx2pdf']],
-    'zh-CN': [['PPT转PDF', null], ['word转pdf', 'docx2pdf'], ['pdf转图片', 'pdf2jpg']], ru: [['ворд в пдф', 'docx2pdf']],
+    'zh-CN': [['PPT转PDF', null], ['word转pdf', 'docx2pdf'], ['pdf转图片', 'pdf2jpg'], ['图片格式转换', 'imageConvert'], ['png转化为', 'imageConvert'], ['格式', 'imageConvert'], ['heic转jpg', 'imageConvert']], ru: [['ворд в пдф', 'docx2pdf']],
   };
   for (const [lang, list] of Object.entries(cases)) {
     const idx = buildIndex(TOOLS, lang, lang === 'en' ? {} : loadLocaleSearchTags(lang));

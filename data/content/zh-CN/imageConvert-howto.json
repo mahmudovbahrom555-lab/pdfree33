@@ -1,0 +1,26 @@
+{
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "在线将图片转换为 JPG、PNG 或 WebP",
+  "description": "在浏览器中转换照片或扫描件的格式。支持 JPG、PNG、WebP、HEIC、HEIF 和 TIFF。",
+  "step": [
+    {
+      "@type": "HowToStep",
+      "position": 1,
+      "name": "添加图片",
+      "text": "选择设备中的文件，或将图片拖到拖放区（文件不会上传）。"
+    },
+    {
+      "@type": "HowToStep",
+      "position": 2,
+      "name": "选择输出格式",
+      "text": "照片可以用 JPG。需要保留透明背景时可选 PNG，接收方支持时也可选 WebP。"
+    },
+    {
+      "@type": "HowToStep",
+      "position": 3,
+      "name": "转换并下载",
+      "text": "点击「转换图片」。只有一张输出图片时直接下载，有两张或更多时打包成 ZIP。"
+    }
+  ]
+}

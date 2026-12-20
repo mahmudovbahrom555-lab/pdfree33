@@ -1,0 +1,26 @@
+{
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Convert pictures to JPG, PNG or WebP",
+  "description": "Change the format of photos and scans in your browser. The converter accepts JPG, PNG, WebP, HEIC, HEIF and TIFF.",
+  "step": [
+    {
+      "@type": "HowToStep",
+      "position": 1,
+      "name": "Add pictures",
+      "text": "Choose files from your device or drop them here."
+    },
+    {
+      "@type": "HowToStep",
+      "position": 2,
+      "name": "Choose an output format",
+      "text": "Select JPG for photos, PNG for transparency or WebP when the receiving app supports it."
+    },
+    {
+      "@type": "HowToStep",
+      "position": 3,
+      "name": "Convert and download",
+      "text": "Press Convert images. One resulting picture downloads directly. Two or more are packaged in a ZIP."
+    }
+  ]
+}

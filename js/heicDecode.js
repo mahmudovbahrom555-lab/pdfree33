@@ -70,32 +70,38 @@ export function decodeHeicToJpegBlob(file, quality = 0.92) {
   return p;
 }
 
+// Decode once into oriented pixels so callers choosing PNG or WebP do not
+// have to put the source through a lossy intermediate JPEG.
+export async function decodeHeicPixels(file, maxPixels = Infinity) {
+  const libheif = await _loadLibheif();
+  const decoder = new libheif.HeifDecoder();
+  let images = [];
+  try {
+    images = decoder.decode(await file.arrayBuffer()) || [];
+    const [image] = images;
+    if (!image) throw new Error('HEIC decode failed');
+    const width = image.get_width(), height = image.get_height();
+    if (!width || !height) throw new Error('HEIC dimensions missing');
+    if (width * height > maxPixels) throw new RangeError('image_dimensions_limit');
+    const pixels = { data: new Uint8ClampedArray(width * height * 4), width, height };
+    await new Promise((resolve, reject) => {
+      image.display(pixels, result => result ? resolve() : reject(new Error('HEIC decode failed')));
+    });
+    return pixels;
+  } finally {
+    for (const image of images) image.free();
+    // The bundled binding exposes the context handle but no decoder destructor.
+    if (decoder.decoder) libheif.heif_context_free(decoder.decoder);
+  }
+}
+
 async function _decode(file, quality) {
   try {
-    const libheif = await _loadLibheif();
-    const buf     = await file.arrayBuffer();
-    const decoder = new libheif.HeifDecoder();
-    const images  = decoder.decode(buf);
-    if (!images || !images.length) return null;
-
-    const image  = images[0]; // primary image; ignore thumbnails/depth maps
-    const width  = image.get_width();
-    const height = image.get_height();
-    if (!width || !height) return null;
-
-    const imgData = { data: new Uint8ClampedArray(width * height * 4), width, height };
-    await new Promise((resolve, reject) => {
-      image.display(imgData, (displayData) => {
-        if (!displayData) { reject(new Error('HEIC decode failed')); return; }
-        resolve();
-      });
-    });
-
+    const { data, width, height } = await decodeHeicPixels(file);
     const canvas = document.createElement('canvas');
-    canvas.width = width; canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    ctx.putImageData(new ImageData(imgData.data, width, height), 0, 0);
-
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
     return await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
   } catch {
     return null;

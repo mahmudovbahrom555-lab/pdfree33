@@ -5,6 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Dutch. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
+    imageConvert: ["afbeeldingsconverter", "afbeeldingen converteren", "png naar jpg", "heic naar jpg"],
     merge:            ['samenvoegen', 'combineren', 'pdf\'s samenvoegen', 'meerdere pdf\'s', 'pdf combineren', 'documenten samenvoegen', "pagina's afwisselen", 'voor- en achterkant', 'dubbelzijdig scannen'],
     split:            ['splitsen', 'opsplitsen', 'scheiden', 'knippen', 'pagina\'s verwijderen', 'pagina\'s uitsnijden'],
     compress:         ['comprimeren', 'verkleinen', 'kleiner maken', 'optimaliseren', 'bestandsgrootte', 'te groot bestand'],
@@ -87,6 +88,15 @@ window.PDFREE_LOCALE = {
   prog_loading_imgs: 'Afbeeldingen laden...',
   prog_packaging:    'Inpakken...',
   prog_zip:          'ZIP aanmaken...',
+  imagec_progress: "Afbeelding {current} van {total} converteren…",
+  imagec_result: "Geconverteerde afbeeldingen: {count} · {format} · {size}",
+  imagec_decode: "Kan {name} niet openen. Probeer een andere kopie.",
+  imagec_pixels: "{name} overschrijdt de limiet van 32 megapixels.",
+  imagec_browser: "Deze browser ondersteunt de conversie niet. Probeer een recente versie.",
+  imagec_encoder: "De browser kan {format} niet exporteren. Kies een ander formaat.",
+  imagec_webp_unsupported: 'niet ondersteund door deze browser',
+  imagec_timeout: "De conversie duurde te lang. Probeer een kleinere afbeelding.",
+  imagec_cta: "Afbeeldingen converteren",
   prog_compressing:  'Comprimeren...',
   prog_compress_image: 'Afbeelding {n} van {total} comprimeren…',
   prog_reading_page: 'Pagina {n} van {total} lezen…',

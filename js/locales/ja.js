@@ -8,10 +8,11 @@ window.PDFREE_LOCALE = {
   // Includes both native kanji/hiragana forms and katakana/romaji loanword
   // variants, since real users mix scripts and IME conversion habits.
   search_tags: {
+    imageConvert: ["画像変換", "画像形式変換", "pngをjpgに", "heicをjpgに"],
     merge:            ['結合', '結合する', '合体', 'ファイルを結合', 'まとめる', 'マージ', 'PDF結合', 'ページを交互に', '奇数ページ 偶数ページ 結合', '両面スキャン', '表裏 結合'],
     split:            ['分割', '分ける', 'ページを削除', '切り分ける', 'スプリット'],
     compress:         ['圧縮', '圧縮する', '小さくする', 'ファイルサイズを小さく', '最適化', '容量が大きい'],
-    jpg2pdf:          ['画像をPDFに', '写真をPDFに', 'JPGをPDFに', 'PNGをPDFに', '画像変換'],
+    jpg2pdf:          ['画像をPDFに', '写真をPDFに', 'JPGをPDFに', 'PNGをPDFに'],
     pdf2jpg:          ['PDFを画像に', 'PDFをJPGに', 'ページを書き出す', '画像に変換', '画像抽出', 'pdf cbz 変換'],
     redact:           ['黒塗り', '隠す', 'マスク', '塗りつぶす', '個人情報を隠す', 'レダクト'],
     rotate:           ['回転', '回す', '向きを変える', '横向き', '縦向き', '回転する'],
@@ -90,6 +91,15 @@ window.PDFREE_LOCALE = {
   prog_loading_imgs: '画像を読み込んでいます...',
   prog_packaging:    'パッケージ化しています...',
   prog_zip:          'ZIPを作成しています...',
+  imagec_progress: "画像を変換中（{current}/{total}）…",
+  imagec_result: "変換済み：{count} 枚 · {format} · {size}",
+  imagec_decode: "{name} を開けません。別のコピーをお試しください。",
+  imagec_pixels: "{name} は 3200 万画素の上限を超えています。",
+  imagec_browser: "このブラウザーでは画像を変換できません。最新版をお試しください。",
+  imagec_encoder: "このブラウザーでは {format} で保存できません。別の形式を選んでください。",
+  imagec_webp_unsupported: 'このブラウザーでは非対応',
+  imagec_timeout: "変換がタイムアウトしました。小さい画像をお試しください。",
+  imagec_cta: "画像を変換",
   prog_compressing:  '圧縮しています...',
   prog_compress_image: '画像を圧縮中 {n}/{total}…',
   prog_reading_page: '{total} ページ中 {n} ページ目を読み込み中…',

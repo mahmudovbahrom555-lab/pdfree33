@@ -5,6 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Polish. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
+    imageConvert: ["konwerter obrazów", "konwertuj obrazy", "png na jpg", "heic na jpg"],
     merge:            ['scal', 'scalanie', 'połącz', 'złącz', 'łączenie plików', 'wiele pdf', 'połącz pdf', 'przeplataj strony', 'strony parzyste i nieparzyste', 'skan dwustronny'],
     split:            ['podziel', 'podzielić', 'rozdziel', 'wytnij', 'usuwanie stron'],
     compress:         ['kompresuj', 'kompresja', 'zmniejsz', 'mniejszy', 'optymalizuj', 'rozmiar pliku', 'za duży plik'],
@@ -87,6 +88,15 @@ window.PDFREE_LOCALE = {
   prog_loading_imgs: 'Ładowanie obrazów...',
   prog_packaging:    'Pakowanie...',
   prog_zip:          'Tworzenie ZIP...',
+  imagec_progress: "Konwertowanie obrazu {current} z {total}…",
+  imagec_result: "Przekonwertowane obrazy: {count} · {format} · {size}",
+  imagec_decode: "Nie można otworzyć {name}. Spróbuj innej kopii.",
+  imagec_pixels: "{name} przekracza limit 32 megapikseli.",
+  imagec_browser: "Ta przeglądarka nie obsługuje konwersji. Użyj aktualnej wersji.",
+  imagec_encoder: "Przeglądarka nie może zapisać formatu {format}. Wybierz inny format.",
+  imagec_webp_unsupported: 'nieobsługiwane w tej przeglądarce',
+  imagec_timeout: "Konwersja trwała zbyt długo. Spróbuj użyć mniejszego obrazu.",
+  imagec_cta: "Konwertuj obrazy",
   prog_compressing:  'Kompresowanie...',
   prog_compress_image: 'Kompresja obrazu {n} z {total}…',
   prog_reading_page: 'Czytanie strony {n} z {total}…',

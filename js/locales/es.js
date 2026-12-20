@@ -5,6 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Spanish. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
+    imageConvert: ["convertidor de imágenes", "convertir imágenes", "png a jpg", "heic a jpg"],
     merge:            ['combinar', 'unir', 'fusionar', 'juntar', 'unir archivos', 'varios pdf', 'juntar pdf', 'intercalar páginas', 'alternar páginas', 'anverso y reverso', 'escaneo a doble cara'],
     split:            ['dividir', 'separar', 'cortar', 'quitar páginas', 'división'],
     compress:         ['comprimir', 'reducir', 'más pequeño', 'achicar', 'optimizar', 'tamaño de archivo', 'muy pesado'],
@@ -87,6 +88,15 @@ window.PDFREE_LOCALE = {
   prog_loading_imgs: 'Cargando imágenes...',
   prog_packaging:    'Empaquetando...',
   prog_zip:          'Creando ZIP...',
+  imagec_progress: "Convirtiendo imagen {current} de {total}…",
+  imagec_result: "Imágenes convertidas: {count} · {format} · {size}",
+  imagec_decode: "No se pudo abrir {name}. Prueba con otra copia.",
+  imagec_pixels: "{name} supera el límite de 32 megapíxeles.",
+  imagec_browser: "Este navegador no puede convertir imágenes. Prueba con una versión reciente.",
+  imagec_encoder: "El navegador no puede exportar {format}. Elige otro formato.",
+  imagec_webp_unsupported: 'no compatible con este navegador',
+  imagec_timeout: "La conversión tardó demasiado. Prueba con una imagen más pequeña.",
+  imagec_cta: "Convertir imágenes",
   prog_compressing:  'Comprimiendo...',
   prog_compress_image: 'Comprimiendo imagen {n} de {total}…',
   prog_reading_page: 'Leyendo la página {n} de {total}…',
