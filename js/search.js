@@ -180,7 +180,53 @@ export function minQueryLength(q) {
 // (and keyTerms, which handles "pdf2word" typed in full) are unaffected.
 const NO_FUZZY_RE = /\d/;
 
+// A converter goes one way. "power point to pdf" found PDF to PowerPoint,
+// "excel to pdf" PDF to Excel, Italian "da word a pdf" PDF to Word, "PPT转PDF"
+// JPG to PDF (Search Miss, 2026-12): the reverse of what was asked, worse
+// than nothing. When a request names two formats, a converter is kept only
+// if it goes from the first to the second; with none that does, the request
+// finds no converter (and is counted as a miss).
+const _FORMATS = [
+  ['word', /\b(?:docx?|word)\b|ворд|워드|ワード/],
+  ['ppt', /pptx?|power ?point|幻灯片|演示/],
+  ['excel', /xlsx?|excel|exel|エクセル|엑셀|表格/],
+  ['md', /markdown|\bmd\b/],
+  ['image', /jpe?g|png|webp|heic|tiff?|image|imagen|imagem|immagine|bild|foto|photo|照片|图片|圖片|画像|이미지|изображен|картин/],
+  ['pdf', /pdf|пдф/],
+];
+const _CONVERTS = {
+  pdf2word: ['pdf', 'word'], docx2pdf: ['word', 'pdf'], pdf2ppt: ['pdf', 'ppt'], pdf2excel: ['pdf', 'excel'],
+  pdf2md: ['pdf', 'md'], jpg2pdf: ['image', 'pdf'], pdf2jpg: ['pdf', 'image'],
+};
+function _direction(q) {
+  const at = [];
+  for (const [fmt, re] of _FORMATS) {
+    const m = q.match(re);
+    if (m) at.push([m.index, fmt]);
+  }
+  // one image format to another, "jpg to png": no converter here goes that way
+  const imgRe = _FORMATS.find(([f]) => f === 'image')[1];
+  if (at.length === 1 && at[0][1] === 'image' && new Set(q.match(new RegExp(imgRe.source, 'g'))).size > 1) return ['image', 'image'];
+  if (at.length !== 2) return null;
+  at.sort((a, b) => a[0] - b[0]);
+  return [at[0][1], at[1][1]];
+}
+
 export function search(query, index) {
+  const q = foldDiacritics(query.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' '));
+  const way = _direction(q);
+  const hits = _searchAll(query, index);
+  if (!way) return hits;
+  const goes = key => _CONVERTS[key]?.[0] === way[0] && _CONVERTS[key]?.[1] === way[1];
+  const kept = hits.filter(hit => !_CONVERTS[hit.key] || goes(hit.key));
+  // the converter that goes that way, though its words weren't matched ("pdf to png", Spanish "word a pdf")
+  const key = Object.keys(_CONVERTS).find(goes);
+  // — only when nothing else is left ("bild zu pdf hinzufügen" is Draw's, "PDF全部图片左旋转" Rotate's)
+  const entry = key && !kept.length && index.find(e => e.key === key);
+  return entry ? [{ ...entry, score: 45 }, ...kept] : kept;
+}
+
+function _searchAll(query, index) {
   // NFKC: full-width letters a Japanese keyboard types ("ｐｐｔｘ") read as "pptx"
   const q = foldDiacritics(query.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' '));
   // Below the minimum only a whole name or tag counts: "md" is PDF to
@@ -233,7 +279,7 @@ const _FILLER = new Set(('the a an and or to of in on into for with from my me i
 // of a name or tag, score 70+); the tool most words name wins. Scores 30–39:
 // below every direct match, so a real result always comes first.
 function _byWords(q, index) {
-  if (CJK_RE.test(q)) return [];
+  if (CJK_RE.test(q)) return _byContainedTags(q, index);
   const all = q.split(/\s+/);
   const kept = all.filter(word => !_FILLER.has(word));
   // the request without its filler words, as one phrase first: "add editable box" → "editable box"
@@ -261,6 +307,23 @@ function _byWords(q, index) {
     .map(({ hit, words: n }) => ({ ...hit, score: 30 + Math.min(9, n) }));
 }
 
+// A Chinese or Japanese request has no spaces to split on: "png转化为"
+// (Search Miss, 2026-12-18) holds a tag of JPG to PDF ("png") with nothing
+// around it that names a tool. The tags and names found inside the request
+// (CJK ones of 2+ characters, Latin ones of 3+), the tool most of them name first,
+// then the longest; scores 30–39 as above.
+function _byContainedTags(q, index) {
+  const simplified = toSimplified(q);
+  const found = [];
+  for (const entry of index) {
+    const terms = [entry.name, entry.nameEn, ...entry.tags].filter(t => t && (CJK_RE.test(t) ? t.length >= 2 : t.length >= 3 && !/\s/.test(t)));
+    const hits = terms.filter(t => q.includes(t) || simplified.includes(t));
+    if (hits.length) found.push({ entry, n: hits.length, longest: Math.max(...hits.map(t => t.length)) });
+  }
+  return found.sort((a, b) => b.n - a.n || b.longest - a.longest)
+    .map(({ entry, n }) => ({ ...entry, score: 30 + Math.min(9, n) }));
+}
+
 // What a Search Miss may carry (2026-11-28): people paste file names and the
 // text of their documents into the box — a report named after a student, a
 // ministry's letterhead, a book's title and author. None of it is sent: a
@@ -269,10 +332,12 @@ function _byWords(q, index) {
 // An address is not sent either: a house or flat number in Chinese — "8号",
 // "3单元", "202室" — or a number after a street word (a Chinese address and a
 // building's unit came in as Search Miss, 2026-12-09 and 12-15).
+// and a web address — "www.nezakr.net" (2026-12-17): a site, maybe someone's own
+const _SITE_RE = /(?:^|\s)(?:https?:\/\/|www\.)\S|\b[\w-]+\.(?:com|net|org|io|cn|ru|ir|de|info|xyz|top|me|co|edu|gov)\b/i;
 const _ADDRESS_RE = /\d+\s*(?:号|號|单元|單元|栋|棟|幢|室|楼|樓|弄|座|层|層)|(?:路|街|巷|弄|村|小区|小區)\s*\d/;
 export function missText(query) {
   const q = query.trim();
-  if (q.length > 30 || /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|txt|epub|zip)\b/i.test(q) || /\d{6,}/.test(q) || q.includes('@') || _ADDRESS_RE.test(q)) return null;
+  if (q.length > 30 || /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|txt|epub|zip)\b/i.test(q) || /\d{6,}/.test(q) || q.includes('@') || _ADDRESS_RE.test(q) || _SITE_RE.test(q)) return null;
   return q;
 }
 
