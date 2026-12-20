@@ -23,13 +23,13 @@ const normalize = angle => ((angle % 360) + 360) % 360;
 const fileAngle = file => file._rotate || 0;
 const pageAngle = (file, index) => file._pageTurns?.[index] || 0;
 
-export function mergeRotationHtml(file, index, locked, showPages) {
+export function mergeRotationHtml(file, index, locked, showPages, { count = 0, canRotate = true } = {}) {
   const state = states.get(file);
   const angle = fileAngle(file);
   const disabled = locked ? 'disabled' : '';
   const pagesLabel = file._mergePageCount === 1 ? t('org_lightbox_aria') : t('merge_pages_show');
   return `<div class="merge-file-actions">
-    <div class="merge-file-rotation" role="group" aria-label="${esc(`${t('merge_rotate_file_label')} · ${file.name}`)}">
+    ${canRotate ? `<div class="merge-file-rotation" role="group" aria-label="${esc(`${t('merge_rotate_file_label')} · ${file.name}`)}">
       <span>${esc(t('merge_rotate_file_label'))}</span>
       <button type="button" class="merge-rotation-btn" data-merge-rotation="file-left" aria-label="${esc(t('rot_ccw_title'))}" ${disabled}>↺</button>
       <button type="button" class="merge-rotation-btn" data-merge-rotation="file-right" aria-label="${esc(t('rot_cw_title'))}" ${disabled}>↻</button>
@@ -38,9 +38,15 @@ export function mergeRotationHtml(file, index, locked, showPages) {
     <button type="button" class="merge-rotation-undo" data-merge-rotation="undo"
        aria-disabled="${!state?.history.length || locked}" ${disabled}>${esc(t('rot_undo'))}</button>
     ${showPages ? `<button type="button" class="file-item-pages" data-merge-rotation="pages"
-       aria-label="${esc(pagesLabel)}" aria-expanded="${!!state?.open}" ${state?.open ? `aria-controls="mergePages-${index}"` : ''} ${disabled}>${esc(pagesLabel)}</button>` : ''}
+       aria-label="${esc(pagesLabel)}" aria-expanded="${!!state?.open}" ${state?.open ? `aria-controls="mergePages-${index}"` : ''} ${disabled}>${esc(pagesLabel)}</button>` : ''}` : ''}
+    ${count > 1 ? `<div class="merge-file-order" role="group" aria-label="${esc(t('merge_file_order'))}">
+      <button type="button" class="merge-rotation-btn" data-merge-move="-1" aria-disabled="${index === 0}"
+         aria-label="${esc(t('merge_move_file_up', { name: file.name }))}" ${disabled}>↑</button>
+      <button type="button" class="merge-rotation-btn" data-merge-move="1" aria-disabled="${index === count - 1}"
+         aria-label="${esc(t('merge_move_file_down', { name: file.name }))}" ${disabled}>↓</button>
+    </div>` : ''}
   </div>
-  ${showPages && state?.open ? pagesStripHtml(file, index, state, locked) : ''}`;
+  ${canRotate && showPages && state?.open ? pagesStripHtml(file, index, state, locked) : ''}`;
 }
 
 function pagesStripHtml(file, fileIndex, state, locked) {
@@ -72,12 +78,14 @@ export function rememberMergePages(list) {
 
   const active = document.activeElement;
   const action = active?.dataset.mergeRotation;
+  const move = active?.dataset.mergeMove;
   const row = active?.closest('.file-item');
-  if (action && row && list.contains(row)) {
+  if ((action || move) && row && list.contains(row)) {
     return {
       file: listFiles[Number(row.dataset.i)],
-      action,
+      selector: move ? `[data-merge-move="${move}"]` : `[data-merge-rotation="${action}"]`,
       page: active.closest('[data-page]')?.dataset.page,
+      move,
     };
   }
   return null;
@@ -110,7 +118,9 @@ export function syncMergePages(files, list, focus) {
   if (focus && listFiles.includes(focus.file)) {
     const row = list.querySelector(`.file-item[data-i="${listFiles.indexOf(focus.file)}"]`);
     const parent = focus.page == null ? row : row?.querySelector(`[data-page="${focus.page}"]`);
-    parent?.querySelector(`[data-merge-rotation="${focus.action}"]:not(:disabled)`)?.focus({ preventScroll: true });
+    const target = parent?.querySelector(`${focus.selector}:not(:disabled)`);
+    target?.focus({ preventScroll: true });
+    if (focus.move) target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 }
 

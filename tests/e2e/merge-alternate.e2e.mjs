@@ -163,6 +163,12 @@ try {
       const canvas = dialog.locator('canvas');
       await canvas.waitFor();
       assert.ok(await canvas.evaluate(el => el.width > el.height), 'source /Rotate is included in the landscape preview');
+      const close = dialog.getByRole('button', { name: 'Close preview' });
+      assert.ok(await close.evaluate(el => el === document.activeElement));
+      await page.keyboard.press('Shift+Tab');
+      assert.ok(await dialog.locator('[data-preview-action="right"]').evaluate(el => el === document.activeElement));
+      await page.keyboard.press('Tab');
+      assert.ok(await close.evaluate(el => el === document.activeElement));
       await dialog.locator('[data-preview-action="left"]').click();
       await page.waitForFunction(() => {
         const el = document.querySelector('.merge-page-preview canvas');
@@ -193,6 +199,68 @@ try {
       const output = await PDFDocument.load(await readFile(await download.path()));
       assert.deepEqual(output.getPages().map(sheet => sheet.getRotation().angle),
         [...Array(13).fill(270), 90, ...Array(4).fill(270), 0, 0, 0]);
+    } finally { await context.close(); }
+  });
+  await test('file order buttons work with keyboard and pointer and regenerate the actual PDF', async () => {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    try {
+      const page = await context.newPage();
+      await page.goto(BASE_URL + '/merge-pdf/');
+      await page.setInputFiles('#fileInput', ['fronts.pdf', 'backs-reversed.pdf'].map(file => path.join(FIX, file)));
+      const order = () => page.locator('#fileList .file-item-name').allTextContents();
+      await page.getByRole('button', { name: 'Move fronts.pdf down' }).click();
+      assert.deepEqual(await order(), ['backs-reversed.pdf', 'fronts.pdf']);
+      const [first] = await Promise.all([page.waitForEvent('download'), page.locator('#mergeBtn').click()]);
+      assert.ok(await first.path());
+      assert.ok(await page.locator('#successCard').isVisible());
+
+      const move = page.getByRole('button', { name: 'Move fronts.pdf up' });
+      await move.press('Space');
+      assert.deepEqual(await order(), ['fronts.pdf', 'backs-reversed.pdf']);
+      assert.ok(await move.evaluate(el => el === document.activeElement));
+      assert.equal(await move.getAttribute('aria-disabled'), 'true');
+      assert.match(await page.locator('#mergeFileOrderStatus').textContent(), /fronts\.pdf.*1 of 2/);
+      assert.ok(await page.locator('#successCard').isHidden());
+
+      const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#mergeBtn').click()]);
+      const bytes = Array.from(await readFile(await download.path()));
+      await page.evaluate(bytes => { window.__pdf = new Blob([Uint8Array.from(bytes)], { type: 'application/pdf' }); }, bytes);
+      assert.equal(await read(page, 'number'), '1,3,5,6,4,2');
+    } finally { await context.close(); }
+  });
+  await test('keyboard controls stay above the sticky Merge button at 320 CSS pixels', async () => {
+    const source = await PDFDocument.create();
+    for (let i = 0; i < 12; i++) {
+      const sheet = source.addPage([330, 535]);
+      sheet.drawText(`Page ${i + 1}`, { x: 55, y: 360 });
+    }
+    const context = await browser.newContext({
+      viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true,
+      reducedMotion: 'reduce', serviceWorkers: 'block',
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(BASE_URL + '/merge-pdf/');
+      await page.setInputFiles('#fileInput', [
+        { name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) },
+        { name: 'fronts.pdf', mimeType: 'application/pdf', buffer: await readFile(path.join(FIX, 'fronts.pdf')) },
+      ]);
+      await page.getByRole('button', { name: 'Rotate pages', exact: true }).first().press('Enter');
+      const thumb = page.locator('#fileList [data-strip="0"] img').first();
+      await thumb.waitFor();
+      assert.equal(await thumb.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+      for (let i = 0; i < 21; i++) {
+        await page.keyboard.press('Tab');
+        const visible = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el.closest('#fileList')) return true;
+          const r = el.getBoundingClientRect();
+          return [0.15, 0.5, 0.85].some(x => [0.15, 0.5, 0.85].some(y =>
+            el.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y))));
+        });
+        assert.ok(visible, 'a focused control in the file list is visible');
+      }
     } finally { await context.close(); }
   });
   await test('one PDF can open in Rotate without selecting it again', async () => {

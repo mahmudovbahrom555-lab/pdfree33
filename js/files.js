@@ -146,7 +146,10 @@ let _currentAccept = '.pdf';
 let _locked        = false;
 
 export function setCurrentTool(tool, accept) {
-  if (_currentTool === 'merge' && tool !== 'merge') syncMergePages([], id('fileList'));
+  if (_currentTool === 'merge' && tool !== 'merge') {
+    syncMergePages([], id('fileList'));
+    id('mergeFileOrderStatus')?.remove();
+  }
   _currentTool   = tool;
   _currentAccept = accept;
 }
@@ -523,6 +526,17 @@ export function clearFiles() {
 export function renderList(keepSuccess = false) {
   const list = id('fileList');
   const mergeFocus = _currentTool === 'merge' ? rememberMergePages(list) : null;
+  if (_currentTool === 'merge') {
+    const previousStatus = id('mergeFileOrderStatus');
+    if (selectedFiles.length === 0) previousStatus?.remove();
+    else if (!previousStatus) {
+      const status = document.createElement('div');
+      status.id = 'mergeFileOrderStatus';
+      status.className = 'sr-only';
+      status.setAttribute('role', 'status');
+      list.after(status);
+    }
+  }
   list.innerHTML = '';
 
   // jpg2pdf renders its own reorderable thumbnail grid (jpg2pdfUI.js) —
@@ -587,7 +601,8 @@ export function renderList(keepSuccess = false) {
       <span class="file-item-size">${fmtSize(f.size)}${pages}</span>
       ${_batchStatusBadge(f._batchStatus)}
       <button class="file-item-del" data-i="${i}" ${_locked ? 'disabled aria-disabled="true"' : ''}>×</button>
-      ${canRotate ? mergeRotationHtml(f, i, _locked, showPages) : ''}
+      ${_currentTool === 'merge' && (canRotate || selectedFiles.length > 1)
+        ? mergeRotationHtml(f, i, _locked, showPages, { count: selectedFiles.length, canRotate }) : ''}
     `;
 
     el.querySelector('.file-item-del').setAttribute('aria-label', t('j2p_remove_image', { name: f.name }));
@@ -601,7 +616,7 @@ export function renderList(keepSuccess = false) {
       container:  list,
       itemSelector: '.file-item',
       arrays:     [selectedFiles],
-      onReorder:  () => renderList(true),
+      onReorder:  () => document.dispatchEvent(new CustomEvent('pdfree:merge-order-changed')),
       isLocked:   () => _locked,
       mode:       'list',
     });
@@ -613,7 +628,22 @@ export function renderList(keepSuccess = false) {
     const btn = e.target.closest('.file-item-del');
     if (btn) { removeFile(+btn.dataset.i); return; }
 
-    if (_currentTool === 'merge' && handleMergeRotationClick(e.target)) return;
+    if (_currentTool === 'merge') {
+      if (handleMergeRotationClick(e.target)) return;
+      const move = e.target.closest('[data-merge-move]');
+      if (move) {
+        if (move.getAttribute('aria-disabled') === 'true') return;
+        const index = Number(move.closest('.file-item').dataset.i);
+        const to = index + Number(move.dataset.mergeMove);
+        const [file] = selectedFiles.splice(index, 1);
+        selectedFiles.splice(to, 0, file);
+        document.dispatchEvent(new CustomEvent('pdfree:merge-order-changed'));
+        id('mergeFileOrderStatus').textContent = t('merge_file_position', {
+          name: file.name, position: to + 1, total: selectedFiles.length,
+        });
+        return;
+      }
+    }
 
     const again = e.target.closest('[data-reselect]');
     if (again) {
@@ -734,6 +764,14 @@ export async function wasRejectedAsNotPdf(files) {
 export function initFileListeners() {
   const fileInput = id('fileInput');
   const dropZone  = id('dropZone');
+
+  // Keep keyboard focus clear of Merge's sticky header and download button.
+  id('fileList').addEventListener('focusin', e => {
+    const control = e.target.closest('button, a');
+    if (_currentTool === 'merge' && control?.matches(':focus-visible')) {
+      control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  });
 
   fileInput.addEventListener('change', function (e) {
     if (_locked) return;
