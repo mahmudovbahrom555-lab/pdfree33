@@ -2,7 +2,7 @@
 
 > Free, privacy-first PDF toolkit. Every tool runs entirely inside the browser using WebAssembly and a Web Worker — files are never uploaded to a server, there is no account, no daily limit, and no subscription. Verifiable by inspecting the Network tab during use: no file-content requests leave the device.
 
-PDFree offers merge, split, compress, rotate, watermark, redact, protect/unlock, flatten, organize, resize, add page numbers, edit metadata, extract pages, draw/annotate, fill & sign forms, OCR, scan documents with a camera, compare two PDFs, split manga page spreads, prepare PDFs for e-readers, check PDF/A archival compliance, look up PDF terminology, read PDFs in a distraction-free reflow reading mode, and convert between PDF and JPG/Word/Excel/PowerPoint/Markdown — all client-side. Available in English, German, Spanish, French, Portuguese, Indonesian, Vietnamese, Russian, Japanese, Italian, Korean, Dutch, Polish, and Turkish.
+PDFree offers merge, split, compress, rotate, watermark, redact, protect/unlock, flatten, organize, resize, add page numbers, edit metadata, extract pages, draw/annotate, fill & sign forms, OCR, scan documents with a camera, compare two PDFs, split manga page spreads, prepare PDFs for e-readers, check PDF/A archival compliance, look up PDF terminology, read PDFs in a distraction-free reflow reading mode, and convert between PDF and JPG/Word/Excel/PowerPoint/Markdown — all client-side. Available in English, Chinese (Simplified), Arabic, German, Spanish, French, Portuguese, Indonesian, Vietnamese, Russian, Japanese, Italian, Korean, Dutch, Polish, and Turkish. Merge, Split, Compress and Extract take files up to 500 MB in desktop Chrome or Edge with 8 GB of memory or more, and 150–300 MB elsewhere, depending on the tool.
 
 ## Key pages
 
@@ -17,6 +17,20 @@ PDFree offers merge, split, compress, rotate, watermark, redact, protect/unlock,
 - [PDF Tools with No Upload](https://pdfree.io/pdf-tools-no-upload/): explanation of the local-processing architecture.
 - [HIPAA-Considerations PDF Tools](https://pdfree.io/hipaa-pdf-tools/): why local processing matters for regulated documents.
 - [Secure PDF Tools](https://pdfree.io/secure-pdf-tools/): overview of the site's privacy/security model.
+
+## 中文（简体）
+
+PDFree 中文版：免费 PDF 工具，全部在浏览器中处理，文件不上传、无需注册、无每日次数限制。
+
+- [合并 PDF](https://pdfree.io/zh/hebing-pdf/)：将多个 PDF 合并为一个。
+- [拆分 PDF](https://pdfree.io/zh/chaifen-pdf/)：按页码范围拆分或提取页面。
+- [压缩 PDF](https://pdfree.io/zh/yasuo-pdf/)：缩小 PDF 文件体积。
+- [PDF 转 Word](https://pdfree.io/zh/pdf-zhuan-word/)：转换为可编辑的 .docx。
+- [PDF 转 Excel](https://pdfree.io/zh/pdf-zhuan-excel/)：表格转换为 .xlsx。
+- [发票合并打印](https://pdfree.io/zh/fapiao-hebing-dayin/)：多张电子发票按原始大小排到一张 A4 纸上。
+- [清理扫描件](https://pdfree.io/zh/qingli-saomiao-pdf/)：让扫描页面背景变白，黑板和深色幻灯片也可变为白底。
+- [JPG 转 PDF](https://pdfree.io/zh/jpg-zhuan-pdf/)：将照片合并为一个 PDF。
+- [PDF 文字识别 (OCR)](https://pdfree.io/zh/pdf-wenzi-shibie/)：让扫描版 PDF 的文字可选中、可搜索。
 
 ## Comparisons
 
