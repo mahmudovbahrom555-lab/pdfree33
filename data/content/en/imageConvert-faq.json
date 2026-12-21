@@ -22,5 +22,13 @@
       "@type": "Answer",
       "text": "Conversion happens entirely in your browser. The original files stay on your device."
     }
+  },
+  {
+    "@type": "Question",
+    "name": "What happens if a picture cannot fit the size limit?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "For JPG and WebP, the converter first lowers quality. It can then reduce pixel dimensions, which is the only adjustment applied to PNG. If the limit is still out of reach, you see the smallest result it reached and can try a larger limit or another format."
+    }
   }
 ]

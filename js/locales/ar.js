@@ -10,7 +10,7 @@
 // reused as-is, no new investigation needed for the homepage/other pages.
 window.PDFREE_LOCALE = {
   search_tags: {
-    imageConvert: ["محول الصور", "تحويل صيغة الصور", "png إلى jpg", "heic إلى jpg"],
+    imageConvert: ["محول الصور", "تحويل صيغة الصور", "png إلى jpg", "heic إلى jpg", "ضغط الصور", "تصغير حجم الصورة", "صورة 100 kb"],
     merge:        ['دمج pdf', 'دمج ملفات', 'ضم ملفات pdf', 'تبديل الصفحات', 'دمج الصفحات الفردية والزوجية', 'مسح الوجهين'],
     split:        ['تقسيم pdf', 'فصل الصفحات', 'تجزئة pdf'],
     extract:      ['استخراج صفحات pdf', 'استخراج صفحات', 'حذف الصفحات الفارغة'],
@@ -102,6 +102,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: 'لا يدعمه هذا المتصفح',
   imagec_timeout: "انتهت مهلة التحويل. جرّب صورة أصغر.",
   imagec_cta: "تحويل الصور",
+  imagec_target_label: "أقصى حجم للملف لكل صورة",
+  imagec_target_off: "بلا حد",
+  imagec_target_custom: "حد مخصص (KB)",
+  imagec_target_png: "تُقلَّل أبعاد PNG بالبكسل للوصول إلى الحجم المطلوب.",
+  imagec_target_invalid: "أدخل عددًا صحيحًا بين 1 و{max} KB.",
+  imagec_target_miss: "تعذّر تقليل {name} إلى {target}. أصغر نتيجة هي {size} بأبعاد {width} × {height} بكسل. جرّب حدًا أعلى أو اختر تنسيقًا آخر.",
   prog_compressing:  'جارٍ الضغط…',
   prog_compress_image: 'ضغط الصورة {n} من {total}…',
   prog_reading_page: 'جارٍ قراءة الصفحة {n} من {total}…',

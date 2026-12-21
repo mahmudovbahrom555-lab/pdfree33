@@ -8,7 +8,7 @@ window.PDFREE_LOCALE = {
   // Includes both native kanji/hiragana forms and katakana/romaji loanword
   // variants, since real users mix scripts and IME conversion habits.
   search_tags: {
-    imageConvert: ["画像変換", "画像形式変換", "pngをjpgに", "heicをjpgに"],
+    imageConvert: ["画像変換", "画像形式変換", "pngをjpgに", "heicをjpgに", "画像圧縮", "写真圧縮", "画像を100kbに"],
     merge:            ['結合', '結合する', '合体', 'ファイルを結合', 'まとめる', 'マージ', 'PDF結合', 'ページを交互に', '奇数ページ 偶数ページ 結合', '両面スキャン', '表裏 結合'],
     split:            ['分割', '分ける', 'ページを削除', '切り分ける', 'スプリット'],
     compress:         ['圧縮', '圧縮する', '小さくする', 'ファイルサイズを小さく', '最適化', '容量が大きい'],
@@ -100,6 +100,12 @@ window.PDFREE_LOCALE = {
   imagec_webp_unsupported: 'このブラウザーでは非対応',
   imagec_timeout: "変換がタイムアウトしました。小さい画像をお試しください。",
   imagec_cta: "画像を変換",
+  imagec_target_label: "画像ごとの最大ファイルサイズ",
+  imagec_target_off: "制限なし",
+  imagec_target_custom: "任意の上限（KB）",
+  imagec_target_png: "PNG はピクセル寸法を縮小して上限に合わせます。",
+  imagec_target_invalid: "1〜{max} KB の整数を入力してください。",
+  imagec_target_miss: "{name} を {target} 以下にできませんでした。最小は {width} × {height} px で {size} です。上限を増やすか、別の形式を選んでください。",
   prog_compressing:  '圧縮しています...',
   prog_compress_image: '画像を圧縮中 {n}/{total}…',
   prog_reading_page: '{total} ページ中 {n} ページ目を読み込み中…',

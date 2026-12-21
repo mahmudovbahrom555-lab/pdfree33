@@ -215,6 +215,13 @@ function _direction(q) {
 
 export function search(query, index) {
   const q = foldDiacritics(query.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' '));
+  // A bare byte limit does not say whether the file is a PDF or an image.
+  if (/^\d+ ?kb$/.test(q)) {
+    return ['compress', 'imageConvert'].flatMap((key, rank) => {
+      const entry = index.find(item => item.key === key);
+      return entry ? [{ ...entry, score: 90 - rank }] : [];
+    });
+  }
   const way = _direction(q);
   const hits = _searchAll(query, index);
   if (!way) return hits;

@@ -69,45 +69,67 @@ async function* frames(file, maxPixels, progress) {
   yield canvas;
 }
 
-async function encode(canvas, format) {
-  const type = FORMATS[format];
-  if (format === 'jpg') {
-    const ctx = canvas.getContext('2d');
-    ctx.globalCompositeOperation = 'destination-over';
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  const blob = await canvas.convertToBlob({ type, quality: 0.9 });
-  // Unsupported encoders can return PNG even when another MIME was requested.
-  if (blob.type !== type) return null;
-  return blob;
+function fillWhite(canvas) {
+  const ctx = canvas.getContext('2d');
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 }
 
-self.onmessage = async ({ data: { files, format, maxPixels } }) => {
+async function convertFrame(source, format, targetBytes, fitImageTarget, heartbeat) {
+  const type = FORMATS[format];
+  if (format === 'jpg') fillWhite(source);
+  let raster = source;
+  try {
+    return await fitImageTarget({
+      width: source.width, height: source.height, format, targetBytes,
+      encode: async (width, height, quality) => {
+        if (width !== raster.width || height !== raster.height) {
+          if (raster !== source) raster.width = raster.height = 1;
+          raster = new OffscreenCanvas(width, height);
+          const ctx = raster.getContext('2d');
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(source, 0, 0, width, height);
+        }
+        const blob = await raster.convertToBlob({ type, quality });
+        // Unsupported encoders can return PNG for a different requested MIME.
+        if (blob.type !== type) throw new Error('image_encoder_unavailable');
+        heartbeat();
+        return blob;
+      },
+    });
+  } finally {
+    if (raster !== source) raster.width = raster.height = 1;
+  }
+}
+
+self.onmessage = async ({ data: { files, format, maxPixels, targetBytes } }) => {
   if (typeof OffscreenCanvas !== 'function' || typeof OffscreenCanvas.prototype.convertToBlob !== 'function') {
     self.postMessage({ type: 'error', code: 'browser' });
     return;
   }
+  const { fitImageTarget } = await import('./imageConvertTarget.js');
   const results = [];
   for (const [fileIndex, file] of files.entries()) {
-    const progress = (index, count) => self.postMessage({ type: 'progress', fileIndex, index, count });
+    let index = 0, count = 1;
+    const heartbeat = () => self.postMessage({ type: 'progress', fileIndex, index, count });
+    const progress = (page, pageCount) => { index = page; count = pageCount; heartbeat(); };
     const images = [];
     progress(0, 1);
     try {
       for await (const canvas of frames(file, maxPixels, progress)) {
         try {
-          const blob = await encode(canvas, format);
-          if (!blob) {
-            self.postMessage({ type: 'error', code: 'encoder' });
-            return;
-          }
-          images.push(blob);
+          images.push(await convertFrame(canvas, format, targetBytes, fitImageTarget, heartbeat));
         } finally {
           canvas.width = canvas.height = 1;
         }
       }
       results.push({ images });
     } catch (error) {
+      if (error.message === 'image_encoder_unavailable') {
+        self.postMessage({ type: 'error', code: 'encoder' });
+        return;
+      }
       results.push({ code: error?.message === 'image_dimensions_limit' ? 'pixels' : 'decode' });
     }
   }

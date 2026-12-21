@@ -747,6 +747,17 @@ test('a converter is found only the way the request goes', () => {
   }
 });
 
+test('image compression searches find Image Converter', () => {
+  for (const lang of ['en', 'zh-CN']) {
+    const idx = buildIndex(TOOLS, lang, lang === 'en' ? {} : loadLocaleSearchTags(lang));
+    const queries = lang === 'en' ? ['compress image', 'image to 100kb'] : ['图片压缩', '压缩到100k'];
+    for (const query of queries) expect(topKey(query, idx)).toBe('imageConvert');
+    for (const query of ['300KB', '300kb', '300 KB']) {
+      expect(search(query, idx).slice(0, 2).map(hit => hit.key).join(',')).toBe('compress,imageConvert');
+    }
+  }
+});
+
 test('a web address is not sent', () => {
   for (const q of ['www.nezakr.net', 'https://x.cn', 'example.com']) expect(missText(q)).toBe(null);
   expect(missText('Altyazı silme')).toBe('Altyazı silme');

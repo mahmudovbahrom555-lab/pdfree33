@@ -513,7 +513,7 @@ export async function doProcess(currentTool, extraParams = {}) {
 
 // ── Image Converter ────────────────────────────────────────────
 
-async function _runImageConvert(files, { format }, signal) {
+async function _runImageConvert(files, { format, target, targetBytes }, signal) {
   const tool = 'imageConvert';
   if (files.some(file => !_checkSize(file, maxFileMb(tool)))) { _abortUI(); return; }
   const formatLabel = format === 'webp' ? 'WebP' : format.toUpperCase();
@@ -536,7 +536,7 @@ async function _runImageConvert(files, { format }, signal) {
         t('imagec_progress', { current: data.fileIndex + 1, total: files.length }));
     };
     // Sequential decoding bounds memory even when a TIFF contains many pages.
-    worker.postMessage({ files, format, maxPixels: 32000000 });
+    worker.postMessage({ files, format, maxPixels: 32000000, targetBytes });
   });
   if (!data || signal.aborted) return;
 
@@ -551,6 +551,7 @@ async function _runImageConvert(files, { format }, signal) {
   }
 
   const outputs = [], failed = [], used = new Set();
+  let targetWarning;
   data.results.forEach((result, index) => {
     const { name } = files[index];
     if (!result.images?.length) {
@@ -558,8 +559,16 @@ async function _runImageConvert(files, { format }, signal) {
       return;
     }
     const stem = name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_').replace(/^[. ]+|[. ]+$/g, '') || 'image';
-    result.images.forEach((blob, page) => {
+    result.images.forEach(({ blob, code, size, width, height }, page) => {
       const base = result.images.length > 1 ? `${stem}-p${page + 1}` : stem;
+      if (code === 'target') {
+        const message = t('imagec_target_miss', {
+          name: base, target: formatTargetBytes(targetBytes), size: formatTargetBytes(size), width, height,
+        });
+        targetWarning ??= message;
+        failed.push(message);
+        return;
+      }
       let filename = `${base}.${format}`, suffix = 2;
       while (used.has(filename.toLowerCase())) filename = `${base}-${suffix++}.${format}`;
       used.add(filename.toLowerCase());
@@ -568,7 +577,7 @@ async function _runImageConvert(files, { format }, signal) {
   });
   if (!outputs.length) {
     _abortUI();
-    _handleError(tool, failed.join(' · '), 'image_decode');
+    _handleError(tool, failed.join(' · '), targetWarning ? 'image_target_miss' : 'image_decode');
     return;
   }
 
@@ -592,7 +601,10 @@ async function _runImageConvert(files, { format }, signal) {
   setProgress(100, t('prog_done'));
   let desc = t('imagec_result', { count: outputs.length, format: formatLabel, size: fmtSize(blob.size) });
   if (failed.length) desc += ` · ${failed.join(' · ')}`;
-  document.dispatchEvent(new CustomEvent('pdfree:success', { detail: { tool, blob, desc, filename, mode: format } }));
+  const mode = target ? `${format};target=${target}${target === 'custom' ? '' : 'kb'};fit=${targetWarning ? 'partial' : 'met'}` : format;
+  document.dispatchEvent(new CustomEvent('pdfree:success', {
+    detail: { tool, blob, desc, filename, mode, downloadWarning: targetWarning },
+  }));
 }
 
 // ── Size guards ────────────────────────────────────────────────

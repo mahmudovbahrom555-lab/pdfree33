@@ -19,6 +19,12 @@
     {
       "@type": "HowToStep",
       "position": 3,
+      "name": "Set a file-size limit (optional)",
+      "text": "Choose a limit in KB for each output image, or enter your own limit."
+    },
+    {
+      "@type": "HowToStep",
+      "position": 4,
       "name": "Convert and download",
       "text": "Press Convert images. One resulting picture downloads directly. Two or more are packaged in a ZIP."
     }
