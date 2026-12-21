@@ -532,7 +532,9 @@ jobs:
         run: PDFREE_BASE_URL=http://localhost:8934 npm run test:e2e:jpg2pdf-tiff
 
       - name: E2E — Image Converter downloads real images and ZIP files
-        run: PDFREE_BASE_URL=http://localhost:8934 node tests/e2e/image-convert.e2e.mjs
+        run: |
+          python3 -m pip install --only-binary=:all: Pillow==13.0.0
+          PDFREE_BASE_URL=http://localhost:8934 node tests/e2e/image-convert.e2e.mjs
 
       - name: E2E — JPG to PDF offers the scanner for one photo, and the photo gets there
         # One JPEG → the quiet next-step line, counted once → click → the same
