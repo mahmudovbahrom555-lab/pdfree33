@@ -602,8 +602,9 @@ async function _runImageConvert(files, { format, target, targetBytes }, signal) 
   let desc = t('imagec_result', { count: outputs.length, format: formatLabel, size: fmtSize(blob.size) });
   if (failed.length) desc += ` · ${failed.join(' · ')}`;
   const mode = target ? `${format};target=${target}${target === 'custom' ? '' : 'kb'};fit=${targetWarning ? 'partial' : 'met'}` : format;
-  document.dispatchEvent(new CustomEvent('pdfree:success', { detail: { tool, blob, desc, filename, mode } }));
-  if (targetWarning) showToast(targetWarning, 8000);
+  document.dispatchEvent(new CustomEvent('pdfree:success', {
+    detail: { tool, blob, desc, filename, mode, downloadWarning: targetWarning },
+  }));
 }
 
 // ── Size guards ────────────────────────────────────────────────
