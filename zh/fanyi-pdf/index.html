@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, follow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:; font-src 'self' data:; img-src 'self' data: blob:">
+  <title>翻译 PDF 文本 | PDFree</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/pdf-translation.css">
+  <script src="/js/theme.js"></script>
+  <script type="module" src="/js/pdfTranslationUI.js"></script>
+</head>
+<body>
+  <header class="translation-header">
+    <a class="translation-brand" href="/zh/">PDFree</a>
+    <div class="translation-actions">
+      <a href="/translate-pdf/" lang="en">English</a>
+      <button type="button" id="themeToggle" aria-label="切换配色" data-light-label="切换到浅色模式" data-dark-label="切换到深色模式"></button>
+    </div>
+  </header>
+  <main class="translation-main">
+    <h1>翻译 PDF 文本</h1>
+    <p class="translation-intro">使用浏览器内置翻译功能阅读 PDF。文件和文本都保留在你的设备上。</p>
+    <section class="translation-card" aria-label="翻译设置">
+      <label for="pdfTranslationFile">选择 PDF 文件</label>
+      <input type="file" id="pdfTranslationFile" accept=".pdf,application/pdf" disabled>
+      <div class="translation-languages">
+        <div>
+          <label for="pdfTranslationSource">原文语言</label>
+          <select id="pdfTranslationSource" disabled></select>
+        </div>
+        <div>
+          <label for="pdfTranslationTarget">目标语言</label>
+          <select id="pdfTranslationTarget" aria-describedby="pdfTranslationPair" disabled></select>
+        </div>
+      </div>
+      <p class="translation-note" id="pdfTranslationPair" role="status"></p>
+      <div class="translation-actions">
+        <button class="translation-primary" id="mergeBtn" type="button" disabled>翻译</button>
+        <button type="button" id="cancelBtn" hidden>取消</button>
+      </div>
+      <progress id="pdfTranslationProgress" max="100" aria-label="翻译进度" hidden></progress>
+      <p class="translation-note" id="pdfTranslationStatus" role="status"></p>
+      <a class="translation-ocr" id="pdfTranslationOcr" href="/zh/pdf-wenzi-shibie/" hidden>识别 PDF 扫描件中的文字</a>
+      <noscript><p>请启用 JavaScript 以翻译 PDF。</p></noscript>
+    </section>
+    <section class="translation-card translation-result" id="successCard" aria-labelledby="translationResultTitle" hidden>
+      <h2 id="translationResultTitle">翻译结果</h2>
+      <div class="translation-actions" role="group" aria-label="显示内容">
+        <button type="button" id="pdfTranslationOriginal" aria-pressed="false">原文</button>
+        <button type="button" id="pdfTranslationTranslated" aria-pressed="true">译文</button>
+      </div>
+      <div class="translation-page-controls">
+        <button type="button" id="pdfTranslationPrevious" aria-label="上一页">‹</button>
+        <span id="pdfTranslationPage" aria-live="polite"></span>
+        <button type="button" id="pdfTranslationNext" aria-label="下一页">›</button>
+      </div>
+      <div class="translation-text" id="pdfTranslationText" dir="auto"></div>
+      <div class="translation-actions">
+        <button class="translation-primary" type="button" id="pdfTranslationDownload" disabled>下载 TXT</button>
+        <button type="button" id="pdfTranslationCopy" disabled>复制译文</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
