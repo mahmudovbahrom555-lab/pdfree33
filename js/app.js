@@ -400,7 +400,7 @@ async function _successUnlessLocked(detail) {
   _handleSuccess(detail);
 }
 
-function _handleSuccess({ tool, blob, desc, filename, compressionReport, batchCompressSummary, pageCounts, confidence, atlasEri, requestedCount, successCount, mode, pages, ocrPages }) {
+function _handleSuccess({ tool, blob, desc, filename, downloadWarning, compressionReport, batchCompressSummary, pageCounts, confidence, atlasEri, requestedCount, successCount, mode, pages, ocrPages }) {
   _freeResultUrl();
   _resultUrl      = URL.createObjectURL(blob);
   _resultBlob     = blob;
@@ -491,10 +491,12 @@ function _handleSuccess({ tool, blob, desc, filename, compressionReport, batchCo
     _where.textContent = t('downloads_where_hint', { keys: mac ? '⌥⌘L' : 'Ctrl+J' });
   }
 
-  // Second, more transient confirmation channel — slight delay so it
-  // doesn't visually compete with the auto-download/card update that
-  // just happened in the same instant.
-  setTimeout(() => showToast(t('download_toast', { filename: _displayName }), 3000), 400);
+  // Keep a partial-result warning visible. Cancel the delayed download
+  // notice if the displayed result has already been invalidated.
+  if (downloadWarning) showToast(downloadWarning, 8000);
+  else setTimeout(() => {
+    if (_successGen === _thisGen) showToast(t('download_toast', { filename: _displayName }), 3000);
+  }, 400);
   const _dlBtn = id('downloadBtn');
   if (_dlBtn) {
     _dlBtn.textContent = t('download_again');

@@ -604,8 +604,9 @@ async function _runImageConvert(files, { format, target, targetBytes, dpi, dpiCh
   const targetMode = target ? `;target=${target}${target === 'custom' ? '' : 'kb'};fit=${targetWarning ? 'partial' : 'met'}` : '';
   const dpiMode = dpiChoice ? `;dpi=${dpiChoice}` : '';
   const mode = format + targetMode + dpiMode;
-  document.dispatchEvent(new CustomEvent('pdfree:success', { detail: { tool, blob, desc, filename, mode } }));
-  if (targetWarning) showToast(targetWarning, 8000);
+  document.dispatchEvent(new CustomEvent('pdfree:success', {
+    detail: { tool, blob, desc, filename, mode, downloadWarning: targetWarning },
+  }));
 }
 
 // ── Size guards ────────────────────────────────────────────────

@@ -198,6 +198,8 @@ try {
     page.on('download', () => { downloaded = true; });
     await page.locator('#mergeBtn').click();
     await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('could not fit under 1 KB'));
+    // The previous successful run's delayed download toast must not replace the new error.
+    await page.waitForTimeout(450);
     const toast = await page.locator('#toast').textContent();
     const size = new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(normal.bytes.length / 1000);
     assert(toast.includes(size + ' KB at 320 × 240 px'), toast);
@@ -283,6 +285,20 @@ try {
     const independent = pillowImage(result);
     assert.deepEqual(independent.size, [150, 75]);
     assert.equal(independent.dpi, null);
+  });
+
+  await test('a partial batch downloads the fitting image and keeps the size warning visible', async page => {
+    const detailed = await detailedImage(page, 640, 480);
+    const small = { name: 'small.png', mimeType: 'image/png', buffer: await readFile(fixture('merge_alpha.png')) };
+    await page.locator('#fileInput').setInputFiles([detailed, small]);
+    await page.locator('#imageConvertFormat').selectOption('png');
+    await page.locator('#imageConvertTarget').selectOption('50');
+    const result = await download(page);
+    assert.equal(result.name, 'small.png');
+    assert(signature.png(result.bytes) && result.bytes.length <= 50000);
+    await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('could not fit under 50 KB'));
+    await page.waitForTimeout(450);
+    assert.match(await page.locator('#toast').textContent(), /detailed could not fit under 50 KB/);
   });
 
   await test('drop-zone recommendation opens the converter with the selected file on a small phone', async page => {
