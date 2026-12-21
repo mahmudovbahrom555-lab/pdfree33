@@ -5,7 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Dutch. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["afbeeldingsconverter", "afbeeldingen converteren", "png naar jpg", "heic naar jpg", "afbeelding comprimeren", "foto verkleinen", "afbeelding van 100 kb"],
+    imageConvert: ["afbeeldingsconverter", "afbeeldingen converteren", "png naar jpg", "heic naar jpg", "afbeelding comprimeren", "foto verkleinen", "afbeelding van 100 kb", "dpi wijzigen", "resolutie afbeelding wijzigen", "afbeelding formaat aanpassen"],
     merge:            ['samenvoegen', 'combineren', 'pdf\'s samenvoegen', 'meerdere pdf\'s', 'pdf combineren', 'documenten samenvoegen', "pagina's afwisselen", 'voor- en achterkant', 'dubbelzijdig scannen'],
     split:            ['splitsen', 'opsplitsen', 'scheiden', 'knippen', 'pagina\'s verwijderen', 'pagina\'s uitsnijden'],
     compress:         ['comprimeren', 'verkleinen', 'kleiner maken', 'optimaliseren', 'bestandsgrootte', 'te groot bestand'],
@@ -103,6 +103,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "Bij PNG worden de pixelafmetingen verkleind om aan de limiet te voldoen.",
   imagec_target_invalid: "Voer een geheel getal van 1 tot {max} KB in.",
   imagec_target_miss: "{name} past niet binnen {target}. Kleinste resultaat: {size} bij {width} × {height} px. Probeer een hogere limiet of een andere indeling.",
+  imagec_dpi_keep: "Origineel",
+  imagec_dpi_custom: "Eigen DPI",
+  imagec_dpi_webp: "DPI wordt opgeslagen in JPG en PNG.",
+  imagec_dpi_invalid: "Voer een geheel getal van 1 tot {max} DPI in.",
+  imagec_dimensions: "Afbeeldingsafmetingen",
+  imagec_dimensions_keep: "Origineel",
+  imagec_width: "Breedte ({unit})",
+  imagec_height: "Hoogte ({unit})",
+  imagec_dimensions_fit: "De afbeelding wordt ingepast zonder vergroting, zo nodig met randen.",
+  imagec_dimensions_dpi: "Kies een DPI-waarde om afmetingen in cm of mm op te geven.",
+  imagec_dimensions_invalid: "Voer een positieve breedte en hoogte in.",
+  imagec_dimensions_limit: "De gevraagde afmetingen overschrijden 32 megapixel.",
+  imagec_target_exact_miss: "{name} past niet binnen {target} bij {width} × {height} px. Kleinste resultaat: {size}. Kies kleinere afmetingen, een hogere limiet of een andere indeling.",
   prog_compressing:  'Comprimeren...',
   prog_compress_image: 'Afbeelding {n} van {total} comprimeren…',
   prog_reading_page: 'Pagina {n} van {total} lezen…',

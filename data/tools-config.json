@@ -3482,8 +3482,8 @@
         "ar": "محوّل الصور — JPG, PNG, WebP | PDFree"
       },
       "descs": {
-        "en": "Convert photos and scans to JPG, PNG or WebP",
-        "zh-CN": "将照片和扫描件转换为 JPG、PNG 或 WebP",
+        "en": "Convert photos and scans to JPG, PNG or WebP. Set a per-image size limit, exact dimensions, or DPI for JPG and PNG. Runs in your browser.",
+        "zh-CN": "将照片和扫描件转换为 JPG、PNG 或 WebP。可设置每张图片的大小上限、精确尺寸，并为 JPG 和 PNG 写入 DPI。全程在浏览器处理。",
         "ru": "Конвертируйте фото и сканы в JPG, PNG или WebP",
         "es": "Convierte fotos y escaneos a JPG, PNG o WebP",
         "pt": "Converta fotos e digitalizações para JPG, PNG ou WebP",

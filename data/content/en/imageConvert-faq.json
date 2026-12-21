@@ -30,5 +30,13 @@
       "@type": "Answer",
       "text": "For JPG and WebP, the converter first lowers quality. It can then reduce pixel dimensions, which is the only adjustment applied to PNG. If the limit is still out of reach, you see the smallest result it reached and can try a larger limit or another format."
     }
+  },
+  {
+    "@type": "Question",
+    "name": "Does changing DPI change the number of pixels?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Changing DPI alone changes the print density saved in JPG and PNG. To change pixels, set image dimensions. The converter keeps the aspect ratio and adds space around the image when needed to reach the exact dimensions."
+    }
   }
 ]

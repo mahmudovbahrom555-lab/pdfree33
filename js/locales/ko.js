@@ -7,7 +7,7 @@ window.PDFREE_LOCALE = {
   // Includes both native Korean phrasings and common loanwords (written in
   // Hangul, e.g. 드로잉/워터마크) since real search behavior mixes registers.
   search_tags: {
-    imageConvert: ["이미지 변환", "이미지 형식 변환", "png jpg 변환", "heic jpg 변환", "이미지 압축", "사진 압축", "이미지 100kb"],
+    imageConvert: ["이미지 변환", "이미지 형식 변환", "png jpg 변환", "heic jpg 변환", "이미지 압축", "사진 압축", "이미지 100kb", "dpi 변경", "이미지 해상도 변경", "이미지 크기 변경"],
     merge:            ['병합', '합치기', '결합', '합체', '여러 pdf', '파일 합치기', 'pdf 합치기', '머지', '페이지 번갈아', '홀수 짝수 페이지 합치기', '양면 스캔'],
     split:            ['분할', '나누기', '분리', '자르기', '페이지 제거', '스플릿'],
     compress:         ['압축', '압축하기', '용량 줄이기', '축소', '최적화', '파일 크기', '용량 너무 큼'],
@@ -105,6 +105,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "PNG는 픽셀 크기를 줄여 용량을 맞춥니다.",
   imagec_target_invalid: "1~{max} KB 사이의 정수를 입력하세요.",
   imagec_target_miss: "{name}을(를) {target} 이하로 줄일 수 없습니다. 가장 작은 결과는 {width} × {height} px에서 {size}입니다. 한도를 높이거나 다른 형식을 선택하세요.",
+  imagec_dpi_keep: "원래 DPI",
+  imagec_dpi_custom: "DPI 직접 입력",
+  imagec_dpi_webp: "DPI는 JPG와 PNG에 저장됩니다.",
+  imagec_dpi_invalid: "1~{max} DPI 사이의 정수를 입력하세요.",
+  imagec_dimensions: "이미지 크기",
+  imagec_dimensions_keep: "원래 크기",
+  imagec_width: "너비 ({unit})",
+  imagec_height: "높이 ({unit})",
+  imagec_dimensions_fit: "이미지를 확대하지 않고 지정한 크기에 맞춥니다. 필요한 경우 여백을 추가합니다.",
+  imagec_dimensions_dpi: "cm 또는 mm로 크기를 지정하려면 DPI를 선택하세요.",
+  imagec_dimensions_invalid: "너비와 높이를 0보다 크게 입력하세요.",
+  imagec_dimensions_limit: "요청한 크기가 3,200만 픽셀을 넘습니다.",
+  imagec_target_exact_miss: "{name}을(를) {width} × {height} px에서 {target} 이하로 줄일 수 없습니다. 가장 작은 결과는 {size}입니다. 크기를 줄이거나 한도를 높이거나 형식을 바꿔 보세요.",
   prog_compressing:  '압축 중...',
   prog_compress_image: '이미지 압축 중 {n}/{total}…',
   prog_reading_page: '{total}페이지 중 {n}페이지 읽는 중…',

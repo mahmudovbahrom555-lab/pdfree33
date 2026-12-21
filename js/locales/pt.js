@@ -5,7 +5,7 @@ window.PDFREE_LOCALE = {
   // when users type in Portuguese. Keys must match js/config.js's TOOLS keys
   // exactly. Merged with (not replacing) the English tags in js/search.js.
   search_tags: {
-    imageConvert: ["conversor de imagens", "converter imagens", "png para jpg", "heic para jpg", "comprimir imagem", "comprimir fotos", "imagem de 100 kb"],
+    imageConvert: ["conversor de imagens", "converter imagens", "png para jpg", "heic para jpg", "comprimir imagem", "comprimir fotos", "imagem de 100 kb", "alterar dpi", "mudar resolução da imagem", "redimensionar imagem"],
     merge:            ['mesclar', 'combinar', 'unir', 'juntar', 'juntar arquivos', 'vários pdf', 'juntar pdfs', 'intercalar páginas', 'alternar páginas', 'frente e verso', 'digitalização frente e verso'],
     split:            ['dividir', 'separar', 'cortar', 'remover páginas', 'divisão'],
     compress:         ['comprimir', 'reduzir', 'menor', 'diminuir', 'otimizar', 'tamanho do arquivo', 'muito grande'],
@@ -103,6 +103,19 @@ window.PDFREE_LOCALE = {
   imagec_target_png: "Para cumprir o limite em PNG, as dimensões em píxeis são reduzidas.",
   imagec_target_invalid: "Introduza um número inteiro de 1 a {max} KB.",
   imagec_target_miss: "{name} ultrapassa o limite de {target}. O menor resultado foi {size} com {width} × {height} px. Experimente um limite maior ou outro formato.",
+  imagec_dpi_keep: "Original",
+  imagec_dpi_custom: "DPI personalizado",
+  imagec_dpi_webp: "Os DPI são guardados em JPG e PNG.",
+  imagec_dpi_invalid: "Introduza um número inteiro de 1 a {max} DPI.",
+  imagec_dimensions: "Dimensões da imagem",
+  imagec_dimensions_keep: "Originais",
+  imagec_width: "Largura ({unit})",
+  imagec_height: "Altura ({unit})",
+  imagec_dimensions_fit: "A imagem é ajustada sem ampliação, com margens se necessário.",
+  imagec_dimensions_dpi: "Escolha um valor de DPI para definir as dimensões em cm ou mm.",
+  imagec_dimensions_invalid: "Introduza uma largura e uma altura positivas.",
+  imagec_dimensions_limit: "As dimensões pedidas excedem 32 megapíxeis.",
+  imagec_target_exact_miss: "{name} ultrapassa {target} com {width} × {height} px. O menor resultado foi {size}. Experimente dimensões menores, um limite maior ou outro formato.",
   prog_compressing:  'A comprimir...',
   prog_compress_image: 'Comprimindo imagem {n} de {total}…',
   prog_reading_page: 'A ler a página {n} de {total}…',

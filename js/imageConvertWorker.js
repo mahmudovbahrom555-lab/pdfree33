@@ -29,7 +29,8 @@ function orientTiff(source, orientation, orientMatrix) {
   return canvas;
 }
 
-async function* frames(file, maxPixels, progress) {
+async function* frames(file, maxPixels, progress, helpers, keepSourceDpi) {
+  const dpiReaders = keepSourceDpi ? helpers : null;
   if (file.type === 'image/tiff' || /\.tiff?$/i.test(file.name)) {
     if (!self.pdfreeTiffRaster) {
       importScripts('./vendor/pako_inflate.min.js', './vendor/UTIF.js', './tiffRaster.js');
@@ -46,19 +47,26 @@ async function* frames(file, maxPixels, progress) {
       const source = fromPixels({
         width, height, data: new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength),
       });
-      yield orientTiff(source, tag(page, 274) ?? 1, orientMatrix);
+      const orientation = tag(page, 274) ?? 1;
+      const dpi = dpiReaders?.tiffDensity(tag(page, 282), tag(page, 283), tag(page, 296) ?? 2, orientation);
+      yield { canvas: orientTiff(source, orientation, orientMatrix), dpi };
     }
     return;
   }
 
   if (/^image\/hei[cf]$/i.test(file.type) || /\.hei[cf]$/i.test(file.name)) {
     const { decodeHeicPixels } = await import('./heicDecode.js');
-    yield fromPixels(await decodeHeicPixels(file, maxPixels));
+    const pixels = await decodeHeicPixels(file, maxPixels, !!dpiReaders);
+    const exif = pixels.exif && dpiReaders.readExifDensity(pixels.exif);
+    const dpi = exif && dpiReaders.tiffDensity(exif.x, exif.y, exif.unit, exif.orientation);
+    yield { canvas: fromPixels(pixels), dpi };
     return;
   }
 
   // The browser applies the source orientation once, including mirror
   // orientations. The new canvas encodes those pixels without source EXIF.
+  const dimensions = await helpers.readRasterDimensions(file);
+  if (dimensions) assertDimensions(...dimensions, maxPixels);
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   let canvas;
   try {
@@ -66,7 +74,7 @@ async function* frames(file, maxPixels, progress) {
     canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     canvas.getContext('2d').drawImage(bitmap, 0, 0);
   } finally { bitmap.close(); }
-  yield canvas;
+  yield { canvas, dpi: await dpiReaders?.readImageDpi(file) };
 }
 
 function fillWhite(canvas) {
@@ -76,26 +84,41 @@ function fillWhite(canvas) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 }
 
-async function convertFrame(source, format, targetBytes, fitImageTarget, heartbeat) {
+function resizeRaster(source, width, height, preserveAspect) {
+  const raster = new OffscreenCanvas(width, height);
+  const ctx = raster.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  if (!preserveAspect) {
+    ctx.drawImage(source, 0, 0, width, height);
+    return raster;
+  }
+  const scale = Math.min(1, width / source.width, height / source.height);
+  const w = Math.max(1, Math.round(source.width * scale));
+  const h = Math.max(1, Math.round(source.height * scale));
+  ctx.drawImage(source, Math.floor((width - w) / 2), Math.floor((height - h) / 2), w, h);
+  return raster;
+}
+
+async function convertFrame(source, { format, targetBytes, exact, finishFile }, fitImageTarget, heartbeat) {
   const type = FORMATS[format];
-  if (format === 'jpg') fillWhite(source);
   let raster = source;
+  if (format === 'jpg') fillWhite(raster);
   try {
     return await fitImageTarget({
-      width: source.width, height: source.height, format, targetBytes,
+      width: exact?.width ?? source.width, height: exact?.height ?? source.height,
+      format, targetBytes, canResize: !exact,
       encode: async (width, height, quality) => {
         if (width !== raster.width || height !== raster.height) {
           if (raster !== source) raster.width = raster.height = 1;
-          raster = new OffscreenCanvas(width, height);
-          const ctx = raster.getContext('2d');
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(source, 0, 0, width, height);
+          raster = resizeRaster(source, width, height, !!exact);
+          if (format === 'jpg') fillWhite(raster);
         }
         const blob = await raster.convertToBlob({ type, quality });
         // Unsupported encoders can return PNG for a different requested MIME.
         if (blob.type !== type) throw new Error('image_encoder_unavailable');
+        const finalized = await finishFile(blob);
         heartbeat();
-        return blob;
+        return finalized;
       },
     });
   } finally {
@@ -103,12 +126,19 @@ async function convertFrame(source, format, targetBytes, fitImageTarget, heartbe
   }
 }
 
-self.onmessage = async ({ data: { files, format, maxPixels, targetBytes } }) => {
+self.onmessage = async ({ data: { files, format, maxPixels, targetBytes, dpi, exact } }) => {
   if (typeof OffscreenCanvas !== 'function' || typeof OffscreenCanvas.prototype.convertToBlob !== 'function') {
     self.postMessage({ type: 'error', code: 'browser' });
     return;
   }
-  const { fitImageTarget } = await import('./imageConvertTarget.js');
+  let fitImageTarget, metadata;
+  try {
+    ({ fitImageTarget } = await import('./imageConvertTarget.js'));
+    metadata = await import('./imageConvertMetadata.js');
+  } catch {
+    self.postMessage({ type: 'error', code: 'worker' });
+    return;
+  }
   const results = [];
   for (const [fileIndex, file] of files.entries()) {
     let index = 0, count = 1;
@@ -117,9 +147,10 @@ self.onmessage = async ({ data: { files, format, maxPixels, targetBytes } }) => 
     const images = [];
     progress(0, 1);
     try {
-      for await (const canvas of frames(file, maxPixels, progress)) {
+      for await (const { canvas, dpi: sourceDpi } of frames(file, maxPixels, progress, metadata, dpi == null && format !== 'webp')) {
         try {
-          images.push(await convertFrame(canvas, format, targetBytes, fitImageTarget, heartbeat));
+          const finishFile = blob => metadata.writeImageDpi(blob, dpi == null ? sourceDpi : [dpi, dpi]);
+          images.push(await convertFrame(canvas, { format, targetBytes, exact, finishFile }, fitImageTarget, heartbeat));
         } finally {
           canvas.width = canvas.height = 1;
         }

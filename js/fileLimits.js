@@ -57,6 +57,8 @@ const LARGE = {
 };
 const DEFAULT_MB = 200;
 
+export const MAX_IMAGE_CONVERT_PIXELS = 32000000;
+
 export function isLargeDevice(nav = globalThis.navigator) {
   return (nav?.deviceMemory ?? 0) >= 8 && nav?.userAgentData?.mobile === false;
 }

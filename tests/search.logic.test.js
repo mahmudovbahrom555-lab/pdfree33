@@ -665,7 +665,7 @@ console.log('\nReal misses (2026-11-28):');
     ['en', 'edit the file', 'quickEdit'], ['es', 'editar pdf y descargar', 'quickEdit'], ['en', 'modifier', 'quickEdit'],
     ['en', 'merge them all together', 'merge'], ['en', 'date and signature', 'fill'], ['en', 'add fillable forms', 'formFields'],
     ['en', 'add editable box', 'formFields'], ['en', '4up', 'nup'], ['zh-CN', '电纸书', 'ereader'], ['zh-CN', '文字选择', 'ocr'],
-    ['zh-CN', '分辨率改成300dpi', 'pdf2jpg'], ['en', 'high resolution', 'pdf2jpg'], ['zh-CN', '仅办理健康证使用', 'watermark'],
+    ['zh-CN', '分辨率改成300dpi', 'imageConvert'], ['en', 'high resolution', 'pdf2jpg'], ['zh-CN', '仅办理健康证使用', 'watermark'],
     ['zh-CN', 'qushuiyin', 'redact'],
     // 90 days to 2026-11-28
     ['en', 'pdf to power point', 'pdf2ppt'], ['ja', 'PDFをｐｐｔｘに変換', 'pdf2ppt'], ['en', 'put multiple pages on one page', 'nup'],
@@ -755,6 +755,16 @@ test('image compression searches find Image Converter', () => {
     for (const query of ['300KB', '300kb', '300 KB']) {
       expect(search(query, idx).slice(0, 2).map(hit => hit.key).join(',')).toBe('compress,imageConvert');
     }
+  }
+});
+
+test('image resolution queries find Image Converter or both relevant tools', () => {
+  const en = buildIndex(TOOLS, 'en');
+  const zh = buildIndex(TOOLS, 'zh-CN', loadLocaleSearchTags('zh-CN'));
+  for (const query of ['change dpi', 'resize image']) expect(topKey(query, en)).toBe('imageConvert');
+  for (const query of ['分辨率改成300dpi', '把分辨率改成300']) expect(topKey(query, zh)).toBe('imageConvert');
+  for (const query of ['300 dpi', '300dpi', 'high resolution']) {
+    expect(search(query, en).map(hit => hit.key).join(',')).toBe('pdf2jpg,imageConvert');
   }
 });
 

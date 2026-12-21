@@ -215,9 +215,12 @@ function _direction(q) {
 
 export function search(query, index) {
   const q = foldDiacritics(query.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' '));
-  // A bare byte limit does not say whether the file is a PDF or an image.
-  if (/^\d+ ?kb$/.test(q)) {
-    return ['compress', 'imageConvert'].flatMap((key, rank) => {
+  // Short size and resolution queries omit the source format. Keep the
+  // existing PDF result first and offer the settings for pictures as well.
+  const generic = /^\d+ ?kb$/.test(q) ? 'compress'
+    : (/^\d+ ?dpi$/.test(q) || q === 'high resolution') ? 'pdf2jpg' : null;
+  if (generic) {
+    return [generic, 'imageConvert'].flatMap((key, rank) => {
       const entry = index.find(item => item.key === key);
       return entry ? [{ ...entry, score: 90 - rank }] : [];
     });

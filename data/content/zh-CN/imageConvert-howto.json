@@ -25,6 +25,12 @@
     {
       "@type": "HowToStep",
       "position": 4,
+      "name": "设置 DPI 或精确尺寸（可选）",
+      "text": "为 JPG 或 PNG 选择 DPI。精确尺寸可用像素填写，也可以按所选 DPI 以厘米或毫米填写。"
+    },
+    {
+      "@type": "HowToStep",
+      "position": 5,
       "name": "转换并下载",
       "text": "点击「转换图片」。只有一张输出图片时直接下载，有两张或更多时打包成 ZIP。"
     }
