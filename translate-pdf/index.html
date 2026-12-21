@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, follow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:; font-src 'self' data:; img-src 'self' data: blob:">
+  <title>Translate PDF text | PDFree</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/pdf-translation.css">
+  <script src="/js/theme.js"></script>
+  <script type="module" src="/js/pdfTranslationUI.js"></script>
+</head>
+<body>
+  <header class="translation-header">
+    <a class="translation-brand" href="/">PDFree</a>
+    <div class="translation-actions">
+      <a href="/zh/fanyi-pdf/" lang="zh-CN">简体中文</a>
+      <button type="button" id="themeToggle" aria-label="Change color theme" data-light-label="Switch to light mode" data-dark-label="Switch to dark mode"></button>
+    </div>
+  </header>
+  <main class="translation-main">
+    <h1>Translate PDF text</h1>
+    <p class="translation-intro">Read PDF text in another language using your browser’s built-in translator. Your file and text stay on this device.</p>
+    <section class="translation-card" aria-label="Translation settings">
+      <label for="pdfTranslationFile">Choose a PDF</label>
+      <input type="file" id="pdfTranslationFile" accept=".pdf,application/pdf" disabled>
+      <div class="translation-languages">
+        <div>
+          <label for="pdfTranslationSource">From</label>
+          <select id="pdfTranslationSource" disabled></select>
+        </div>
+        <div>
+          <label for="pdfTranslationTarget">To</label>
+          <select id="pdfTranslationTarget" aria-describedby="pdfTranslationPair" disabled></select>
+        </div>
+      </div>
+      <p class="translation-note" id="pdfTranslationPair" role="status"></p>
+      <div class="translation-actions">
+        <button class="translation-primary" id="mergeBtn" type="button" disabled>Translate</button>
+        <button type="button" id="cancelBtn" hidden>Cancel</button>
+      </div>
+      <progress id="pdfTranslationProgress" max="100" aria-label="Translation progress" hidden></progress>
+      <p class="translation-note" id="pdfTranslationStatus" role="status"></p>
+      <a class="translation-ocr" id="pdfTranslationOcr" href="/ocr-pdf/" hidden>Recognize text in a scanned PDF</a>
+      <noscript><p>Enable JavaScript to translate a PDF.</p></noscript>
+    </section>
+    <section class="translation-card translation-result" id="successCard" aria-labelledby="translationResultTitle" hidden>
+      <h2 id="translationResultTitle">Result</h2>
+      <div class="translation-actions" role="group" aria-label="Text to display">
+        <button type="button" id="pdfTranslationOriginal" aria-pressed="false">Original</button>
+        <button type="button" id="pdfTranslationTranslated" aria-pressed="true">Translation</button>
+      </div>
+      <div class="translation-page-controls">
+        <button type="button" id="pdfTranslationPrevious" aria-label="Previous page">‹</button>
+        <span id="pdfTranslationPage" aria-live="polite"></span>
+        <button type="button" id="pdfTranslationNext" aria-label="Next page">›</button>
+      </div>
+      <div class="translation-text" id="pdfTranslationText" dir="auto"></div>
+      <div class="translation-actions">
+        <button class="translation-primary" type="button" id="pdfTranslationDownload" disabled>Download TXT</button>
+        <button type="button" id="pdfTranslationCopy" disabled>Copy translation</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
