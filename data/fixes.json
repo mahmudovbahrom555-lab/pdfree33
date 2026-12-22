@@ -9,6 +9,51 @@
  },
  "items": [
   {
+   "id": "AR-DESIGNED",
+   "tool": "pdf-to-word",
+   "status": "fixed",
+   "date": "2026-12-22",
+   "verified": "2026-12-22, the Arabic report of the nightly check and the designed-page test through pdfree.io",
+   "title": "Numbers next to an unreadable symbol were left out of designed pages",
+   "summary": "Since 6 December, on a page converted to keep its design, a line that held a symbol with no known letter behind it was left out of the Word text, and the numbers beside it with it (30 in one Arabic report). Such lines come out as text again."
+  },
+  {
+   "id": "TR-CJK",
+   "tool": "translate",
+   "status": "fixed",
+   "date": "2026-12-22",
+   "verified": "2026-12-22, the translation browser test on pdfree.io: a Russian worksheet into Chinese with a stand-in translator",
+   "title": "A translation into Chinese or Japanese gave no PDF",
+   "summary": "The translation was laid over the original lines word by word, split at spaces — and Chinese and Japanese have none, so a whole paragraph went onto one line, did not fit, and the PDF was refused. Words are now found the way the browser splits these languages, and a line never starts with a closing mark such as 、 or 。."
+  },
+  {
+   "id": "TR-RTL",
+   "tool": "translate",
+   "status": "partly",
+   "date": "2026-12-22",
+   "verified": "2026-12-22, the translation browser test on pdfree.io",
+   "title": "A translation into Arabic or Hebrew is not offered as a PDF yet",
+   "summary": "Letters of a right-to-left language are joined and ordered by the font engine of a word processor or browser; the PDF writer we use does not do that, so a PDF would show them apart and backwards. For such a language the translation is offered as text (TXT), and a wrapped sentence is translated whole. A translated PDF for these languages is still open."
+  },
+  {
+   "id": "TR-AUTO",
+   "tool": "translate",
+   "status": "fixed",
+   "date": "2026-12-22",
+   "verified": "2026-12-22, a Russian worksheet in Chrome on pdfree.io",
+   "title": "The source language was not chosen automatically",
+   "summary": "When the browser's own language detector could not start, a person had to pick the language by hand. The language is now taken from the alphabet of the document (Russian, Chinese, Japanese, Arabic and others), and the translated PDF is the main button, not the text file."
+  },
+  {
+   "id": "TR-PDF",
+   "tool": "translate",
+   "status": "fixed",
+   "date": "2026-12-22",
+   "verified": "2026-12-22, a worksheet with numbered items through pdfree.io",
+   "title": "The translated PDF was refused for ordinary documents",
+   "summary": "Each line was translated on its own, so sentences broke apart, and a line in two fonts or a translation a little longer than the original made the PDF impossible. Wrapped sentences are now translated whole and laid back over their lines, with room up to the page's right text edge."
+  },
+  {
    "id": "SPLIT-ONCE",
    "tool": "split",
    "status": "fixed",
@@ -118,18 +163,20 @@
   {
    "id": "C47",
    "tool": "pdf-to-word",
-   "status": "released",
+   "status": "partly",
    "date": "2026-12-03",
    "title": "Double-spaced documents came back one line per paragraph",
-   "summary": "In a PDF set at double line spacing, such as a manuscript or a thesis, PDF to Word made every line a paragraph of its own, so the text could not reflow when edited. Lines of one paragraph now stay one paragraph."
+   "summary": "In a PDF set at double line spacing, such as a manuscript or a thesis, PDF to Word made every line a paragraph of its own, so the text could not reflow when edited. Lines of one paragraph now stay one paragraph. Still open: double-spaced text aligned left (a ragged right edge) is still split line by line.",
+   "verified": "2026-12-22, double-spaced justified text through pdfree.io"
   },
   {
    "id": "C46",
    "tool": "pdf-to-word",
-   "status": "released",
+   "status": "fixed",
    "date": "2026-12-03",
    "title": "A table running over several pages came back in pieces",
-   "summary": "PDF to Word read tables page by page, so a long table became a new table on every page, with page breaks in between. A table that continues on the next page is now one table, and its heading row repeated on each page appears once."
+   "summary": "PDF to Word read tables page by page, so a long table became a new table on every page, with page breaks in between. A table that continues on the next page is now one table, and its heading row repeated on each page appears once.",
+   "verified": "2026-12-22, a four-page table with a repeated heading row through pdfree.io"
   },
   {
    "id": "C45",
