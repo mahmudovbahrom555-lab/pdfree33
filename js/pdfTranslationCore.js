@@ -60,7 +60,7 @@ export async function readTranslationPages(file, { signal, onProgress, onOcr }) 
 
     const pages = pageData.map(page => {
       const { blocks } = _rpBuildPageBlocks(page, median, repeatTextSet, repeatPatternSet);
-      return blocks.filter(block => block.type === 'table' || block.text?.trim());
+      return joinContinuations(blocks.filter(block => block.type === 'table' || block.text?.trim()));
     });
     return { pages, scannedPages: [...scannedPages] };
   } finally {
@@ -69,6 +69,27 @@ export async function readTranslationPages(file, { signal, onProgress, onOcr }) 
     close();
     await cleanup;
   }
+}
+
+// A numbered item's sentence wrapped under its own text (a hanging indent)
+// comes from the reader as the item, then a paragraph with the rest ("1. …
+// Гуфи и" / "Джон.", "…не били друг" / "друга."): translated apart, the
+// sentence came back in pieces — "do not beat a friend" / "friend." (the
+// owner's worksheet, 2026-12-22). A paragraph right after a list item or
+// paragraph that doesn't end its sentence is that block's continuation.
+const SENTENCE_END = /[.!?…:;。！？：；»"”)\]]\s*$/u;
+export function joinContinuations(blocks) {
+  const out = [];
+  for (const block of blocks) {
+    const last = out.at(-1);
+    if (block.type === 'paragraph' && (last?.type === 'paragraph' || last?.type === 'list-item')
+        && last.text?.trim() && !SENTENCE_END.test(last.text)) {
+      out[out.length - 1] = { ...last, text: `${last.text.trimEnd()} ${block.text.trimStart()}` };
+      continue;
+    }
+    out.push(block);
+  }
+  return out;
 }
 
 function splitText(text, locale) {

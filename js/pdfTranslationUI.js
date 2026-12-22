@@ -57,6 +57,7 @@ const strings = chinese ? {
   pdfSaving: '正在保存 PDF…',
   pdfDone: 'PDF 已生成。',
   pdfScan: '扫描页的文字在图片内。识别结果可下载为 TXT。',
+  pdfRtl: '阿拉伯文、希伯来文等从右到左的文字暂时无法生成 PDF，请下载 TXT。',
   pdfError: page => page
     ? `第 ${page} 页无法保留原版式。可下载 TXT 译文。`
     : '此文件无法保留原版式。可下载 TXT 译文。',
@@ -99,6 +100,7 @@ const strings = chinese ? {
   pdfSaving: 'Saving the PDF…',
   pdfDone: 'PDF is ready.',
   pdfScan: 'Text on scanned pages is part of the image. You can download the recognized translation as TXT.',
+  pdfRtl: 'A translated PDF in a right-to-left language (Arabic, Hebrew, Persian, Urdu) isn\'t available yet. Download the translation as TXT.',
   pdfError: page => page
     ? `The translation could not preserve the layout on page ${page}. You can download the translation as TXT.`
     : 'This file’s layout could not be preserved. You can download the translation as TXT.',
@@ -163,10 +165,14 @@ function updateControls() {
   cancel.hidden = !readJob && !translationJob;
   cancelPdf.hidden = !layoutJob;
   copy.disabled = download.disabled = !completed;
-  downloadPdf.disabled = !completed || containsScans || !!layoutJob;
+  // the PDF writer can't join right-to-left letters yet (pdfTranslationExport refuses
+  // them): said before the click, not as "the layout couldn't be kept" after it (2026-12-22)
+  const rtlTarget = /^(ar|fa|ur|he|iw|ps|sd|yi|dv|ug|ckb)(-|$)/.test(target.value);
+  downloadPdf.disabled = !completed || containsScans || rtlTarget || !!layoutJob;
+  if (completed && rtlTarget) pdfNote.textContent = strings.pdfRtl;
   // people come for the document: a translated PDF is the main button, TXT the
   // second — TXT leads only where a PDF can't be made (owner, 2026-12-22)
-  const pdfFirst = !containsScans && !pdfRefused;
+  const pdfFirst = !containsScans && !pdfRefused && !rtlTarget;
   downloadPdf.classList.toggle('translation-primary', pdfFirst);
   download.classList.toggle('translation-primary', !pdfFirst);
 }

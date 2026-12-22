@@ -391,6 +391,22 @@ try {
       const order = await page.locator('#successCard button').evaluateAll(els => els.map(el => el.id));
       assert(order.indexOf('pdfTranslationDownloadPdf') < order.indexOf('pdfTranslationDownload'), order.join());
     }, { mode: 'detectUnavailable' });
+    // The owner's ru → ar try (2026-12-22): the preview and TXT showed "…друг" / "друга."
+    // apart, and Download PDF was offered first, then said the layout couldn't be kept
+    await scenario('joins a sentence wrapped under its numbered item; an Arabic target offers TXT, not PDF', async page => {
+      const buffer = await readFile(new URL('../fixtures/translate/ru-worksheet.pdf', import.meta.url));
+      await select(page, { name: 'worksheet.pdf', mimeType: 'application/pdf', buffer });
+      await page.locator(selector.source).selectOption('ru');
+      await page.locator(selector.target).selectOption('ar');
+      await begin(page);
+      await done(page);
+      const calls = await page.evaluate(() => window.translationCalls);
+      assert(calls.some(text => /так, чтобы они не били друг друга\./.test(text)), JSON.stringify(calls));
+      assert(!calls.some(text => /^они не били/.test(text.trim())), JSON.stringify(calls));
+      assert(await page.locator(buttons.pdf).isDisabled());
+      await shows(page, '#pdfTranslationPdfNote', /right-to-left/);
+      assert(await page.locator(buttons.download).evaluate(el => el.classList.contains('translation-primary')));
+    });
     await scenario('keeps TXT available when translated text will not fit its source line', async page => {
       await select(page, await makePdf([first]));
       await begin(page);
