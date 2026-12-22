@@ -738,6 +738,7 @@ def _write_sitemap(config, out_dir):
     # from the tools section above; kept out of this dict entirely to avoid
     # duplicate sitemap entries (see _ssg_fully_migrated below).
     _lang_specialty = {
+        'translate-pdf': {'en': 'translate-pdf', 'zh-CN': 'zh/fanyi-pdf'},
         'draw-on-pdf': {
             'en': 'draw-on-pdf',
             'de': 'de/pdf-zeichnen',

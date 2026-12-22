@@ -164,7 +164,7 @@ function twoLineName(text, font, size, available) {
 
 // Measure every recipient before generating the first PDF. Use the same
 // embedded font and width calculation as export, including CJK fallback.
-export async function planOriginalCopies(prepared, copies, allowSmallerText, isCancelled) {
+export async function planOriginalCopies(prepared, copies, allowSmallerText, isCancelled, { readableCjk = false } = {}) {
   await Promise.all([loadPdfLib(), loadFontkit()]);
   const metricsDoc = await window.PDFLib.PDFDocument.create();
   const loadFont = replacementFonts(metricsDoc);
@@ -202,7 +202,10 @@ export async function planOriginalCopies(prepared, copies, allowSmallerText, isC
             : copyText(`${prefix}: the replacement font does not contain every character.`, `${prefix}：替代字体缺少部分字符。`), page, line);
         }
         const width = selected.font.widthOfTextAtSize(part.text, size);
-        runs.push({ ...part, path, size, width, color: style?.color ?? source.color });
+        // PDF viewers use the default Thin face of the embedded variable CJK font.
+        // Keep body strokes legible and distinguish headings for translated pages.
+        const cjkStroke = readableCjk && path === CHINESE_FONT ? (/Bold/.test(source.font) ? .025 : .012) : 0;
+        runs.push({ ...part, path, size, width, cjkStroke, color: style?.color ?? source.color });
       }
       const available = line.maxRight - line.x;
       const fixed = runs.reduce((total, run) => total + (run.name ? 0 : run.width), 0);
@@ -244,7 +247,7 @@ export async function writeOriginalCopy(prepared, changes) {
   const bytes = new Uint8Array((await inWorker('write', {
     bytes: prepared.bytes.slice(0),
     changes: changes.map(({ line, runs }) => ({ page: line.page, x: line.x, y: line.y, skew: line.skew,
-      runs: runs.map(({ text, path, color, size, width }) => ({ text, path, color, size, width })) })),
+      runs: runs.map(({ text, path, color, size, width, cjkStroke }) => ({ text, path, color, size, width, cjkStroke })) })),
   })).bytes);
   const check = await window.pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
   try {

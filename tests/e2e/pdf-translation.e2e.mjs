@@ -22,6 +22,7 @@ const buttons = {
   translate: '#mergeBtn',
   cancel: '#cancelBtn',
   download: '#pdfTranslationDownload',
+  pdf: '#pdfTranslationDownloadPdf',
 };
 const selector = {
   file: '#pdfTranslationFile',
@@ -95,7 +96,7 @@ async function scenario(name, fn, { mode = 'normal', chinese = false, mobile = f
         },
         async create({ signal, sourceLanguage, monitor }) {
           window.translationSources.push(sourceLanguage);
-          monitor({
+          monitor?.({
             addEventListener(_, callback) { callback({ loaded: .25 }); },
           });
           if (delayed) {
@@ -112,6 +113,8 @@ async function scenario(name, fn, { mode = 'normal', chinese = false, mobile = f
                 fails = false;
                 throw new DOMException('Simulated model error', 'OperationError');
               }
+              if (mode === 'longLayout') return 'Una traducción significativamente más larga que la línea original y que no cabe en el área disponible, incluso con un tamaño de letra más pequeño.';
+              if (mode === 'layout') return text.replace('Quarterly sales and revenue report', 'Ventas del trimestre');
               return text.replace('The meeting begins at nine.', 'La reunión comienza a las nueve.')
                 .replace('Bring the acceptance report.', 'Traiga el informe de aceptación.');
             },
@@ -291,6 +294,88 @@ try {
       await select(page, { name: 'restricted.pdf', mimeType: 'application/pdf', buffer });
       await shows(page, selector.status, /restricts copying/);
       assert(await page.locator(buttons.translate).isDisabled());
+    });
+    await scenario('exports a PDF within the original line bounds while keeping the image in place', async page => {
+      const pdf = await PDFDocument.create();
+      const sheet = pdf.addPage([430, 520]);
+      const photo = await pdf.embedJpg(await readFile(new URL('../fixtures/merge_exif_rot6.jpg', import.meta.url)));
+      sheet.drawText('Quarterly sales and revenue report', { size: 17, x: 38, y: 454 });
+      sheet.drawImage(photo, { x: 44, y: 220, width: 136, height: 110 });
+      const buffer = Buffer.from(await pdf.save());
+      await select(page, { name: 'artwork.pdf', mimeType: 'application/pdf', buffer });
+      await begin(page);
+      await done(page);
+      const [file] = await Promise.all([page.waitForEvent('download'), page.locator(buttons.pdf).click()]);
+      assert.equal(file.suggestedFilename(), 'artwork-es.pdf');
+      const output = await readFile(await file.path());
+      const [source, result] = await page.evaluate(async ({ before, after }) => {
+        const { loadPdfJs } = await import('/js/pdfjsLoader.js');
+        await loadPdfJs();
+        return Promise.all([before, after].map(async encoded => {
+          const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+          const task = window.pdfjsLib.getDocument({ data: bytes, isEvalSupported: false });
+          try {
+            const pdf = await task.promise;
+            const first = await pdf.getPage(1);
+            const view = first.getViewport({ scale: 1 });
+            const canvas = document.createElement('canvas');
+            canvas.width = view.width;
+            canvas.height = view.height;
+            const context = canvas.getContext('2d');
+            await first.render({ canvasContext: context, viewport: view }).promise;
+            const image = context.getImageData(44, 190, 136, 110).data;
+            const pixel = Array.from(image);
+            const { items } = await first.getTextContent();
+            const block = items.find(item => item.str?.trim());
+            return { count: pdf.numPages, size: [view.width, view.height], text: block.str, origin: block.transform.slice(4), pixel };
+          } finally { await task.destroy(); }
+        }));
+      }, { before: buffer.toString('base64'), after: output.toString('base64') });
+      assert.deepEqual(result.size, source.size);
+      assert.equal(result.count, source.count);
+      assert.deepEqual(result.origin, source.origin);
+      assert.equal(result.text, 'Ventas del trimestre');
+      assert.deepEqual(result.pixel, source.pixel);
+    }, { mode: 'layout' });
+    await scenario('keeps TXT available when translated text will not fit its source line', async page => {
+      await select(page, await makePdf([first]));
+      await begin(page);
+      await done(page);
+      await page.locator(buttons.pdf).click();
+      await shows(page, '#pdfTranslationPdfNote', /could not preserve the layout on page 1/i);
+      assert(!(await page.locator(buttons.download).isDisabled()));
+    }, { mode: 'longLayout' });
+    await scenario('runs the shared OCR on a scanned page in a mixed file', async page => {
+      const encoded = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1160;
+        canvas.height = 1450;
+        const context = canvas.getContext('2d');
+        context.fillStyle = 'white';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = 'black';
+        context.font = 'bold 36px sans-serif';
+        [
+          'The meeting begins at nine in the morning.',
+          'Bring the quarterly revenue and sales report.',
+          'The project team will review all regional results.',
+          'Please send questions before the meeting.',
+          'We will publish the final schedule next month.',
+          'The department will meet again on Monday.',
+        ].forEach((text, index) => context.fillText(text, 80, 150 + index * 80));
+        return canvas.toDataURL();
+      });
+      const pdf = await PDFDocument.create();
+      pdf.addPage([430, 520]).drawText('This is a digital overview of the meeting agenda.', { x: 38, y: 454 });
+      const scan = await pdf.embedPng(encoded);
+      pdf.addPage([430, 520]).drawImage(scan, { x: 0, y: 0, width: 430, height: 520 });
+      await select(page, { name: 'mixed.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+      await page.locator(buttons.translate).click({ timeout: 90000 });
+      await done(page);
+      await page.locator('#pdfTranslationNext').click();
+      await shows(page, selector.text, /quarterly revenue and sales report/i);
+      assert(await page.locator(buttons.pdf).isDisabled());
+      await shows(page, '#pdfTranslationPdfNote', /Text on scanned pages is part of the image/);
     });
     await scenario('links a scan-only PDF to the Chinese OCR tool on a short viewport', async page => {
       await select(page, await makePdf(['']));

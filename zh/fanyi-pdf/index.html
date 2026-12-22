@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, follow">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:; font-src 'self' data:; img-src 'self' data: blob:">
+  <meta name="description" content="在浏览器内翻译 PDF 文本和扫描件。下载译文文本，或为兼容的 PDF 导出保留原版式的译文。">
+  <link rel="canonical" href="https://pdfree.io/zh/fanyi-pdf/">
+  <link rel="alternate" hreflang="en" href="https://pdfree.io/translate-pdf/">
+  <link rel="alternate" hreflang="zh-CN" href="https://pdfree.io/zh/fanyi-pdf/">
+  <link rel="alternate" hreflang="x-default" href="https://pdfree.io/translate-pdf/">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:; font-src 'self' data:; img-src 'self' data: blob:">
   <title>翻译 PDF 文本 | PDFree</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/css/variables.css">
@@ -60,8 +64,11 @@
       <div class="translation-text" id="pdfTranslationText" dir="auto"></div>
       <div class="translation-actions">
         <button class="translation-primary" type="button" id="pdfTranslationDownload" disabled>下载 TXT</button>
+        <button type="button" id="pdfTranslationDownloadPdf" aria-describedby="pdfTranslationPdfNote" disabled>下载 PDF</button>
+        <button type="button" id="pdfTranslationCancelPdf" hidden>取消</button>
         <button type="button" id="pdfTranslationCopy" disabled>复制译文</button>
       </div>
+      <p class="translation-note" id="pdfTranslationPdfNote" role="status"></p>
     </section>
   </main>
 </body>

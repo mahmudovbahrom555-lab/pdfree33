@@ -14,6 +14,12 @@
   padding-block: 1rem;
 }
 .translation-header a { color: var(--green-text); }
+.translation-header .translation-actions a,
+.translation-ocr:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .translation-header .translation-brand {
   color: var(--text);
   font-size: 1.25rem;

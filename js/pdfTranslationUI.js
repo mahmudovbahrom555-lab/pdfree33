@@ -3,6 +3,7 @@
 
 import { readTranslationPages, translatePage, translationAsText } from './pdfTranslationCore.js';
 import { detectDocumentLanguage } from './pdfTranslationLanguage.js';
+import { restoreHandoff } from './handoff.js';
 
 const locale = document.documentElement.lang;
 const chinese = locale.startsWith('zh');
@@ -19,6 +20,9 @@ const strings = chinese ? {
   downloadable: '首次翻译时，浏览器可能需要下载语言模型。',
   downloading: value => '正在准备语言模型' + (value == null ? '…' : `（${value}%）`),
   reading: '正在读取 PDF 文本…',
+  ocr: '正在准备扫描页文字识别…',
+  ocrDownload: size => `正在准备文字识别，已下载 ${size} MB…`,
+  ocrPage: page => `正在识别第 ${page} 页的文字…`,
   fileError: '请选择一个 PDF 文件。',
   readError: '无法读取此 PDF。请尝试另一个文件。',
   locked: '此 PDF 需要密码或限制复制文本。请使用有权解锁或复制的副本。',
@@ -34,6 +38,14 @@ const strings = chinese ? {
   done: '翻译完成。',
   copied: '已复制译文。',
   copyError: '无法复制。请使用「下载 TXT」。',
+  pdfPreparing: '正在准备保留原版式的 PDF…',
+  pdfProgress: (page, count) => `正在处理 PDF 第 ${page} / ${count} 页…`,
+  pdfSaving: '正在保存 PDF…',
+  pdfDone: 'PDF 已生成。',
+  pdfScan: '扫描页的文字在图片内。识别结果可下载为 TXT。',
+  pdfError: page => page
+    ? `第 ${page} 页无法保留原版式。可下载 TXT 译文。`
+    : '此文件无法保留原版式。可下载 TXT 译文。',
 } : {
   unsupported: 'On-device translation is unavailable in this browser. Try desktop Chrome or Microsoft Edge.',
   auto: 'Detect automatically',
@@ -47,6 +59,9 @@ const strings = chinese ? {
   downloadable: 'Your browser may download a language model the first time you translate.',
   downloading: value => 'Preparing the language model' + (value == null ? '…' : ` (${value}%)`),
   reading: 'Reading the PDF text…',
+  ocr: 'Preparing text recognition for scanned pages…',
+  ocrDownload: size => `Preparing text recognition, ${size} MB downloaded…`,
+  ocrPage: page => `Recognizing text on page ${page}…`,
   fileError: 'Choose one PDF file.',
   readError: 'This PDF could not be read. Try another file.',
   locked: 'This PDF requires a password or restricts copying. Use a copy that you are allowed to unlock or copy.',
@@ -64,6 +79,14 @@ const strings = chinese ? {
   done: 'Translation complete.',
   copied: 'Translation copied.',
   copyError: 'Could not copy the translation. Use Download TXT.',
+  pdfPreparing: 'Preparing a PDF with the original layout…',
+  pdfProgress: (page, count) => `Preparing PDF page ${page} of ${count}…`,
+  pdfSaving: 'Saving the PDF…',
+  pdfDone: 'PDF is ready.',
+  pdfScan: 'Text on scanned pages is part of the image. You can download the recognized translation as TXT.',
+  pdfError: page => page
+    ? `The translation could not preserve the layout on page ${page}. You can download the translation as TXT.`
+    : 'This file’s layout could not be preserved. You can download the translation as TXT.',
 };
 
 const languages = ['ar', 'zh', 'zh-Hant', 'en', 'fr', 'de', 'hi', 'id', 'it', 'ja', 'ko',
@@ -90,6 +113,9 @@ const next = byId('pdfTranslationNext');
 const original = byId('pdfTranslationOriginal');
 const translated = byId('pdfTranslationTranslated');
 const download = byId('pdfTranslationDownload');
+const downloadPdf = byId('pdfTranslationDownloadPdf');
+const cancelPdf = byId('pdfTranslationCancelPdf');
+const pdfNote = byId('pdfTranslationPdfNote');
 const copy = byId('pdfTranslationCopy');
 
 const translator = globalThis.Translator;
@@ -104,7 +130,9 @@ let pairAvailable = false;
 let pairCheck = 0;
 let readJob;
 let translationJob;
-let fileName;
+let layoutJob;
+let selectedPdf;
+let containsScans = false;
 let pages = [];
 let translations = [];
 let completed = false;
@@ -114,7 +142,9 @@ let viewOriginal = false;
 function updateControls() {
   translate.disabled = !pairAvailable || !pages.some(blocks => blocks.length) || !!translationJob || completed;
   cancel.hidden = !readJob && !translationJob;
+  cancelPdf.hidden = !layoutJob;
   copy.disabled = download.disabled = !completed;
+  downloadPdf.disabled = !completed || containsScans || !!layoutJob;
 }
 
 function setProgress(value) {
@@ -126,6 +156,9 @@ function setProgress(value) {
 function resetTranslation() {
   translationJob?.abort();
   translationJob = null;
+  layoutJob?.abort();
+  layoutJob = null;
+  pdfNote.textContent = '';
   translations = [];
   currentPage = 0;
   viewOriginal = false;
@@ -196,6 +229,8 @@ async function selectFile(file) {
   readJob = null;
   resetTranslation();
   pages = [];
+  selectedPdf = null;
+  containsScans = false;
   detection = null;
   ocrLink.hidden = true;
   setProgress(null);
@@ -208,7 +243,7 @@ async function selectFile(file) {
     return;
   }
 
-  fileName = file.name;
+  selectedPdf = file;
   const job = new AbortController();
   readJob = job;
   runStatus.textContent = strings.reading;
@@ -219,11 +254,19 @@ async function selectFile(file) {
     const extracted = await readTranslationPages(file, {
       signal: job.signal,
       onProgress: value => {
-        if (readJob === job) setProgress(Math.max(0, (value - 10) * 2.5));
+        if (readJob !== job) return;
+        setProgress(Math.max(0, (value - 10) * 2.5));
+        runStatus.textContent = strings.reading;
+      },
+      onOcr: (page, loaded) => {
+        if (readJob !== job) return;
+        runStatus.textContent = page ? strings.ocrPage(page)
+          : loaded ? strings.ocrDownload(loaded) : strings.ocr;
       },
     });
     if (readJob !== job) return;
-    pages = extracted;
+    pages = extracted.pages;
+    containsScans = extracted.scannedPages.length > 0;
     const missing = pages.filter(blocks => !blocks.length).length;
     ocrLink.hidden = !missing;
     runStatus.textContent = missing === pages.length ? strings.noText
@@ -315,6 +358,7 @@ async function startTranslation() {
       if (page === currentPage || page === 0) renderPage();
     }
     completed = true;
+    pdfNote.textContent = containsScans ? strings.pdfScan : '';
     const missing = pages.filter(blocks => !blocks.length).length;
     runStatus.textContent = missing ? strings.partial(missing) : strings.done;
   } catch {
@@ -335,7 +379,13 @@ function cancelCurrent() {
   readJob = null;
   translationJob?.abort();
   translationJob = null;
-  runStatus.textContent = strings.cancelled;
+  if (layoutJob) {
+    layoutJob.abort();
+    layoutJob = null;
+    pdfNote.textContent = strings.cancelled;
+  } else {
+    runStatus.textContent = strings.cancelled;
+  }
   setProgress(null);
   updateControls();
 }
@@ -379,6 +429,7 @@ window.addEventListener('pagehide', event => {
 });
 translate.addEventListener('click', startTranslation);
 cancel.addEventListener('click', cancelCurrent);
+cancelPdf.addEventListener('click', cancelCurrent);
 previous.addEventListener('click', () => { currentPage--; renderPage(); });
 next.addEventListener('click', () => { currentPage++; renderPage(); });
 original.addEventListener('click', () => { viewOriginal = true; renderPage(); });
@@ -391,14 +442,63 @@ copy.addEventListener('click', async () => {
     runStatus.textContent = strings.copyError;
   }
 });
-download.addEventListener('click', () => {
-  const text = translationAsText(translations, strings.page, strings.missing);
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+function downloadTranslation(blob, extension) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = fileName.replace(/\.pdf$/i, '') + '-' + target.value + '.txt';
+  link.download = selectedPdf.name.replace(/\.pdf$/i, '') + '-' + target.value + '.' + extension;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+download.addEventListener('click', () => {
+  const text = translationAsText(translations, strings.page, strings.missing);
+  downloadTranslation(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'txt');
+});
+
+downloadPdf.addEventListener('click', async () => {
+  if (downloadPdf.disabled) return;
+  const job = new AbortController();
+  layoutJob = job;
+  updateControls();
+  pdfNote.textContent = strings.pdfPreparing;
+  let session;
+  try {
+    session = await translator.create({ sourceLanguage, targetLanguage: target.value, signal: job.signal });
+    job.signal.throwIfAborted();
+    const { exportTranslatedLayout } = await import('./pdfTranslationExport.js');
+    job.signal.throwIfAborted();
+    const pdf = await exportTranslatedLayout(selectedPdf, session, {
+      signal: job.signal,
+      onProgress: (page, count) => {
+        if (layoutJob === job) pdfNote.textContent = page ? strings.pdfProgress(page, count) : strings.pdfSaving;
+      },
+    });
+    if (layoutJob !== job) return;
+    downloadTranslation(pdf, 'pdf');
+    pdfNote.textContent = strings.pdfDone;
+  } catch (error) {
+    if (layoutJob === job) pdfNote.textContent = strings.pdfError(error.page);
+  } finally {
+    if (session && !job.signal.aborted) session.destroy();
+    if (layoutJob === job) {
+      layoutJob = null;
+      updateControls();
+    }
+  }
 });
 
 checkPair();
+
+if (canTranslate && globalThis.indexedDB) {
+  restoreHandoff().then(entry => {
+    if (!entry || picker.files.length || selectedPdf || entry.blob.type !== 'application/pdf') return;
+    const file = new File([entry.blob], entry.filename, { type: entry.blob.type });
+    if (globalThis.DataTransfer) {
+      const input = new globalThis.DataTransfer();
+      input.items.add(file);
+      picker.files = input.files;
+    }
+    selectFile(file);
+  }).catch(() => {});
+}
