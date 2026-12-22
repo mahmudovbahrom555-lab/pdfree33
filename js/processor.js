@@ -551,7 +551,7 @@ async function _runImageConvert(files, { format, target, targetBytes, dpi, dpiCh
   }
 
   const outputs = [], failed = [], used = new Set();
-  let targetWarning;
+  let targetWarning, targetMisses = 0;
   data.results.forEach((result, index) => {
     const { name } = files[index];
     if (!result.images?.length) {
@@ -563,9 +563,10 @@ async function _runImageConvert(files, { format, target, targetBytes, dpi, dpiCh
       const base = result.images.length > 1 ? `${stem}-p${page + 1}` : stem;
       if (code === 'target') {
         const message = t(exact ? 'imagec_target_exact_miss' : 'imagec_target_miss', {
-          name: base, target: formatTargetBytes(targetBytes), size: formatTargetBytes(size), width, height,
+          name: base, target: formatTargetBytes(targetBytes), size: _approxKb(size), width, height,
         });
         targetWarning ??= message;
+        targetMisses++;
         failed.push(message);
         return;
       }
@@ -577,6 +578,14 @@ async function _runImageConvert(files, { format, target, targetBytes, dpi, dpiCh
   });
   if (!outputs.length) {
     _abortUI();
+    // No image fitted under the limit: an answer about the setting, not a fault —
+    // shown as an error ("tap to report", an error ID) and counted as one, it
+    // read as a bug and filled the error list (2026-12-22)
+    if (targetMisses && targetMisses === failed.length) {
+      trackToolNotice(tool, 'target_missed');
+      showToast(failed.join(' · '), 12000);
+      return;
+    }
     _handleError(tool, failed.join(' · '), targetWarning ? 'image_target_miss' : 'image_decode');
     return;
   }
@@ -607,6 +616,13 @@ async function _runImageConvert(files, { format, target, targetBytes, dpi, dpiCh
   document.dispatchEvent(new CustomEvent('pdfree:success', {
     detail: { tool, blob, desc, filename, mode, downloadWarning: targetWarning },
   }));
+}
+
+// A result's size for people, not to the byte: "136.4 KB", never "136.343 KB"
+// (read as 136 thousand in English). Rounded up — it did not fit, so never shown smaller.
+function _approxKb(bytes) {
+  const kb = Math.ceil(bytes / 100) / 10;
+  return `${new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 1 }).format(kb)} KB`;
 }
 
 // ── Size guards ────────────────────────────────────────────────
