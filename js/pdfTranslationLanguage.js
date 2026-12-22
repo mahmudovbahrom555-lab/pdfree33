@@ -41,6 +41,37 @@ function confidentLanguage(results) {
   return first[0];
 }
 
+// When the browser's detector can't run — its model needs a download, and Chrome
+// allows that only right after a tap, so a dragged-in file or one handed over
+// from the homepage never got it (owner, ru → en, 2026-12-22) — the alphabet
+// alone names the language where it is nearly certain; Latin text (en, es,
+// fr, de…) stays a manual choice. The result is shown and can be changed.
+const SCRIPTS = [
+  ['ja', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu], ['ko', /\p{Script=Hangul}/gu], ['zh', /\p{Script=Han}/gu],
+  ['he', /\p{Script=Hebrew}/gu], ['th', /\p{Script=Thai}/gu], ['el', /\p{Script=Greek}/gu],
+  ['arabic', /\p{Script=Arabic}/gu], ['cyrillic', /\p{Script=Cyrillic}/gu],
+];
+export function scriptLanguage(pages) {
+  const text = pages.flat().map(block => block.type === 'table'
+    ? block.rows.map(row => row.map(cell => cell.text).join(' ')).join(' ') : block.text).join(' ').slice(0, 20000);
+  const letters = text.match(LETTER)?.length ?? 0;
+  if (letters < 30) return '';
+  for (const [name, re] of SCRIPTS) {
+    const count = text.match(re)?.length ?? 0;
+    // Japanese mixes kana with Han: a little kana is enough to say Japanese
+    if (name === 'ja' ? count < letters * 0.1 : count < letters * 0.9) continue;
+    if (name === 'arabic') return /[پچژگ]/u.test(text) ? (/[ٹڈڑںے]/u.test(text) ? 'ur' : 'fa') : /[ٹڈڑں]/u.test(text) ? 'ur' : 'ar';
+    if (name === 'cyrillic') {
+      if (/[іїєґІЇЄҐ]/u.test(text)) return 'uk';
+      if (/[әғқңөұүһӘҒҚҢӨҰҮҺ]/u.test(text)) return 'kk';
+      if (/[ђјљњћџЂЈЉЊЋЏ]/u.test(text)) return 'sr';
+      return 'ru';
+    }
+    return name;
+  }
+  return '';
+}
+
 export async function detectDocumentLanguage(pages, getDetector) {
   const candidates = pages.map(samplePage).filter(Boolean);
   if (!candidates.length) return '';
