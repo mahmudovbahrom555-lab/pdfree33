@@ -1,0 +1,111 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+   Copyright (C) 2026 PDFree Contributors */
+
+.translation-header,
+.translation-main {
+  width: min(100% - 2rem, 48rem);
+  margin-inline: auto;
+}
+.translation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1rem;
+}
+.translation-header a { color: var(--green-text); }
+.translation-header .translation-actions a,
+.translation-ocr:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.translation-header .translation-brand {
+  color: var(--text);
+  font-size: 1.25rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.translation-main { padding-block: clamp(1.25rem, 5vw, 3rem) 3rem; }
+.translation-main h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.12;
+  letter-spacing: -.03em;
+  margin: 0;
+}
+.translation-intro { max-width: 54ch; margin: .7rem 0 1.5rem; color: var(--text2); }
+.translation-card {
+  padding: clamp(1rem, 4vw, 1.65rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.translation-card + .translation-card { margin-top: 1rem; }
+.translation-card h2 { margin: 0 0 .75rem; font-size: 1.3rem; }
+.translation-card label { display: block; font-weight: 650; margin-bottom: .3rem; }
+.translation-languages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin-top: 1rem;
+}
+.translation-card input,
+.translation-card select {
+  max-width: 100%;
+  width: 100%;
+  color: var(--text);
+  font: inherit;
+}
+.translation-card select,
+.translation-header button,
+.translation-card button,
+.translation-card input::file-selector-button {
+  min-height: 44px;
+  padding: .45rem .75rem;
+  color: var(--text);
+  background: var(--surface2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+.translation-header button,
+.translation-card button { cursor: pointer; }
+.translation-card button.translation-primary {
+  padding-inline: 1.1rem;
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+  font-weight: 650;
+}
+.translation-card button[aria-pressed="true"] {
+  color: var(--green-text);
+  background: var(--green-light);
+}
+.translation-card button:disabled,
+.translation-card input:disabled { opacity: .55; cursor: default; }
+.translation-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.translation-header #themeToggle { display: grid; place-items: center; min-width: 44px; }
+.translation-main :focus-visible,
+.translation-header :focus-visible { outline: 2px solid var(--green-text); outline-offset: 3px; }
+.translation-note { color: var(--text2); margin-block: .55rem; }
+.translation-note:empty { margin-block: .35rem; }
+.translation-card progress { width: 100%; margin-top: .85rem; accent-color: var(--green-text); }
+.translation-ocr { color: var(--green-text); }
+.translation-page-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: .85rem;
+}
+.translation-page-controls button { min-width: 44px; font-size: 1.3rem; }
+.translation-text {
+  padding: .85rem 0;
+  margin-block: .4rem;
+  min-height: 4rem;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+}
+.translation-text :is(h3, p, table) { margin: 0 0 .65rem; }
+.translation-text table { border-collapse: collapse; }
+.translation-text td { border: 1px solid var(--border-strong); padding: .35rem .55rem; }
