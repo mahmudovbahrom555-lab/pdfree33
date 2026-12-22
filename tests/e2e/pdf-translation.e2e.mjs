@@ -120,6 +120,7 @@ async function scenario(name, fn, { mode = 'normal', chinese = false, mobile = f
                 fails = false;
                 throw new DOMException('Simulated model error', 'OperationError');
               }
+              if (mode === 'cjk' && text.includes('attack each other')) return '1. 在棋盘上摆放皇后、象、马和车，使它们互相不攻击，并且每一个棋子都不能被其他棋子吃掉。';
               if (mode === 'paragraph' && text.includes('attack each other')) return 'Coloca la reina, el alfil, el caballo y la torre de modo que no se ataquen entre sí.';
               if (mode === 'longLayout') return 'Una traducción significativamente más larga que la línea original y que no cabe en el área disponible, incluso con un tamaño de letra más pequeño.';
               if (mode === 'layout') return text.replace('Quarterly sales and revenue report', 'Ventas del trimestre');
@@ -345,6 +346,37 @@ try {
       assert.equal(result.text, 'Ventas del trimestre');
       assert.deepEqual(result.pixel, source.pixel);
     }, { mode: 'layout' });
+    // Chinese has no spaces: split on spaces, "1. 在棋盘上…" was "1." alone on the
+    // first line and the whole sentence on the second (2026-12-22)
+    await scenario('lays a Chinese translation over both lines of a wrapped numbered item', async page => {
+      const pdf = await PDFDocument.create();
+      const sheet = pdf.addPage([430, 520]);
+      const bold = await pdf.embedFont(StandardFonts.HelveticaBold), regular = await pdf.embedFont(StandardFonts.Helvetica);
+      sheet.drawText('1.', { font: bold, size: 12, x: 32, y: 460 });
+      sheet.drawText('Arrange the queen, bishop, knight and rook so that they', { font: regular, size: 12, x: 48, y: 460 });
+      sheet.drawText('do not attack each other.', { font: regular, size: 12, x: 48, y: 445 });
+      await select(page, { name: 'chess.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+      await page.locator(selector.target).selectOption('zh');
+      await begin(page);
+      await done(page);
+      const [file] = await Promise.all([page.waitForEvent('download'), page.locator(buttons.pdf).click()]);
+      const output = await readFile(await file.path());
+      const lines = await page.evaluate(async encoded => {
+        const { loadPdfJs } = await import('/js/pdfjsLoader.js');
+        await loadPdfJs();
+        const task = window.pdfjsLib.getDocument({ data: Uint8Array.from(atob(encoded), char => char.charCodeAt(0)), isEvalSupported: false });
+        try {
+          const { items } = await (await (await task.promise).getPage(1)).getTextContent();
+          const rows = {};
+          for (const item of items) if (item.str.trim()) rows[Math.round(item.transform[5])] = (rows[Math.round(item.transform[5])] || '') + item.str;
+          return Object.entries(rows).sort((a, b) => b[0] - a[0]).map(([, text]) => text);
+        } finally { await task.destroy(); }
+      }, output.toString('base64'));
+      assert.equal(lines.length, 2, JSON.stringify(lines));
+      assert.match(lines[0], /1\.\s*在棋盘上/u, JSON.stringify(lines));
+      assert.match(lines[1], /\p{Script=Han}/u, JSON.stringify(lines));
+      assert.doesNotMatch(lines[1], /^[、，。]/u, JSON.stringify(lines));
+    }, { mode: 'cjk' });
     // A numbered item in two fonts ("1." bold) whose sentence wraps onto the next line:
     // refused before (2026-12-22, the owner's worksheet) — now one paragraph, laid back over both lines
     await scenario('exports a numbered item in two fonts whose sentence wraps onto the next line', async page => {
