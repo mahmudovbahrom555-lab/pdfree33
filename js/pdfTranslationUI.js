@@ -2,7 +2,7 @@
 // Copyright (C) 2026 PDFree Contributors
 
 import { readTranslationPages, translatePage, translationAsText } from './pdfTranslationCore.js';
-import { detectDocumentLanguage } from './pdfTranslationLanguage.js';
+import { detectDocumentLanguage, scriptLanguage } from './pdfTranslationLanguage.js';
 import { restoreHandoff } from './handoff.js';
 import { trackToolOpen, trackToolStart, trackToolSuccess, trackToolError, trackToolNotice } from './analytics.js';
 
@@ -25,6 +25,7 @@ const strings = chinese ? {
   auto: '自动检测',
   detecting: '正在检测原文语言…',
   detected: language => `检测到原文语言为${language}。`,
+  detectedScript: language => `根据文字判断原文语言为${language}，如不对请更改。`,
   chooseSource: '无法确定原文语言。请选择原文语言后继续。',
   check: '正在检查所选语言…',
   pairError: '暂时无法检查所选语言。请重新选择语言后再试。',
@@ -64,6 +65,7 @@ const strings = chinese ? {
   auto: 'Detect automatically',
   detecting: 'Detecting the source language…',
   detected: language => `Detected source language: ${language}.`,
+  detectedScript: language => `Source language from the alphabet: ${language} — change it if that's wrong.`,
   chooseSource: 'Could not identify the source language. Choose it manually to continue.',
   check: 'Checking the selected languages…',
   pairError: 'Could not check these languages. Select them again to retry.',
@@ -141,6 +143,8 @@ if (!canTranslate) countNotice('no_translator');
 let detectorSession;
 let detection;
 let sourceLanguage = '';
+let byScript = false;      // the source language was named from the alphabet (scriptLanguage)
+let pdfRefused = false;    // the translated PDF couldn't keep the layout: TXT becomes the main button
 let pairAvailable = false;
 let pairCheck = 0;
 let readJob;
@@ -160,6 +164,11 @@ function updateControls() {
   cancelPdf.hidden = !layoutJob;
   copy.disabled = download.disabled = !completed;
   downloadPdf.disabled = !completed || containsScans || !!layoutJob;
+  // people come for the document: a translated PDF is the main button, TXT the
+  // second — TXT leads only where a PDF can't be made (owner, 2026-12-22)
+  const pdfFirst = !containsScans && !pdfRefused;
+  downloadPdf.classList.toggle('translation-primary', pdfFirst);
+  download.classList.toggle('translation-primary', !pdfFirst);
 }
 
 function setProgress(value) {
@@ -193,7 +202,7 @@ function getDetector() {
 
 function languageNotice(language, message = '') {
   const detected = source.value === 'auto' && language
-    ? strings.detected(languageNames?.of(language) || language) : '';
+    ? (byScript ? strings.detectedScript : strings.detected)(languageNames?.of(language) || language) : '';
   return [detected, message].filter(Boolean).join(' ');
 }
 
@@ -210,7 +219,12 @@ async function checkPair() {
     pairStatus.textContent = '';
     if (!pages.some(blocks => blocks.length)) return;
     pairStatus.textContent = strings.detecting;
-    detection ??= detectDocumentLanguage(pages, getDetector).catch(() => '');
+    detection ??= detectDocumentLanguage(pages, getDetector).catch(() => '').then(language => {
+      if (language) return language;
+      const guess = scriptLanguage(pages);
+      if (guess) { byScript = true; countNotice('detect_script_fallback'); }
+      return guess;
+    });
     checkedSource = await detection;
     if (revision !== pairCheck) return;
     if (!checkedSource) {
@@ -250,6 +264,8 @@ async function selectFile(file) {
   selectedPdf = null;
   containsScans = false;
   detection = null;
+  byScript = false;
+  pdfRefused = false;
   ocrLink.hidden = true;
   setProgress(null);
   runStatus.textContent = '';
@@ -506,6 +522,7 @@ downloadPdf.addEventListener('click', async () => {
   } catch (error) {
     if (layoutJob === job) {
       pdfNote.textContent = strings.pdfError(error.page);
+      pdfRefused = true;
       countNotice('pdf_export_refused');
     }
   } finally {

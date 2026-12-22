@@ -372,6 +372,25 @@ try {
       assert.match(text, /entre sí/);
       assert.doesNotMatch(text, /attack/);
     }, { mode: 'paragraph' });
+    // The owner's own try (2026-12-22): a file dragged in or handed over from the
+    // homepage gets no tap, so Chrome won't start the detector — the language
+    // comes from the alphabet; "4х4" (Cyrillic х) reaches the translator as 4×4;
+    // the translated PDF is the main button
+    await scenario('names Russian from the alphabet when the detector cannot start, keeps 4×4, offers PDF first', async page => {
+      const buffer = await readFile(new URL('../fixtures/translate/ru-worksheet.pdf', import.meta.url));
+      await select(page, { name: 'worksheet.pdf', mimeType: 'application/pdf', buffer });
+      await shows(page, selector.pair, /from the alphabet: Russian/);
+      assert.equal(await page.locator(selector.source).inputValue(), 'auto');
+      await begin(page);
+      await done(page);
+      const calls = await page.evaluate(() => window.translationCalls);
+      assert(calls.some(text => text.includes('4×4')), JSON.stringify(calls));
+      assert(!calls.some(text => /4\s*[хx]\s*4/u.test(text)), JSON.stringify(calls));
+      assert(await page.locator(buttons.pdf).evaluate(el => el.classList.contains('translation-primary')));
+      assert(!(await page.locator(buttons.download).evaluate(el => el.classList.contains('translation-primary'))));
+      const order = await page.locator('#successCard button').evaluateAll(els => els.map(el => el.id));
+      assert(order.indexOf('pdfTranslationDownloadPdf') < order.indexOf('pdfTranslationDownload'), order.join());
+    }, { mode: 'detectUnavailable' });
     await scenario('keeps TXT available when translated text will not fit its source line', async page => {
       await select(page, await makePdf([first]));
       await begin(page);
