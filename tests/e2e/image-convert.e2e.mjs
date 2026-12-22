@@ -201,8 +201,11 @@ try {
     // The previous successful run's delayed download toast must not replace the new error.
     await page.waitForTimeout(450);
     const toast = await page.locator('#toast').textContent();
-    const size = new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(normal.bytes.length / 1000);
+    // rounded up to a tenth of a KB: it did not fit, so never shown smaller (2026-12-22)
+    const size = new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(Math.ceil(normal.bytes.length / 100) / 10);
     assert(toast.includes(size + ' KB at 320 × 240 px'), toast);
+    // an answer about the setting, not a fault: no "Error", no report link, no error ID
+    assert(!/Error|report|IMAGECONVERT-/.test(toast), toast);
     assert.equal(downloaded, false);
   });
 
