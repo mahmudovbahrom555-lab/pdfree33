@@ -9,6 +9,14 @@
   },
   {
     "@type": "Question",
+    "name": "How do I make a PDF fillable?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Open the PDF here, click where a field should go and choose its type — text field, checkbox, radio button or dropdown — then download. The result is a standard fillable PDF (AcroForm) that PDF readers let people type into and tick. It runs in your browser — the PDF is not uploaded."
+    }
+  },
+  {
+    "@type": "Question",
     "name": "What's the difference between this and the Fill PDF tool?",
     "acceptedAnswer": {
       "@type": "Answer",
