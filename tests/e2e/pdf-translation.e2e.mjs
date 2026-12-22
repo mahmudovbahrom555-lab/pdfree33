@@ -58,6 +58,13 @@ async function scenario(name, fn, { mode = 'normal', chinese = false, mobile = f
     if (url.origin === base.origin && ['GET', 'HEAD'].includes(request.method()) && !request.postData() && !hasDocumentData) {
       return route.continue();
     }
+    // the site's own usage counter (2026-12-22): allowed, but never with the
+    // document's text, its translation or the file's name
+    if (url.origin === base.origin && url.pathname === '/api/analytics' && request.method() === 'POST') {
+      const body = request.postData() || '';
+      if (/meeting|acceptance|report|reuni[oó]n|aceptaci[oó]n|\.pdf/i.test(body)) violations.push(['POST', url.origin, url.pathname, 'document data in analytics']);
+      return route.fulfill({ status: 204, body: '' });
+    }
     violations.push([request.method(), url.origin, url.pathname]);
     return route.abort();
   });

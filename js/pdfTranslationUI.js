@@ -4,6 +4,19 @@
 import { readTranslationPages, translatePage, translationAsText } from './pdfTranslationCore.js';
 import { detectDocumentLanguage } from './pdfTranslationLanguage.js';
 import { restoreHandoff } from './handoff.js';
+import { trackToolOpen, trackToolStart, trackToolSuccess, trackToolError, trackToolNotice } from './analytics.js';
+
+// Counted (2026-12-22): whether the browser has a translator, whether the chosen
+// pair is ready / needs a model download / isn't offered (China: Google's model
+// download may not reach it — the hypothesis this answers), and how runs end.
+// Language codes only; never the file's text or name.
+const TOOL = 'translatePdf';
+const _noticed = new Set();
+function countNotice(name) {
+  if (_noticed.has(name)) return;
+  _noticed.add(name);
+  trackToolNotice(TOOL, name);
+}
 
 const locale = document.documentElement.lang;
 const chinese = locale.startsWith('zh');
@@ -123,6 +136,8 @@ const canTranslate = typeof translator?.availability === 'function'
   && typeof translator?.create === 'function';
 const languageDetector = globalThis.LanguageDetector;
 const canDetect = canTranslate && typeof languageDetector?.create === 'function';
+trackToolOpen(TOOL);
+if (!canTranslate) countNotice('no_translator');
 let detectorSession;
 let detection;
 let sourceLanguage = '';
@@ -199,6 +214,7 @@ async function checkPair() {
     checkedSource = await detection;
     if (revision !== pairCheck) return;
     if (!checkedSource) {
+      countNotice('detect_failed');
       pairStatus.textContent = strings.chooseSource;
       return;
     }
@@ -215,10 +231,12 @@ async function checkPair() {
     const available = await translator.availability({ sourceLanguage: checkedSource, targetLanguage: target.value });
     if (revision !== pairCheck) return;
     pairAvailable = ['available', 'downloadable', 'downloading'].includes(available);
+    countNotice(`pair_${available}_${checkedSource}-${target.value}`);
     const notice = available === 'available' ? '' : pairAvailable ? strings.downloadable : strings.unavailable;
     pairStatus.textContent = languageNotice(checkedSource, notice);
   } catch {
     if (revision !== pairCheck) return;
+    countNotice('pair_error');
     pairStatus.textContent = languageNotice(checkedSource, strings.pairError);
   }
   updateControls();
@@ -327,7 +345,8 @@ async function startTranslation() {
   updateControls();
   runStatus.textContent = strings.downloading(null);
   setProgress(undefined);
-  let session;
+  let session, downloaded = false;
+  trackToolStart(TOOL, selectedPdf?.size || 0);
 
   try {
     // Keep this call inside the original click. A cold model can require user activation.
@@ -337,6 +356,7 @@ async function startTranslation() {
       signal: job.signal,
       monitor(monitor) {
         monitor.addEventListener('downloadprogress', event => {
+          if (!downloaded) { downloaded = true; countNotice('model_download_started'); }
           if (translationJob !== job || !Number.isFinite(event.loaded)) return;
           const value = Math.max(0, Math.min(100, Math.round(event.loaded * 100)));
           setProgress(value);
@@ -345,6 +365,7 @@ async function startTranslation() {
       },
     });
     if (translationJob !== job) return;
+    if (downloaded) countNotice('model_ready');
     pairStatus.textContent = languageNotice(sourceLanguage);
     for (let page = 0; page < pages.length; page++) {
       if (translationJob !== job) return;
@@ -361,8 +382,12 @@ async function startTranslation() {
     pdfNote.textContent = containsScans ? strings.pdfScan : '';
     const missing = pages.filter(blocks => !blocks.length).length;
     runStatus.textContent = missing ? strings.partial(missing) : strings.done;
+    trackToolSuccess(TOOL, { inputSize: selectedPdf?.size || 0, mode: `${sourceLanguage}-${target.value}${containsScans ? ';ocr' : ''}${missing ? ';partial' : ''}`, pages: pages.length });
   } catch {
-    if (translationJob === job) runStatus.textContent = session ? strings.failed : strings.prepareError;
+    if (translationJob === job) {
+      runStatus.textContent = session ? strings.failed : strings.prepareError;
+      trackToolError(TOOL, session ? 'translate_failed' : (downloaded ? 'model_download_failed' : 'model_prepare_failed'));
+    }
   } finally {
     if (session && !job.signal.aborted) session.destroy();
     if (translationJob === job) {
@@ -477,8 +502,12 @@ downloadPdf.addEventListener('click', async () => {
     if (layoutJob !== job) return;
     downloadTranslation(pdf, 'pdf');
     pdfNote.textContent = strings.pdfDone;
+    countNotice('pdf_exported');
   } catch (error) {
-    if (layoutJob === job) pdfNote.textContent = strings.pdfError(error.page);
+    if (layoutJob === job) {
+      pdfNote.textContent = strings.pdfError(error.page);
+      countNotice('pdf_export_refused');
+    }
   } finally {
     if (session && !job.signal.aborted) session.destroy();
     if (layoutJob === job) {
