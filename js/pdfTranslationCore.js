@@ -85,9 +85,14 @@ function splitText(text, locale) {
   return [characters.slice(0, middle).join(''), characters.slice(middle).join('')];
 }
 
+// "4х4" written with a Cyrillic х (or a Latin x) between digits: the translator
+// dropped it as an unknown word ("на поле 4х4" → "on the field", 2026-12-22)
+const DIMENSION = /(\d)\s*[хХxX]\s*(?=\d)/gu;
+
 async function translateText(session, text, signal) {
   signal.throwIfAborted();
   if (!text.trim()) return text;
+  text = text.replace(DIMENSION, '$1×');
   try {
     const oversized = Number.isFinite(session.inputQuota) && typeof session.measureInputUsage === 'function'
       && await session.measureInputUsage(text, { signal }) > session.inputQuota;

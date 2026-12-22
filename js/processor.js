@@ -8055,6 +8055,11 @@ async function _p2wLayeredPage(pdfDoc, pageNum, pd) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rows = pd.lines.map(ln => lineRunsForSlide(ln, cutsForLine(ln, pd.borderGrids || []))).filter(r => r.length);
   const runs = rows.flat();
+  // "preserve" (a run with an unmapped glyph, and every run touching it, kept as
+  // the page's picture — #342) is PowerPoint's: here those runs' text stayed out
+  // of the Word document, and an Arabic report lost 30 readable numbers on its
+  // designed pages (corpus nightly red 2026-12-06 … 12-22, 7366052.pdf)
+  for (const r of runs) delete r.preserve;
   const capture = captureText(ctx, (x, y) => viewport.convertToPdfPoint(x, y), runs);
   try {
     await page.render({ canvasContext: ctx, viewport }).promise;

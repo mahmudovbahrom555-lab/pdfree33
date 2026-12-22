@@ -16,6 +16,7 @@
 //
 // Run: node tests/e2e/pdf2word-designed.e2e.mjs   (dist/ served on :8934)
 
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -100,6 +101,20 @@ await test('a certificate stays one page: its own size, the ground behind, every
   if (/<w:framePr/.test(xml)) throw new Error('left-to-right text set in frames, not paragraphs');
   const centredTitle = paragraphs(xml).find(p => textOf(p) === 'CERTIFICATE');
   if (!/<w:jc w:val="center"\/>/.test(centredTitle)) throw new Error('the centred title is not centred');
+});
+
+// PowerPoint keeps a run with an unmapped glyph — and every run touching it — in
+// the page's picture (#342); the designed-page path shares its layout code, and
+// that line, readable digits and all, went missing from Word (an Arabic report
+// lost 30 numbers; corpus nightly red 2026-12-06 … 12-22)
+await test('a designed page keeps a line with an unmapped glyph and the readable digits beside it as text', async () => {
+  const pdf = await readFile(new URL('../fixtures/pdf2ppt/designed-unmapped.pdf', import.meta.url));
+  const xml = await docxXml(pdf);
+  if (!/behindDoc="1"/.test(xml)) throw new Error('not converted as a designed page (no picture behind the text) — the test no longer covers its path');
+  const text = paragraphs(xml).map(textOf).join(' ');
+  for (const want of ['۸۹۳۱', 'لام', 'Keep this line editable', 'Normal text below the preserved line']) {
+    if (!text.includes(want)) throw new Error(`"${want}" missing from the Word text: ${JSON.stringify(text)}`);
+  }
 });
 
 await test('a plain text page is converted as before — no picture behind it, the default page', async () => {
