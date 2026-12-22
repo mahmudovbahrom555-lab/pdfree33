@@ -110,5 +110,13 @@
       "@type": "Answer",
       "text": "Yes. At the top, under Compress to, set the size: it starts 20 % under your file, in the file's own unit (KB or MB); type a number or step it down with −. PDFree tries its settings from the gentlest up and keeps the gentlest one whose file fits, then tells you what it cost — for example images at 150 dpi, quality 75 %, or no quality lost at all. It runs the real compression up to four times, so a large file takes longer. When the size can't be reached even at the strongest setting, PDFree says so and gives you the closest file; splitting the PDF can help."
     }
+  },
+  {
+    "@type": "Question",
+    "name": "Can I make a photo or an image file smaller, not a PDF?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, with Image Converter: it turns JPG, PNG, WebP, HEIC (iPhone) and TIFF into JPG, PNG or WebP, can fit each image under a size you choose (for example 100 or 200 KB) and saves 300 DPI in JPG and PNG — all in your browser, nothing uploaded."
+    }
   }
 ]

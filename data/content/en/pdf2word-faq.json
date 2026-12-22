@@ -110,5 +110,13 @@
       "@type": "Answer",
       "text": "Yes — PDFree. The entire conversion runs inside your browser using PDF.js and WebAssembly. Your PDF is never sent to any server. You can verify this by opening DevTools → Network tab and watching that no file upload request is made during conversion. Most online converters do upload your file; PDFree does not."
     }
+  },
+  {
+    "@type": "Question",
+    "name": "Can I translate a PDF into another language?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, with Translate PDF: your browser's built-in translator (for example Chrome on a computer) translates the text on your device — nothing is uploaded. You download the translation as a PDF that keeps the original layout where the text fits, or as plain text."
+    }
   }
 ]

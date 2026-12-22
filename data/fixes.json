@@ -9,6 +9,96 @@
  },
  "items": [
   {
+   "id": "SPLIT-ONCE",
+   "tool": "split",
+   "status": "fixed",
+   "date": "2026-12-10",
+   "verified": "2026-12-10, a 155 MB, 660-page file through pdfree.io",
+   "title": "Splitting a large PDF into single pages never finished",
+   "summary": "Every page re-read the whole file, so a 660-page document ran for over 25 minutes with no result. The file is now read once: the same document splits in about 22 seconds, with identical pages."
+  },
+  {
+   "id": "MERGE-TURN",
+   "tool": "merge",
+   "status": "fixed",
+   "date": "2026-12-11",
+   "verified": "2026-12-11, files and single pages turned through pdfree.io",
+   "title": "A file or a page lying sideways could not be turned before merging",
+   "summary": "A person had to use another site to rotate first. Now ↻ turns a file in the list, and Rotate pages turns single pages; the merged PDF keeps the turn."
+  },
+  {
+   "id": "WM-ROTATE",
+   "tool": "stamps",
+   "status": "fixed",
+   "date": "2026-12-15",
+   "verified": "2026-12-15, pages turned 0/90/180/270 through pdfree.io",
+   "title": "A watermark came out upside down or sideways on turned pages",
+   "summary": "On pages turned by a rotation setting the preview showed the watermark upright, but the file had it upside down or on its side. It is upright in the file too, and stays inside the visible page."
+  },
+  {
+   "id": "PN-ROTATE",
+   "tool": "stamps",
+   "status": "fixed",
+   "date": "2026-12-18",
+   "verified": "2026-12-18, pages turned 0/90/180/270 through pdfree.io",
+   "title": "Page numbers on turned pages sat on their side, at the top",
+   "summary": "Page numbers are now upright at the bottom centre of each page as it is seen."
+  },
+  {
+   "id": "UNLOCK-WORD",
+   "tool": "unlock",
+   "status": "fixed",
+   "date": "2026-12-15",
+   "verified": "2026-12-15, through pdfree.io",
+   "title": "A file with the word “Encrypted” in a link was taken for a locked one",
+   "summary": "Unlock said restrictions couldn't be removed from a file that wasn't encrypted at all — a web link inside it contained the word. Only the file's real encryption entry is read now."
+  },
+  {
+   "id": "C23-AUTO",
+   "tool": "clean-scan",
+   "status": "fixed",
+   "date": "2026-12-15",
+   "verified": "2026-12-15, boards and dark slides through pdfree.io",
+   "title": "A dark page — a board, a dark slide — came back blotchy",
+   "summary": "Light text on a page that is dark as a whole is now made dark text on white by itself, and the page says so; a switch keeps it as it was."
+  },
+  {
+   "id": "C23-SLIDES",
+   "tool": "clean-scan",
+   "status": "partly",
+   "date": "2026-12-20",
+   "verified": "2026-12-20, slide photos and a dark-mode chat through pdfree.io",
+   "title": "Slides with a picture, phone photos of slides and dark-mode chats kept their dark background",
+   "summary": "They are now offered white with a switch, keeping the picture or the chat bubbles as they are. A flat coloured box still comes out as a coloured frame with a white inside."
+  },
+  {
+   "id": "SURROUND",
+   "tool": "clean-scan",
+   "status": "fixed",
+   "date": "2026-12-20",
+   "verified": "2026-12-20, a page on a desk and a photocopy with black edges through pdfree.io",
+   "title": "A page photographed on a desk, or a photocopy with black edges, came back in a dark noisy frame",
+   "summary": "The desk or the copier's edges around the page are made white by themselves; a switch keeps them."
+  },
+  {
+   "id": "CMP-CMYK",
+   "tool": "compress",
+   "status": "fixed",
+   "date": "2026-12-20",
+   "verified": "2026-12-20, a print (CMYK) file through pdfree.io",
+   "title": "The report said print-colour images were kept when they had been made smaller",
+   "summary": "A file down 71 % was told its images couldn't be compressed. The report now counts the images the first pass made smaller, and the remaining message says what happened, not a guessed cause."
+  },
+  {
+   "id": "SEARCH-SIGN",
+   "tool": "all",
+   "status": "fixed",
+   "date": "2026-12-20",
+   "verified": "2026-12-20, searches in 16 languages on pdfree.io",
+   "title": "Searching for “sign PDF” found the wrong tool, or nothing, in most languages",
+   "summary": "“signature” led to Redact, “firmar” to Rotate, “подписать” to Resize. Signing now finds Fill & Sign in every language, and a converter is shown only in the direction asked: “excel to pdf” no longer offers PDF to Excel."
+  },
+  {
    "id": "TS",
    "tool": "compress",
    "status": "in_progress",
