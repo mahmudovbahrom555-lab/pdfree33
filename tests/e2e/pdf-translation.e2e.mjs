@@ -8,10 +8,16 @@ const base = new URL(process.env.PDFREE_BASE_URL || 'http://127.0.0.1:8934');
 const real = process.env.PDFREE_REAL_TRANSLATOR === '1';
 const browser = await chromium.launch({
   channel: process.env.PDFREE_BROWSER_CHANNEL,
-  ...(real ? { ignoreDefaultArgs: ['--disable-component-update'] } : {}),
+  ...(real ? {
+    ignoreDefaultArgs: ['--disable-component-update', '--disable-background-networking'],
+    // Playwright normally disables OptimizationHints, which also blocks the detector model.
+    args: ['--disable-features=MediaRouter'],
+  } : {}),
 });
 const first = 'The meeting begins at nine.';
 const second = 'Bring the acceptance report.';
+const english = first + ' The project team will discuss the results and agree on a schedule for next month.';
+const french = 'Le document présente les résultats du projet et les prochaines étapes prévues pour le mois de septembre.';
 const buttons = {
   translate: '#mergeBtn',
   cancel: '#cancelBtn',
@@ -31,7 +37,7 @@ async function makePdf(pages, name = 'meeting.pdf') {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   for (const text of pages) {
     const page = pdf.addPage([430, 520]);
-    if (text) page.drawText(text, { font, size: 13, x: 32, y: 460 });
+    if (text) page.drawText(text, { font, size: 13, x: 32, y: 460, maxWidth: 365, lineHeight: 19 });
     else page.drawRectangle({ x: 20, y: 20, width: 390, height: 480, color: rgb(.8, .8, .8) });
   }
   return { name, mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
@@ -56,6 +62,28 @@ async function scenario(name, fn, { mode = 'normal', chinese = false, mobile = f
   });
   if (!real) await context.addInitScript(({ mode }) => {
     window.translationCalls = [];
+    window.detectionSamples = [];
+    window.translationSources = [];
+    Object.defineProperty(window, 'LanguageDetector', {
+      configurable: true,
+      value: mode.startsWith('detect') ? {
+        async create() {
+          if (mode === 'detectUnavailable' || !navigator.userActivation.isActive) {
+            throw new DOMException('Model unavailable', 'NotAllowedError');
+          }
+          return {
+            async detect(text) {
+              window.detectionSamples.push(text);
+              if (mode === 'detectUncertain') {
+                return [{ detectedLanguage: 'en', confidence: .51 }, { detectedLanguage: 'und', confidence: .49 }];
+              }
+              return [{ detectedLanguage: text.includes('résultats') ? 'fr' : 'en', confidence: .99 }];
+            },
+            destroy() {},
+          };
+        },
+      } : undefined,
+    });
     let fails = mode === 'failOnce';
     let delayed = mode === 'slow';
     Object.defineProperty(window, 'Translator', {
@@ -66,6 +94,7 @@ async function scenario(name, fn, { mode = 'normal', chinese = false, mobile = f
           return 'downloadable';
         },
         async create({ signal, sourceLanguage, monitor }) {
+          window.translationSources.push(sourceLanguage);
           monitor({
             addEventListener(_, callback) { callback({ loaded: .25 }); },
           });
@@ -107,9 +136,16 @@ async function scenario(name, fn, { mode = 'normal', chinese = false, mobile = f
   }
 }
 const select = (page, pdf) => page.locator(selector.file).setInputFiles(pdf);
+async function chooseFile(page, pdf) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'), page.locator(selector.file).click(),
+  ]);
+  await chooser.setFiles(pdf);
+}
 const begin = page => page.locator(buttons.translate).click();
 const done = page => page.locator(buttons.download + ':enabled').waitFor({ timeout: real ? 150000 : 20000 });
-const shows = (page, selector, text) => page.locator(selector).filter({ hasText: text }).waitFor();
+const shows = (page, selector, text) => page.locator(selector).filter({ hasText: text })
+  .waitFor({ timeout: real ? 150000 : 30000 });
 
 async function download(page) {
   const [file] = await Promise.all([
@@ -120,7 +156,13 @@ async function download(page) {
 
 try {
   await scenario('translates a local PDF and downloads the pages in order', async page => {
-    await select(page, await makePdf([first, '', second]));
+    if (real) {
+      assert.equal(await page.locator(selector.source).inputValue(), 'auto');
+      await chooseFile(page, await makePdf([english, '', second]));
+      await shows(page, selector.pair, /Detected source language: English/);
+    } else {
+      await select(page, await makePdf([first, '', second]));
+    }
     await begin(page);
     await done(page);
     await shows(page, selector.text, /reuni[oó]n/i);
@@ -139,6 +181,54 @@ try {
     }
   });
   if (!real) {
+    await scenario('automatically detects a PDF and needs only one translation click', async page => {
+      assert.equal(await page.locator(selector.source).inputValue(), 'auto');
+      await chooseFile(page, await makePdf([french]));
+      await shows(page, selector.pair, 'Detected source language: French.');
+      await begin(page);
+      await done(page);
+      assert.deepEqual(await page.evaluate(() => window.translationSources), ['fr']);
+      await page.locator('#pdfTranslationOriginal').click();
+      assert.equal(await page.locator(selector.text).getAttribute('lang'), 'fr');
+    }, { mode: 'detect' });
+    await scenario('looks beyond the first page before selecting a source language', async page => {
+      await chooseFile(page, await makePdf([...Array(9).fill(english), french]));
+      await shows(page, selector.pair, /Choose it manually/);
+      assert(await page.locator(buttons.translate).isDisabled());
+      const samples = await page.evaluate(() => window.detectionSamples);
+      assert.equal(samples.length, 5);
+      assert.match(samples.at(-1), /résultats/);
+      await page.locator(selector.source).selectOption('fr');
+      await begin(page);
+      await done(page);
+    }, { mode: 'detect' });
+    await scenario('does not guess the language of a short PDF', async page => {
+      await chooseFile(page, await makePdf(['ABC 123']));
+      await shows(page, selector.pair, /Choose it manually/);
+      assert.deepEqual(await page.evaluate(() => window.detectionSamples), []);
+      assert(await page.locator(buttons.translate).isDisabled());
+    }, { mode: 'detect' });
+    await scenario('asks for a manual language at low confidence', async page => {
+      await chooseFile(page, await makePdf([english]));
+      await shows(page, selector.pair, /Choose it manually/);
+      assert(await page.locator(buttons.translate).isDisabled());
+    }, { mode: 'detectUncertain' });
+    await scenario('manual translation stays available if the detector cannot start', async page => {
+      await chooseFile(page, await makePdf([english]));
+      await shows(page, selector.pair, /Choose it manually/);
+      await page.locator(selector.source).selectOption('en');
+      await begin(page);
+      await done(page);
+    }, { mode: 'detectUnavailable' });
+    await scenario('detects the language again when the document changes', async page => {
+      await chooseFile(page, await makePdf([french]));
+      await shows(page, selector.pair, 'Detected source language: French.');
+      await chooseFile(page, await makePdf([english], 'new.pdf'));
+      await shows(page, selector.pair, 'Detected source language: English.');
+      await begin(page);
+      await done(page);
+      assert.deepEqual(await page.evaluate(() => window.translationSources), ['en']);
+    }, { mode: 'detect' });
     await scenario('shows the unsupported-browser state', async page => {
       await shows(page, selector.pair, /unavailable in this browser/);
       assert(await page.locator(selector.file).isDisabled());

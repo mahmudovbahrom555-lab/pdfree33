@@ -2,11 +2,16 @@
 // Copyright (C) 2026 PDFree Contributors
 
 import { readTranslationPages, translatePage, translationAsText } from './pdfTranslationCore.js';
+import { detectDocumentLanguage } from './pdfTranslationLanguage.js';
 
 const locale = document.documentElement.lang;
 const chinese = locale.startsWith('zh');
 const strings = chinese ? {
   unsupported: '当前浏览器不提供本地翻译。请尝试电脑版 Chrome 或 Microsoft Edge。',
+  auto: '自动检测',
+  detecting: '正在检测原文语言…',
+  detected: language => `检测到原文语言为${language}。`,
+  chooseSource: '无法确定原文语言。请选择原文语言后继续。',
   check: '正在检查所选语言…',
   pairError: '暂时无法检查所选语言。请重新选择语言后再试。',
   same: '请选择两种不同的语言。',
@@ -31,6 +36,10 @@ const strings = chinese ? {
   copyError: '无法复制。请使用「下载 TXT」。',
 } : {
   unsupported: 'On-device translation is unavailable in this browser. Try desktop Chrome or Microsoft Edge.',
+  auto: 'Detect automatically',
+  detecting: 'Detecting the source language…',
+  detected: language => `Detected source language: ${language}.`,
+  chooseSource: 'Could not identify the source language. Choose it manually to continue.',
   check: 'Checking the selected languages…',
   pairError: 'Could not check these languages. Select them again to retry.',
   same: 'Choose two different languages.',
@@ -86,6 +95,11 @@ const copy = byId('pdfTranslationCopy');
 const translator = globalThis.Translator;
 const canTranslate = typeof translator?.availability === 'function'
   && typeof translator?.create === 'function';
+const languageDetector = globalThis.LanguageDetector;
+const canDetect = canTranslate && typeof languageDetector?.create === 'function';
+let detectorSession;
+let detection;
+let sourceLanguage = '';
 let pairAvailable = false;
 let pairCheck = 0;
 let readJob;
@@ -119,6 +133,22 @@ function resetTranslation() {
   result.hidden = true;
 }
 
+function getDetector() {
+  // Start preparing the model during the file-picker click. A browser can
+  // require a fresh user gesture before downloading the detection model.
+  detectorSession ??= languageDetector.create().catch(() => {
+    detectorSession = null;
+    return null;
+  });
+  return detectorSession;
+}
+
+function languageNotice(language, message = '') {
+  const detected = source.value === 'auto' && language
+    ? strings.detected(languageNames?.of(language) || language) : '';
+  return [detected, message].filter(Boolean).join(' ');
+}
+
 async function checkPair() {
   const revision = ++pairCheck;
   pairAvailable = false;
@@ -127,21 +157,36 @@ async function checkPair() {
     pairStatus.textContent = strings.unsupported;
     return;
   }
-  if (source.value === target.value) {
-    pairStatus.textContent = strings.same;
+  let checkedSource = source.value;
+  if (checkedSource === 'auto') {
+    pairStatus.textContent = '';
+    if (!pages.some(blocks => blocks.length)) return;
+    pairStatus.textContent = strings.detecting;
+    detection ??= detectDocumentLanguage(pages, getDetector).catch(() => '');
+    checkedSource = await detection;
+    if (revision !== pairCheck) return;
+    if (!checkedSource) {
+      pairStatus.textContent = strings.chooseSource;
+      return;
+    }
+  }
+
+  sourceLanguage = checkedSource;
+  if (checkedSource === target.value) {
+    pairStatus.textContent = languageNotice(checkedSource, strings.same);
     return;
   }
 
-  pairStatus.textContent = strings.check;
+  pairStatus.textContent = languageNotice(checkedSource, strings.check);
   try {
-    const available = await translator.availability({ sourceLanguage: source.value, targetLanguage: target.value });
+    const available = await translator.availability({ sourceLanguage: checkedSource, targetLanguage: target.value });
     if (revision !== pairCheck) return;
     pairAvailable = ['available', 'downloadable', 'downloading'].includes(available);
-    pairStatus.textContent = available === 'available' ? ''
-      : pairAvailable ? strings.downloadable : strings.unavailable;
+    const notice = available === 'available' ? '' : pairAvailable ? strings.downloadable : strings.unavailable;
+    pairStatus.textContent = languageNotice(checkedSource, notice);
   } catch {
     if (revision !== pairCheck) return;
-    pairStatus.textContent = strings.pairError;
+    pairStatus.textContent = languageNotice(checkedSource, strings.pairError);
   }
   updateControls();
 }
@@ -151,10 +196,11 @@ async function selectFile(file) {
   readJob = null;
   resetTranslation();
   pages = [];
+  detection = null;
   ocrLink.hidden = true;
   setProgress(null);
   runStatus.textContent = '';
-  updateControls();
+  checkPair();
 
   if (!file || !canTranslate) return;
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
@@ -182,6 +228,7 @@ async function selectFile(file) {
     ocrLink.hidden = !missing;
     runStatus.textContent = missing === pages.length ? strings.noText
       : missing ? strings.partial(missing) : '';
+    checkPair();
   } catch (error) {
     if (readJob !== job) return;
     runStatus.textContent = ['PasswordException', 'NotAllowedError'].includes(error.name)
@@ -202,7 +249,7 @@ function renderPage() {
   next.disabled = currentPage === pages.length - 1;
   original.setAttribute('aria-pressed', String(viewOriginal));
   translated.setAttribute('aria-pressed', String(!viewOriginal));
-  pageText.lang = viewOriginal ? source.value : target.value;
+  pageText.lang = viewOriginal ? sourceLanguage : target.value;
   pageText.replaceChildren();
   const blocks = viewOriginal ? pages[currentPage] : translations[currentPage];
   if (!pages[currentPage].length || !blocks) {
@@ -242,7 +289,7 @@ async function startTranslation() {
   try {
     // Keep this call inside the original click. A cold model can require user activation.
     session = await translator.create({
-      sourceLanguage: source.value,
+      sourceLanguage,
       targetLanguage: target.value,
       signal: job.signal,
       monitor(monitor) {
@@ -255,7 +302,7 @@ async function startTranslation() {
       },
     });
     if (translationJob !== job) return;
-    pairStatus.textContent = '';
+    pairStatus.textContent = languageNotice(sourceLanguage);
     for (let page = 0; page < pages.length; page++) {
       if (translationJob !== job) return;
       if (translations[page]) continue;
@@ -302,6 +349,10 @@ for (const select of [source, target]) {
   }
   select.disabled = !canTranslate;
   select.addEventListener('change', () => {
+    if (select === source && source.value === 'auto' && pages.length && !detectorSession) {
+      detection = null;
+      getDetector();
+    }
     resetTranslation();
     if (!readJob) {
       runStatus.textContent = pages.length && !pages.some(blocks => blocks.length) ? strings.noText : '';
@@ -310,10 +361,22 @@ for (const select of [source, target]) {
     checkPair();
   });
 }
-source.value = 'en';
+if (canDetect) {
+  const automatic = document.createElement('option');
+  automatic.value = 'auto';
+  automatic.textContent = strings.auto;
+  source.prepend(automatic);
+}
+source.value = canDetect ? 'auto' : 'en';
 target.value = chinese ? 'zh' : 'es';
 picker.disabled = !canTranslate;
+picker.addEventListener('click', () => {
+  if (source.value === 'auto') getDetector();
+});
 picker.addEventListener('change', () => selectFile(picker.files[0]));
+window.addEventListener('pagehide', event => {
+  if (!event.persisted) detectorSession?.then(detector => detector?.destroy());
+});
 translate.addEventListener('click', startTranslation);
 cancel.addEventListener('click', cancelCurrent);
 previous.addEventListener('click', () => { currentPage--; renderPage(); });
