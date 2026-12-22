@@ -1616,7 +1616,7 @@
         "ar": "tanzif-masah-pdf"
       },
       "titles": {
-        "en": "Clean Scan Online Free — Whiten Scanned PDF Backgrounds | PDFree",
+        "en": "Remove Shadows from Scanned PDFs Free — Clean Scan, No Upload | PDFree",
         "es": "Limpiar Escaneo Gratis — Blanquear Fondo Escaneado | PDFree",
         "pt": "Limpar Digitalização Grátis — Fundo Branco em PDF | PDFree",
         "de": "Scan Kostenlos Säubern — PDF-Scan-Hintergrund Aufhellen | PDFree",
@@ -1724,7 +1724,7 @@
         "ar": "تنظيف المسح الضوئي"
       },
       "metaDescs": {
-        "en": "Whiten grey, yellowed or shadowy scan backgrounds and keep text sharp — blackboard photos and dark slides too. Runs in your browser, nothing uploaded, no signup.",
+        "en": "Remove shadows, grey and yellowed backgrounds from scanned PDFs and photos of pages — text stays sharp. Runs in your browser, nothing uploaded, no signup.",
         "es": "Blanquea fondos grises, amarillentos o con sombras de páginas escaneadas sin perder nitidez — funciona en tu navegador, nada se sube. Sin registro.",
         "pt": "Deixe brancos os fundos cinzas, amarelados ou com sombra de páginas digitalizadas — funciona no navegador, nada é enviado. Sem cadastro, sem limites.",
         "de": "Graue, vergilbte oder schattige Hintergründe gescannter Seiten aufhellen — läuft im Browser, nichts wird hochgeladen. Keine Anmeldung, keine Limits.",
@@ -1742,7 +1742,7 @@
         "ar": "بيّض خلفية الصفحات الممسوحة الرمادية أو المصفرّة أو المظلَّلة مع إبقاء النص حادًا — يعمل في متصفحك، دون رفع أو تخزين أي شيء. بدون تسجيل، بدون حدود."
       },
       "ogTitles": {
-        "en": "Clean Scan Online Free — Whiten Scanned PDF Backgrounds",
+        "en": "Remove Shadows from Scanned PDFs Free — Clean Scan, No Upload",
         "es": "Limpiar Escaneo Online Gratis — Blanquear Fondo de PDF Escaneado",
         "pt": "Limpar Digitalização Online Grátis — Fundo Branco em PDF Escaneado",
         "de": "Scan Online Kostenlos Säubern — Hintergrund von PDF-Scans Aufhellen",
@@ -4276,7 +4276,7 @@
         "ar": "idafat-huqul-pdf"
       },
       "titles": {
-        "en": "Add Fillable Form Fields to a PDF Free — No Upload | PDFree",
+        "en": "Make a PDF Fillable Free — Add Form Fields, No Upload | PDFree",
         "es": "Añadir Campos de Formulario a PDF Gratis — Sin Subir | PDFree",
         "pt": "Adicionar Campos de Formulário a PDF Grátis — Sem Upload | PDFree",
         "de": "PDF-Formularfelder hinzufügen — Kostenlos, kein Upload | PDFree",
@@ -4402,7 +4402,7 @@
         "ar": "حوّل ملف PDF مسطحًا إلى نموذج قابل للتعبئة مجانًا. أضف حقول نص ومربعات اختيار وأزرار خيار وقوائم منسدلة بنقرة. يعمل في متصفحك — بدون رفع."
       },
       "ogTitles": {
-        "en": "Add Fillable Form Fields to a PDF Free — Click to Place, No Upload",
+        "en": "Make a PDF Fillable Free — Add Form Fields, Click to Place, No Upload",
         "es": "Hacer un PDF Rellenable Gratis — Coloca Campos con un Clic, Sin Subir",
         "pt": "Tornar um PDF Preenchível Grátis — Posicione Campos com um Clique, Sem Upload",
         "de": "PDF ausfüllbar machen — Formularfelder per Klick setzen, ohne Upload",
@@ -5089,7 +5089,7 @@
         "ar": "pdf-ila-ppt"
       },
       "titles": {
-        "en": "Convert PDF to PowerPoint Free — No Upload, Private | PDFree",
+        "en": "Convert PDF to Editable PowerPoint Free — No Upload | PDFree",
         "de": "PDF zu PowerPoint Konvertieren — Kostenlos & Privat | PDFree",
         "es": "Convertir PDF a PowerPoint Sin Subir — Gratis | PDFree",
         "fr": "Convertir PDF en PowerPoint — Gratuit & Privé | PDFree",
@@ -5197,7 +5197,7 @@
         "ar": "PDF→PowerPoint"
       },
       "metaDescs": {
-        "en": "Convert PDF to PowerPoint free — each page becomes a .pptx slide. Runs in your browser, nothing uploaded or stored on any server. No account, no limits.",
+        "en": "Convert PDF to editable PowerPoint free — text becomes real text boxes in the same place, size and colour, over the page's pictures. Runs in your browser, nothing uploaded.",
         "de": "PDF in PowerPoint umwandeln — jede Seite wird zu einer Folie in einer echten .pptx-Datei. Im Browser, nichts hochgeladen. Kein Konto.",
         "es": "Convertir PDF a PowerPoint gratis — cada página se convierte en una diapositiva .pptx. En el navegador, nada subido ni almacenado. Sin cuenta, sin límites.",
         "fr": "Convertir PDF en PowerPoint gratuitement — chaque page devient une diapositive .pptx. Dans le navigateur, rien téléchargé ni stocké. Sans compte, sans limites.",
@@ -5215,7 +5215,7 @@
         "ar": "حوّل PDF إلى PowerPoint مجانًا — تصبح كل صفحة شريحة ‎.pptx‏ حقيقية. في متصفحك، لا شيء يُرفع أو يُخزَّن. بدون حساب، بدون حدود."
       },
       "ogTitles": {
-        "en": "Convert PDF to PowerPoint Free — One Slide Per Page, No Upload",
+        "en": "Convert PDF to Editable PowerPoint Free — Text You Can Edit, No Upload",
         "de": "PDF zu PowerPoint Kostenlos — Eine Folie pro Seite, Kein Upload",
         "es": "Convertir PDF a PowerPoint Gratis — Una Diapositiva por Página, Sin Subir",
         "fr": "Convertir PDF en PowerPoint Gratuit — Une Diapositive par Page, Sans Envoi",
