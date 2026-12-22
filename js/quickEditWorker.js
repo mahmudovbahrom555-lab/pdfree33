@@ -50,7 +50,7 @@ function loadFont(path) {
   return fontBytes.get(path);
 }
 
-function redactRect(sheet, line, pageHeight) {
+function pageGlyphs(sheet) {
   const text = sheet.toStructuredText('preserve-whitespace');
   const glyphs = [];
   try {
@@ -74,6 +74,10 @@ function redactRect(sheet, line, pageHeight) {
   } finally {
     text.destroy();
   }
+  return glyphs;
+}
+
+function redactRect(glyphs, line, pageHeight) {
   const baseline = pageHeight - line.y;
   // In MuPDF's reading order, not sorted by x: a ligature's parts share one
   // origin ("ff" + "e" in "difference" all at one x) and a sort mixed them up —
@@ -148,10 +152,11 @@ async function prepare({ bytes, lines, heights }) {
     for (const index of new Set(replaced.map(line => line.page))) {
       const sheet = source.loadPage(index);
       try {
+        const glyphs = pageGlyphs(sheet);
         for (const line of replaced.filter(line => line.page === index)) {
           let plan;
           try {
-            plan = redactRect(sheet, line, heights[index]);
+            plan = redactRect(glyphs, line, heights[index]);
           } catch (error) {
             if (error instanceof Refusal) error.line = lines.indexOf(line);
             throw error;
@@ -191,11 +196,16 @@ async function write({ bytes, changes }) {
   const fonts = new Map();
   for (const { page, x: start, y, skew, runs } of changes) {
     let x = start;
-    for (const { text, path, color, size, width } of runs) {
+    for (const { text, path, color, size, width, cjkStroke } of runs) {
       if (!fonts.has(path)) fonts.set(path, await doc.embedFont(await loadFont(path), { subset: path !== CHINESE_FONT }));
       const [r, g, b] = color;
-      doc.getPage(page).drawText(text, { x, y, size, font: fonts.get(path),
-        ySkew: PDFLib.radians(Math.atan(skew)), color: PDFLib.rgb(r, g, b) });
+      const sheet = doc.getPage(page);
+      const paint = PDFLib.rgb(r, g, b);
+      if (cjkStroke) sheet.pushOperators(PDFLib.pushGraphicsState(), PDFLib.setStrokingColor(paint),
+        PDFLib.setLineWidth(size * cjkStroke), PDFLib.setTextRenderingMode(PDFLib.TextRenderingMode.FillAndOutline));
+      sheet.drawText(text, { x, y, size, font: fonts.get(path),
+        ySkew: PDFLib.radians(Math.atan(skew)), color: paint });
+      if (cjkStroke) sheet.pushOperators(PDFLib.popGraphicsState());
       x += width;
     }
   }

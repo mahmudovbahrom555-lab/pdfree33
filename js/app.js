@@ -57,7 +57,9 @@ import { t }                                      from './i18n.js';
 import { saveHandoff, restoreHandoff, sweepExpiredHandoff } from './handoff.js';
 
 // ── Module-level constants ────────────────────────────────────
+const TRANSLATE_PDF = 'translatePdf';
 const TOOL_SLUGS = {
+  [TRANSLATE_PDF]: '/translate-pdf/',
   jpg2pdf:  '/jpg2pdf/',   pdf2jpg:  '/pdf2jpg/',
   scanDocument: '/scan-document/',
   glossary: '/glossary-pdf/',
@@ -324,12 +326,15 @@ function showTool(tool, pushHistory = true, preFiles = null) {
 function _openToolWithFiles(key, files) {
   const copies = key === COPY_MODE;
   if (copies) key = 'quickEdit';
-  if (TOOLS[key]?.inline === false && (files[0] || copies)) {
+  if (key === TRANSLATE_PDF || (TOOLS[key]?.inline === false && (files[0] || copies))) {
     // the page's own link: /zh/kuaisu-bianji-pdf/ on the Chinese homepage, not
     // "/quickEdit-pdf/" made from the tool's key (a 404, 2026-11-28)
     const href = _toolHref(key) + (copies ? COPY_MODE_QUERY : '');
-    if (!files[0]) { location.href = href; return; }
-    saveHandoff(files[0], files[0].name, currentTool, href)
+    const file = files[0];
+    if (!file) { location.href = href; return; }
+    const pdf = key === TRANSLATE_PDF && !file.type && /\.pdf$/i.test(file.name)
+      ? new File([file], file.name, { type: 'application/pdf' }) : file;
+    saveHandoff(pdf, pdf.name, currentTool, href)
       .catch(() => {})
       .then(() => { location.href = href; });
     return;
@@ -1189,8 +1194,19 @@ function initSearch() {
   for (const [key, phrases] of Object.entries(seoKeywords)) {
     localeTags[key] = [...(localeTags[key] || []), ...phrases];
   }
+  const translationCard = document.querySelector('.tools-grid a[data-tool="translatePdf"]');
   const searchTools = {
     ...TOOLS,
+    [TRANSLATE_PDF]: {
+      implemented: true,
+      icon: '🌐',
+      title: 'Translate PDF',
+      titles: { [lang]: translationCard?.querySelector('.tool-name')?.textContent },
+      descs: { [lang]: translationCard?.querySelector('.tool-desc')?.textContent },
+      tags: ['translate pdf', 'pdf translator', 'pdf translation', '翻译PDF', 'PDF翻譯'],
+      btn: translationCard?.querySelector('.tool-name')?.textContent || 'Translate PDF',
+      accept: '.pdf,application/pdf',
+    },
     [COPY_MODE]: {
       implemented: true,
       title: 'Personalized PDF copies',
@@ -1843,7 +1859,7 @@ function initSearch() {
 
   function _applyResult(entry) {
     _activeResult = entry;
-    const directLink = entry.key === COPY_MODE;
+    const directLink = entry.key === COPY_MODE || entry.key === TRANSLATE_PDF;
     if (directLink) {
       srInfoLabel?.setAttribute('tabindex', '0');
       srInfoLabel?.setAttribute('role', 'link');
@@ -1891,15 +1907,16 @@ function initSearch() {
   // intercept and launch the tool directly instead of re-prompting for a file.
   if (srInfoLabel) {
     srInfoLabel.addEventListener('keydown', e => {
-      if (e.key !== 'Enter' || _activeResult?.key !== COPY_MODE) return;
+      if (e.key !== 'Enter' || ![COPY_MODE, TRANSLATE_PDF].includes(_activeResult?.key)) return;
       e.preventDefault();
       srInfoLabel.click();
     });
     srInfoLabel.addEventListener('click', e => {
-      if (_activeResult?.key === COPY_MODE && (!_pendingFiles || _pendingFiles.length === 1)) {
+      const key = _activeResult?.key;
+      if ([COPY_MODE, TRANSLATE_PDF].includes(key) && (!_pendingFiles || _pendingFiles.length === 1)) {
         e.preventDefault();
-        trackSearchSelect(COPY_MODE);
-        _openToolWithFiles(COPY_MODE, _pendingFiles || []);
+        trackSearchSelect(key);
+        _openToolWithFiles(key, _pendingFiles || []);
         return;
       }
       if (_pendingFiles && _activeResult) {

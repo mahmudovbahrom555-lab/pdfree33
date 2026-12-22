@@ -2,11 +2,12 @@
 // Copyright (C) 2026 PDFree Contributors
 
 const PAGE_SEPARATOR = '\n\n';
+const LETTER = /\p{L}/u;
 const COPY_PERMISSION = 16; // PDF.js PermissionFlag.COPY
 const isOnlyNumber = /^[\p{N}\s.,+−%‰()\p{Sc}-]+$/u;
 
-export async function readTranslationPages(file, { signal, onProgress }) {
-  const [{ loadPdfJs }, { _p2wBuildPageData, _rpBuildPageBlocks }, { createActualTextReader }] = await Promise.all([
+export async function readTranslationPages(file, { signal, onProgress, onOcr }) {
+  const [{ loadPdfJs }, { _p2wBuildPageData, _rasterCover, _rpBuildPageBlocks }, { createActualTextReader }] = await Promise.all([
     import('./pdfjsLoader.js'),
     import('./pdf2readCore.js'),
     import('./pdfActualText.js'),
@@ -21,6 +22,8 @@ export async function readTranslationPages(file, { signal, onProgress }) {
     verbosity: 0,
   });
   let cleanup;
+  let ocr;
+  const scannedPages = new Set();
   const close = () => { cleanup ??= task.destroy().catch(() => {}); };
   signal.addEventListener('abort', close, { once: true });
 
@@ -36,14 +39,32 @@ export async function readTranslationPages(file, { signal, onProgress }) {
       onProgress,
       isCancelled: () => signal.aborted,
       useTaggedHeadings: true,
+      async ocrPage(page, number) {
+        // Blank pages and small logos should not load OCR models.
+        if (_rasterCover(await page.getOperatorList(), page.view) < .5) return null;
+        signal.throwIfAborted();
+        scannedPages.add(number);
+        if (!ocr) {
+          onOcr();
+          const { createOcrLayer } = await import('./pdf2wordOcr.js');
+          signal.throwIfAborted();
+          ocr = createOcrLayer(pdf, {
+            onDetect: loaded => onOcr(null, loaded),
+            onPage: current => onOcr(current),
+          });
+        }
+        return ocr.ocrPage(page, number);
+      },
     });
     signal.throwIfAborted();
 
-    return pageData.map(page => {
+    const pages = pageData.map(page => {
       const { blocks } = _rpBuildPageBlocks(page, median, repeatTextSet, repeatPatternSet);
       return blocks.filter(block => block.type === 'table' || block.text?.trim());
     });
+    return { pages, scannedPages: [...scannedPages] };
   } finally {
+    await ocr?.close().catch(() => {});
     signal.removeEventListener('abort', close);
     close();
     await cleanup;
@@ -87,7 +108,8 @@ export async function translatePage(blocks, session, signal) {
   const translated = [];
   for (const block of blocks) {
     if (block.type !== 'table') {
-      translated.push({ ...block, text: await translateText(session, block.text, signal) });
+      const text = block.line && !LETTER.test(block.text) ? block.text : await translateText(session, block.text, signal);
+      translated.push({ ...block, text });
       continue;
     }
     const rows = [];
