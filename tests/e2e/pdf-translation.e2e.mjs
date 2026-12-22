@@ -120,6 +120,7 @@ async function scenario(name, fn, { mode = 'normal', chinese = false, mobile = f
                 fails = false;
                 throw new DOMException('Simulated model error', 'OperationError');
               }
+              if (mode === 'paragraph' && text.includes('attack each other')) return 'Coloca la reina, el alfil, el caballo y la torre de modo que no se ataquen entre sí.';
               if (mode === 'longLayout') return 'Una traducción significativamente más larga que la línea original y que no cabe en el área disponible, incluso con un tamaño de letra más pequeño.';
               if (mode === 'layout') return text.replace('Quarterly sales and revenue report', 'Ventas del trimestre');
               return text.replace('The meeting begins at nine.', 'La reunión comienza a las nueve.')
@@ -344,6 +345,33 @@ try {
       assert.equal(result.text, 'Ventas del trimestre');
       assert.deepEqual(result.pixel, source.pixel);
     }, { mode: 'layout' });
+    // A numbered item in two fonts ("1." bold) whose sentence wraps onto the next line:
+    // refused before (2026-12-22, the owner's worksheet) — now one paragraph, laid back over both lines
+    await scenario('exports a numbered item in two fonts whose sentence wraps onto the next line', async page => {
+      const pdf = await PDFDocument.create();
+      const sheet = pdf.addPage([430, 520]);
+      const bold = await pdf.embedFont(StandardFonts.HelveticaBold), regular = await pdf.embedFont(StandardFonts.Helvetica);
+      sheet.drawText('1.', { font: bold, size: 12, x: 32, y: 460 });
+      sheet.drawText('Arrange the queen, bishop, knight and rook so that they', { font: regular, size: 12, x: 48, y: 460 });
+      sheet.drawText('do not attack each other.', { font: regular, size: 12, x: 48, y: 445 });
+      await select(page, { name: 'chess.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+      await begin(page);
+      await done(page);
+      const [file] = await Promise.all([page.waitForEvent('download'), page.locator(buttons.pdf).click()]);
+      const calls = await page.evaluate(() => window.translationCalls);
+      assert(calls.some(text => /they do not attack each other/.test(text)), JSON.stringify(calls));
+      const output = await readFile(await file.path());
+      const text = await page.evaluate(async encoded => {
+        const { loadPdfJs } = await import('/js/pdfjsLoader.js');
+        await loadPdfJs();
+        const task = window.pdfjsLib.getDocument({ data: Uint8Array.from(atob(encoded), char => char.charCodeAt(0)), isEvalSupported: false });
+        try { const { items } = await (await (await task.promise).getPage(1)).getTextContent(); return items.map(item => item.str).join(' '); }
+        finally { await task.destroy(); }
+      }, output.toString('base64'));
+      assert.match(text, /Coloca la reina/);
+      assert.match(text, /entre sí/);
+      assert.doesNotMatch(text, /attack/);
+    }, { mode: 'paragraph' });
     await scenario('keeps TXT available when translated text will not fit its source line', async page => {
       await select(page, await makePdf([first]));
       await begin(page);

@@ -77,7 +77,7 @@ function pageGlyphs(sheet) {
   return glyphs;
 }
 
-function redactRect(glyphs, line, pageHeight) {
+function redactRect(glyphs, line, pageHeight, allowMixed = false) {
   const baseline = pageHeight - line.y;
   // In MuPDF's reading order, not sorted by x: a ligature's parts share one
   // origin ("ff" + "e" in "difference" all at one x) and a sort mixed them up —
@@ -123,6 +123,19 @@ function redactRect(glyphs, line, pageHeight) {
     return [x - 0.1, y - 0.1, x + 0.1, y + 0.1];
   });
   if (!rectangles.every(safeRect)) throw new Refusal('nearby', line.page + 1);
+  if (allowMixed) {
+    // Translation (allowMixed): the line is rewritten whole, in the font and
+    // colour most of its glyphs have — "1." apart from its sentence, a bold
+    // word, no longer refuse the page (2026-12-22). Quick Edit keeps refusing.
+    const most = key => {
+      const counts = new Map();
+      for (const glyph of selected) counts.set(key(glyph), (counts.get(key(glyph)) || 0) + 1);
+      return [...counts].sort((a, b) => b[1] - a[1])[0][0];
+    };
+    const font = most(glyph => glyph.font);
+    const colour = most(glyph => glyph.color.join(','));
+    return { rectangles, font, color: selected.find(glyph => glyph.color.join(',') === colour).color };
+  }
   const { font, color } = selected[0];
   if (selected.some(glyph => glyph.font !== font || glyph.color.some((value, index) => value !== color[index]))) {
     throw new Refusal('mixed_style', line.page + 1);
@@ -131,7 +144,7 @@ function redactRect(glyphs, line, pageHeight) {
 }
 
 // lines: [{ page, x, y, right, size, text, mixed, placed }], heights: { [page]: height }
-async function prepare({ bytes, lines, heights }) {
+async function prepare({ bytes, lines, heights, allowMixed = false }) {
   const input = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
   if (input.getForm().getFields().some(field => field instanceof PDFLib.PDFSignature)) throw new Refusal('signed');
   for (const line of lines) {
@@ -142,7 +155,7 @@ async function prepare({ bytes, lines, heights }) {
     const sameBox = Math.min(crop.x, crop.x + crop.width) === media.x &&
       Math.min(crop.y, crop.y + crop.height) === media.y &&
       Math.abs(crop.width) === media.width && Math.abs(crop.height) === media.height;
-    if (line.mixed || !sameBox) throw new Refusal('layout', line.page + 1, lines.indexOf(line));
+    if ((line.mixed && !allowMixed) || !sameBox) throw new Refusal('layout', line.page + 1, lines.indexOf(line));
   }
   const replaced = lines.filter(line => !line.placed);
   if (!replaced.length) return { bytes, plans: [] };
@@ -156,7 +169,7 @@ async function prepare({ bytes, lines, heights }) {
         for (const line of replaced.filter(line => line.page === index)) {
           let plan;
           try {
-            plan = redactRect(glyphs, line, heights[index]);
+            plan = redactRect(glyphs, line, heights[index], allowMixed);
           } catch (error) {
             if (error instanceof Refusal) error.line = lines.indexOf(line);
             throw error;

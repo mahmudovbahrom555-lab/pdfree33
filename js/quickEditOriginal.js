@@ -117,7 +117,7 @@ export async function openOriginalPdf(file) {
 const textPieces = items => items.filter(item => item.str?.trim())
   .map(item => ({ x: item.transform[4], y: item.transform[5], text: item.str }));
 
-export async function prepareOriginalCopy(original, lines) {
+export async function prepareOriginalCopy(original, lines, { allowMixed = false } = {}) {
   const pages = new Map();
   const heights = {};
   for (const pageIndex of new Set(lines.map(line => line.page))) {
@@ -133,6 +133,7 @@ export async function prepareOriginalCopy(original, lines) {
     bytes: original.bytes.slice(0),
     lines: lines.map(({ page, x, y, right, size, text, mixed, placed }) => ({ page, x, y, right, size, text, mixed, placed })),
     heights,
+    allowMixed,
   }, lines);
   lines.filter(line => !line.placed).forEach((line, index) => original.plans.set(line, plans[index]));
   return { bytes, pages, plans: original.plans, pageCount: original.pdf.numPages };
