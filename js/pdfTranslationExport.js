@@ -36,8 +36,27 @@ function paragraphs(lines, textRight) {
 // The translation of a paragraph laid back over its lines, in shares of the
 // original's length; every line gets at least one word. null when there are
 // fewer words than lines.
-function spread(text, lines) {
-  const words = /\s/.test(text.trim()) ? text.trim().match(/\S+\s*/g) : Array.from(text.trim());
+// Words to lay out, each with the spaces after it. Chinese and Japanese have no
+// spaces: split on spaces, "1. 关于几何猫…约翰。" was two words, "1." alone on the
+// first line and the whole sentence on the second (2026-12-22). The browser's
+// own word segmenter knows them; without it, CJK goes character by character.
+function layoutWords(text, language) {
+  const trimmed = text.trim();
+  const Segmenter = globalThis.Intl?.Segmenter;
+  if (Segmenter) {
+    const words = [];
+    for (const { segment } of new Segmenter(language || undefined, { granularity: 'word' }).segment(trimmed)) {
+      if (/^\s+$/u.test(segment) && words.length) words[words.length - 1] += segment;
+      else words.push(segment);
+    }
+    return words;
+  }
+  return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(trimmed)
+    ? Array.from(trimmed) : trimmed.match(/\S+\s*/g) ?? [];
+}
+
+function spread(text, lines, language) {
+  const words = layoutWords(text, language);
   if (words.length < lines.length) return null;
   const lengths = lines.map(line => Array.from(line.text.trim()).length);
   const total = lengths.reduce((a, b) => a + b, 0), size = Array.from(text).length;
@@ -51,6 +70,13 @@ function spread(text, lines) {
     do { piece += words[index]; done += Array.from(words[index]).length; index++; }
     while (index < words.length - (lines.length - 1 - i) && done + Array.from(words[index]).length / 2 <= goal);
     out.push(piece.trim());
+  }
+  // no line starts with closing punctuation ("、每一列"): Chinese and Japanese
+  // typesetting keep it at the end of the line before
+  const CLOSING = /^[、，。．：；！？）」』】〉》〕｝％,.:;!?)\]}%]+/u;
+  for (let i = 1; i < out.length; i++) {
+    const head = out[i].match(CLOSING)?.[0];
+    if (head && out[i].length > head.length) { out[i - 1] += head; out[i] = out[i].slice(head.length).trimStart(); }
   }
   return out;
 }
@@ -111,7 +137,7 @@ export async function exportTranslatedLayout(file, translator, { signal, onProgr
       onProgress(index + 1, pages.length);
       const translated = await translatePage(blocks, translator, signal);
       for (const block of translated) {
-        let pieces = block.lines.length > 1 ? spread(block.text, block.lines) : [block.text];
+        let pieces = block.lines.length > 1 ? spread(block.text, block.lines, translator.targetLanguage) : [block.text];
         if (!pieces) {
           // fewer words than lines: each line on its own after all
           pieces = (await translatePage(block.lines.map(line => ({ type: 'paragraph', text: line.text, line })), translator, signal))
