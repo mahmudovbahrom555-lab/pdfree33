@@ -94,5 +94,13 @@
       "@type": "Answer",
       "text": "Yes — that's exactly what this tool is for. If you already have the scan and just need to whiten the background and sharpen the text, you don't need any photo-editing software: upload the file here and download a cleaned version in seconds, nothing to install."
     }
+  },
+  {
+    "@type": "Question",
+    "name": "How do I remove a shadow from a photo of a document?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Add the photo (JPG or PNG) or the scanned PDF and keep the Clean mode. It evens out the light across the page — the shadow of your hand or phone, a lamp's grey corner — and gives dark text on white paper; a desk or dark edges around the page are made white too. It runs in your browser; nothing is uploaded."
+    }
   }
 ]
