@@ -530,6 +530,9 @@ downloadPdf.addEventListener('click', async () => {
       pdfNote.textContent = strings.pdfError(error.page);
       pdfRefused = true;
       countNotice('pdf_export_refused');
+      // why, as a code (a line too long, a character no font has…) — the
+      // owner's Chinese worksheet was refused twice before anyone saw the cause
+      countNotice(`pdf_export_refused_${error.reason || 'other'}`);
     }
   } finally {
     if (session && !job.signal.aborted) session.destroy();
