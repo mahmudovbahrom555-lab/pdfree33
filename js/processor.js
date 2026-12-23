@@ -6142,6 +6142,11 @@ async function _runQuickEditInPlace(file, { original, edits }) {
           true, () => !isProcessing);
         if (!isProcessing || !planned) return;
         blob = await engine.writeOriginalCopy(prepared, planned[0]);
+        // the original font kept for every edited line, for some, or for none
+        // (a zh user asked for the original font, 2026-12-23): counted, never the text
+        const runs = planned[0].flatMap(change => change.runs);
+        const kept = runs.filter(run => run.own).length;
+        trackToolNotice('quickEdit', kept === runs.length ? 'font_original' : kept ? 'font_partly_original' : 'font_substitute');
         break;
       } catch (err) {
         const rest = err.line ? remaining.filter(e => e.line !== err.line)

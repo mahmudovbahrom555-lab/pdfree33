@@ -193,6 +193,14 @@ export async function planOriginalCopies(prepared, copies, allowSmallerText, isC
         if (line.placed && (line.y + size > line.pageHeight - 4 || line.y - size * 0.35 < 4)) {
           throw new Error(copyText(`${prefix}: the field is too close to the page edge for this font size.`, `${prefix}：当前字号下，字段离页边太近。`));
         }
+        // the line's own font, when the PDF has one for every character of the
+        // edit (js/quickEditWorker.js ownFont): the original look, kept
+        const original = !style && source.own;
+        if (original && Array.from(part.text).every(char => original.codes[char])) {
+          const advance = Array.from(part.text).reduce((total, char) => total + original.widths[char], 0);
+          runs.push({ ...part, own: original, path: null, size, width: advance * size, cjkStroke: 0, color: source.color });
+          continue;
+        }
         const own = await loadFont(path);
         const chinese = Array.from(part.text).some(char => !own.characters.has(char.codePointAt(0))) ? await loadFont(CHINESE_FONT) : null;
         // Each character in the text's own font when it has it, else in the Chinese
@@ -265,7 +273,7 @@ export async function writeOriginalCopy(prepared, changes) {
   const bytes = new Uint8Array((await inWorker('write', {
     bytes: prepared.bytes.slice(0),
     changes: changes.map(({ line, runs }) => ({ page: line.page, x: line.x, y: line.y, skew: line.skew,
-      runs: runs.map(({ text, path, color, size, width, cjkStroke }) => ({ text, path, color, size, width, cjkStroke })) })),
+      runs: runs.map(({ text, path, color, size, width, cjkStroke, own }) => ({ text, path, color, size, width, cjkStroke, own })) })),
   })).bytes);
   const check = await window.pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
   try {

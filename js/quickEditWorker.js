@@ -63,7 +63,7 @@ function pageGlyphs(sheet) {
           const family = font.isMono() ? 'Mono' : font.isSerif() ? 'Serif' : 'Sans';
           const style = (font.isBold() ? 'Bold' : '') + (font.isItalic() ? 'Italic' : '');
           glyphs.push({
-            character, origin, color, font: `Liberation${family}-${style || 'Regular'}.ttf`,
+            character, origin, color, font: `Liberation${family}-${style || 'Regular'}.ttf`, fontName: font.getName(),
             bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
           });
         } finally {
@@ -134,13 +134,104 @@ function redactRect(glyphs, line, pageHeight, allowMixed = false) {
     };
     const font = most(glyph => glyph.font);
     const colour = most(glyph => glyph.color.join(','));
-    return { rectangles, font, color: selected.find(glyph => glyph.color.join(',') === colour).color };
+    return { rectangles, font, fontName: most(glyph => glyph.fontName), color: selected.find(glyph => glyph.color.join(',') === colour).color };
   }
-  const { font, color } = selected[0];
+  const { font, color, fontName } = selected[0];
   if (selected.some(glyph => glyph.font !== font || glyph.color.some((value, index) => value !== color[index]))) {
     throw new Refusal('mixed_style', line.page + 1);
   }
-  return { rectangles, font, color };
+  return { rectangles, font, fontName, color };
+}
+
+// ── The PDF's own font (a zh user, 2026-12-23: «字体最好不要修改，还是原来的字体»).
+// An edit is written in the font its line was set in when that font can draw
+// every character of it: the font's ToUnicode read backwards gives the code
+// for each character, its widths the advance. Embedded fonts are usually
+// subsets — only the characters the document uses — so a new character
+// falls back to the substitute (Liberation, Noto SC), as before.
+const name = key => PDFLib.PDFName.of(key);
+const baseName = value => String(value || '').replace(/^\/?([A-Z]{6}\+)?/, '');
+function pageFonts(page) {
+  for (let node = page.node; node; node = node.lookupMaybe(name('Parent'), PDFLib.PDFDict)) {
+    const fonts = node.lookupMaybe(name('Resources'), PDFLib.PDFDict)?.lookupMaybe(name('Font'), PDFLib.PDFDict);
+    if (fonts) return fonts;
+  }
+  return null;
+}
+function utf16(hex) {
+  let text = '';
+  for (let i = 0; i + 4 <= hex.length; i += 4) text += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
+  return text;
+}
+// code (hex, its own width) → text, from a ToUnicode CMap's bfchar and bfrange
+function toUnicode(cmap) {
+  const map = new Map();
+  for (const [, block] of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+    for (const [, code, text] of block.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>/g)) map.set(code.toUpperCase(), utf16(text));
+  }
+  for (const [, block] of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    for (const [, low, high, target] of block.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]*>|\[[^\]]*\])/g)) {
+      const from = parseInt(low, 16), to = parseInt(high, 16);
+      if (to - from > 0xFFFF) continue;
+      const list = target.startsWith('[') ? [...target.matchAll(/<([0-9A-Fa-f]*)>/g)].map(match => match[1]) : null;
+      for (let code = from; code <= to; code++) {
+        const key = code.toString(16).toUpperCase().padStart(low.length, '0');
+        if (list) { if (list[code - from] !== undefined) map.set(key, utf16(list[code - from])); continue; }
+        const units = target.slice(1, -1);
+        const last = parseInt(units.slice(-4), 16) + code - from;
+        map.set(key, utf16(units.slice(0, -4) + last.toString(16).padStart(4, '0')));
+      }
+    }
+  }
+  return map;
+}
+// The font a line was set in, as { base, codes: { char: hex }, widths: { char: em } } —
+// null when it can't be reused: no ToUnicode, a Type 3 font, a CID font not
+// in Identity-H, or one not on the page itself (in a form XObject).
+function ownFont(page, fontName) {
+  const fonts = pageFonts(page);
+  if (!fonts || !fontName) return null;
+  for (const [, value] of fonts.entries()) {
+    const font = value instanceof PDFLib.PDFRef ? page.doc.context.lookup(value) : value;
+    if (!(font instanceof PDFLib.PDFDict) || baseName(font.get(name('BaseFont'))) !== baseName(fontName)) continue;
+    const subtype = String(font.get(name('Subtype')));
+    const cmap = font.lookupMaybe(name('ToUnicode'), PDFLib.PDFStream);
+    if (!cmap || subtype === '/Type3') return null;
+    const decoded = new TextDecoder('latin1').decode(cmap instanceof PDFLib.PDFRawStream ? PDFLib.decodePDFRawStream(cmap).decode() : cmap.getContents());
+    const width = new Map();
+    if (subtype === '/Type0') {
+      if (String(font.get(name('Encoding'))) !== '/Identity-H') return null;
+      const cid = font.lookup(name('DescendantFonts'), PDFLib.PDFArray).lookup(0, PDFLib.PDFDict);
+      const fallback = cid.lookupMaybe(name('DW'), PDFLib.PDFNumber)?.asNumber() ?? 1000;
+      const list = cid.lookupMaybe(name('W'), PDFLib.PDFArray)?.asArray().map(item => page.doc.context.lookup(item)) ?? [];
+      for (let i = 0; i < list.length;) {
+        const first = list[i].asNumber();
+        if (list[i + 1] instanceof PDFLib.PDFArray) {
+          list[i + 1].asArray().forEach((item, k) => width.set(first + k, page.doc.context.lookup(item).asNumber()));
+          i += 2;
+        } else {
+          for (let code = first; code <= list[i + 1].asNumber(); code++) width.set(code, list[i + 2].asNumber());
+          i += 3;
+        }
+      }
+      width.fallback = fallback;
+    } else {
+      const first = font.lookupMaybe(name('FirstChar'), PDFLib.PDFNumber)?.asNumber();
+      const widths = font.lookupMaybe(name('Widths'), PDFLib.PDFArray);
+      if (first === undefined || !widths) return null;
+      widths.asArray().forEach((item, k) => width.set(first + k, page.doc.context.lookup(item).asNumber()));
+    }
+    const codes = {}, widths = {};
+    for (const [code, text] of toUnicode(decoded)) {
+      if (Array.from(text).length !== 1 || codes[text]) continue;
+      const advance = width.get(parseInt(code, 16)) ?? width.fallback;
+      if (advance === undefined) continue;
+      codes[text] = code;
+      widths[text] = advance / 1000;
+    }
+    return Object.keys(codes).length ? { base: baseName(font.get(name('BaseFont'))), codes, widths } : null;
+  }
+  return null;
 }
 
 // lines: [{ page, x, y, right, size, text, mixed, placed }], heights: { [page]: height }
@@ -174,6 +265,8 @@ async function prepare({ bytes, lines, heights, allowMixed = false }) {
             if (error instanceof Refusal) error.line = lines.indexOf(line);
             throw error;
           }
+          plan.own = ownFont(input.getPage(index), plan.fontName);
+          delete plan.fontName;
           plans[replaced.indexOf(line)] = plan;
           for (const rect of plan.rectangles) {
             const mark = sheet.createAnnotation('Redact');
@@ -202,17 +295,33 @@ async function prepare({ bytes, lines, heights, allowMixed = false }) {
   }
 }
 
-// changes: [{ page, x, y, skew, runs: [{ text, path, color, size, width }] }]
+// changes: [{ page, x, y, skew, runs: [{ text, path, color, size, width, own }] }] — own: the
+// line's own font (ownFont), drawn by its codes instead of an embedded substitute
 async function write({ bytes, changes }) {
   const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
   doc.registerFontkit(fontkit);
   const fonts = new Map();
   for (const { page, x: start, y, skew, runs } of changes) {
     let x = start;
-    for (const { text, path, color, size, width, cjkStroke } of runs) {
-      if (!fonts.has(path)) fonts.set(path, await doc.embedFont(await loadFont(path), { subset: path !== CHINESE_FONT }));
+    for (const { text, path, color, size, width, cjkStroke, own } of runs) {
       const [r, g, b] = color;
       const sheet = doc.getPage(page);
+      if (own) {
+        // in the font the line was set in, by its own codes (ownFont)
+        const key = [...(pageFonts(sheet)?.entries() ?? [])].find(([, value]) => {
+          const font = value instanceof PDFLib.PDFRef ? doc.context.lookup(value) : value;
+          return font instanceof PDFLib.PDFDict && baseName(font.get(name('BaseFont'))) === own.base;
+        })?.[0];
+        if (!key) throw new Refusal('font', page + 1);
+        sheet.pushOperators(PDFLib.pushGraphicsState(), PDFLib.beginText(), PDFLib.setFillingRgbColor(r, g, b),
+          PDFLib.setFontAndSize(key, size),
+          PDFLib.rotateAndSkewTextRadiansAndTranslate(0, 0, Math.atan(skew), x, y),
+          PDFLib.showText(PDFLib.PDFHexString.of(Array.from(text, char => own.codes[char]).join(''))),
+          PDFLib.endText(), PDFLib.popGraphicsState());
+        x += width;
+        continue;
+      }
+      if (!fonts.has(path)) fonts.set(path, await doc.embedFont(await loadFont(path), { subset: path !== CHINESE_FONT }));
       const paint = PDFLib.rgb(r, g, b);
       if (cjkStroke) sheet.pushOperators(PDFLib.pushGraphicsState(), PDFLib.setStrokingColor(paint),
         PDFLib.setLineWidth(size * cjkStroke), PDFLib.setTextRenderingMode(PDFLib.TextRenderingMode.FillAndOutline));
