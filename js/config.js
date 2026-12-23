@@ -45,6 +45,9 @@ export const ACCEPTED_MIME = {
   '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif': ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'],
   '.jpg,.jpeg,.png,.webp,.heic,.heif,.tif,.tiff,image/jpeg,image/png,image/webp,image/heic,image/heif,image/tiff': ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/tiff'],
   '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  // Excel → PDF: a CSV from Windows often comes as application/vnd.ms-excel —
+  // the extension decides then (an .xls is told to be saved as .xlsx, files.js)
+  '.xlsx,.xlsm,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,text/csv,text/tab-separated-values': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel.sheet.macroEnabled.12', 'text/csv', 'text/tab-separated-values'],
 };
 
 /**
@@ -517,6 +520,19 @@ export const TOOLS = {
     multi:       true,
     batch:       true, // 2+ files → sequential queue + ZIP (processor.js's BATCH_TOOLS)
     accept:      '.pdf,application/pdf',
+    implemented: true,
+  },
+  excel2pdf: {
+    icon: '📈',
+    title: 'Excel to PDF',
+    desc: "Turn an Excel or CSV table into a PDF — every column on the page, nothing uploaded",
+    btn: '📈 Convert to PDF',
+    tags: ['excel to pdf', 'xlsx to pdf', 'csv to pdf', 'convert excel to pdf', 'spreadsheet to pdf', 'print excel to pdf', 'excel pdf', 'sheet to pdf', 'wps to pdf', 'table to pdf'],
+    titles: {"en": "Excel to PDF", "zh-CN": "Excel 转 PDF", "ru": "Excel в PDF", "es": "Excel a PDF", "pt": "Excel para PDF", "de": "Excel zu PDF", "fr": "Excel en PDF", "it": "Excel in PDF", "nl": "Excel naar PDF", "pl": "Excel do PDF", "id": "Excel ke PDF", "vi": "Excel sang PDF", "ja": "ExcelからPDF", "ko": "Excel을 PDF로", "tr": "Excel'den PDF'e", "ar": "Excel إلى PDF"},
+    descs: {"en": "Turn an Excel or CSV table into a PDF — every column on the page, nothing uploaded", "zh-CN": "将 Excel 或 CSV 表格转为 PDF — 所有列都在页面内，不上传", "ru": "Таблица Excel или CSV в PDF — все столбцы на странице, без загрузки", "es": "Convierte una tabla de Excel o CSV en PDF — todas las columnas en la página, sin subir nada", "pt": "Converta uma planilha Excel ou CSV em PDF — todas as colunas na página, sem upload", "de": "Excel- oder CSV-Tabelle als PDF — alle Spalten auf der Seite, ohne Upload", "fr": "Transformez un tableau Excel ou CSV en PDF — toutes les colonnes sur la page, sans envoi", "it": "Trasforma una tabella Excel o CSV in PDF — tutte le colonne nella pagina, senza caricamenti", "nl": "Zet een Excel- of CSV-tabel om naar pdf — alle kolommen op de pagina, zonder upload", "pl": "Zamień tabelę Excel lub CSV na PDF — wszystkie kolumny na stronie, bez przesyłania", "id": "Ubah tabel Excel atau CSV menjadi PDF — semua kolom muat di halaman, tanpa unggah", "vi": "Chuyển bảng Excel hoặc CSV sang PDF — mọi cột nằm trong trang, không tải lên", "ja": "Excel・CSV の表を PDF に — すべての列をページ内に、アップロードなし", "ko": "Excel 또는 CSV 표를 PDF로 — 모든 열을 페이지 안에, 업로드 없음", "tr": "Excel veya CSV tablosunu PDF'e çevirin — tüm sütunlar sayfada, yükleme yok", "ar": "حوّل جدول Excel أو CSV إلى PDF — كل الأعمدة داخل الصفحة، دون رفع"},
+    btns: {"en": "📈 Convert to PDF", "zh-CN": "📈 转换为 PDF", "ru": "📈 Конвертировать в PDF", "es": "📈 Convertir a PDF", "pt": "📈 Converter para PDF", "de": "📈 In PDF umwandeln", "fr": "📈 Convertir en PDF", "it": "📈 Converti in PDF", "nl": "📈 Omzetten naar PDF", "pl": "📈 Konwertuj do PDF", "id": "📈 Konversi ke PDF", "vi": "📈 Chuyển sang PDF", "ja": "📈 PDFに変換", "ko": "📈 PDF로 변환", "tr": "📈 PDF'e dönüştür", "ar": "📈 تحويل إلى PDF"},
+    accept: '.xlsx,.xlsm,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,text/csv,text/tab-separated-values',
+    multi: true,
     implemented: true,
   },
   'pdf2ppt': {

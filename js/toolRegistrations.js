@@ -57,6 +57,7 @@ import { initGlossaryOptions, hideGlossaryOptions,
 import { initResizeOptions, hideResizeOptions,
          getResizeParams }              from './resizeUI.js';
 import { initImageConvertOptions, hideImageConvertOptions, getImageConvertParams, validateImageConvertParams } from './imageConvertUI.js';
+import { initExcel2PdfOptions, hideExcel2PdfOptions, getExcel2PdfParams } from './excel2pdfUI.js';
 import { initNupOptions, hideNupOptions, getNupParams } from './nupUI.js';
 import { initMangaSplitOptions, hideMangaSplitOptions,
          getMangaSplitParams, renderMangaSurvey } from './mangaSplitUI.js';
@@ -527,6 +528,14 @@ registerTool('imageConvert', {
   hide: hideImageConvertOptions,
   getParams: getImageConvertParams,
   validate: validateImageConvertParams,
+});
+
+registerTool('excel2pdf', {
+  runner: 'excel2pdf',   // dedicated js/excel2pdfWorker.js — see processor.js's _runExcel2Pdf
+  multiFile: true,
+  init: initExcel2PdfOptions,
+  hide: hideExcel2PdfOptions,
+  getParams: getExcel2PdfParams,
 });
 
 registerTool('nup', {

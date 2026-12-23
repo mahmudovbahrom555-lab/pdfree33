@@ -1,0 +1,26 @@
+{
+ "@context": "https://schema.org",
+ "@type": "HowTo",
+ "name": "Convert Excel and CSV to PDF",
+ "description": "Turn a spreadsheet into a PDF that reads and prints well: every column on the page, the header row repeated, numbers and dates as Excel shows them. It runs in your browser; the file is not uploaded.",
+ "step": [
+  {
+   "@type": "HowToStep",
+   "position": 1,
+   "name": "Add the file",
+   "text": "Choose an .xlsx workbook (Excel, WPS, Google Sheets download) or a .csv file, or drop it here. Several files give one PDF each, in a ZIP."
+  },
+  {
+   "@type": "HowToStep",
+   "position": 2,
+   "name": "Check the options (optional)",
+   "text": "Paper A4 or Letter; orientation automatic, portrait or landscape; every column fitted to the page width, or actual size."
+  },
+  {
+   "@type": "HowToStep",
+   "position": 3,
+   "name": "Convert and download",
+   "text": "Press Convert to PDF. Each visible sheet starts on a new page."
+  }
+ ]
+}

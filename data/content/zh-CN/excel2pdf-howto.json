@@ -1,0 +1,26 @@
+{
+ "@context": "https://schema.org",
+ "@type": "HowTo",
+ "name": "Excel 和 CSV 转 PDF",
+ "description": "把表格转换成便于阅读和打印的 PDF：所有列都在页面内，每页重复表头，数字和日期与 Excel 中显示的一致。全程在浏览器中完成，文件不会上传。",
+ "step": [
+  {
+   "@type": "HowToStep",
+   "position": 1,
+   "name": "添加文件",
+   "text": "选择 .xlsx 工作簿（Excel、WPS 表格或从 Google 表格下载的文件）或 .csv 文件，也可以拖放到这里。添加多个文件时，每个文件生成一个 PDF，打包为 ZIP。"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 2,
+   "name": "检查选项（可选）",
+   "text": "纸张 A4 或 Letter；方向自动、纵向或横向；所有列缩放到页面宽度，或使用实际大小。"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 3,
+   "name": "转换并下载",
+   "text": "点击“转换为 PDF”。每个可见的工作表从新的一页开始。"
+  }
+ ]
+}

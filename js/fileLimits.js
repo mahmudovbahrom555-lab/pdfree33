@@ -48,6 +48,7 @@ const BASE = {
   docx2pdf: 60,
   jpg2pdf: 50,         // each image
   imageConvert: 50,   // each image
+  excel2pdf: 30,      // each workbook
 };
 const LARGE = {
   merge: 500,

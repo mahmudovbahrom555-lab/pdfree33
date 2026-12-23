@@ -734,9 +734,9 @@ test('signing and changing a PDF find Fill & Sign and Quick Edit in every langua
 test('a converter is found only the way the request goes', () => {
   const cases = {
     en: [['word to pdf', 'docx2pdf'], ['pdf to word', 'pdf2word'], ['pdf to png', 'pdf2jpg'], ['png to pdf', 'jpg2pdf'],
-      ['power point to pdf', null], ['excel to pdf', null], ['jpg to png', 'imageConvert'], ['jpg tp png', 'imageConvert'], ['heic to jpg', 'imageConvert']],
+      ['power point to pdf', null], ['excel to pdf', 'excel2pdf'], ['csv to pdf', 'excel2pdf'], ['pdf to excel', 'pdf2excel'], ['jpg to png', 'imageConvert'], ['jpg tp png', 'imageConvert'], ['heic to jpg', 'imageConvert']],
     it: [['da word a pdf', 'docx2pdf'], ['pdf a word', 'pdf2word']], es: [['word a pdf', 'docx2pdf']],
-    'zh-CN': [['PPT转PDF', null], ['word转pdf', 'docx2pdf'], ['pdf转图片', 'pdf2jpg'], ['图片格式转换', 'imageConvert'], ['png转化为', 'imageConvert'], ['格式', 'imageConvert'], ['heic转jpg', 'imageConvert']], ru: [['ворд в пдф', 'docx2pdf']],
+    'zh-CN': [['PPT转PDF', null], ['excel转pdf', 'excel2pdf'], ['pdf转excel', 'pdf2excel'], ['word转pdf', 'docx2pdf'], ['pdf转图片', 'pdf2jpg'], ['图片格式转换', 'imageConvert'], ['png转化为', 'imageConvert'], ['格式', 'imageConvert'], ['heic转jpg', 'imageConvert']], ru: [['ворд в пдф', 'docx2pdf']],
   };
   for (const [lang, list] of Object.entries(cases)) {
     const idx = buildIndex(TOOLS, lang, lang === 'en' ? {} : loadLocaleSearchTags(lang));

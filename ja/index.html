@@ -274,7 +274,7 @@
 
     <div class="search-hero" id="searchHero">
       <div class="hero-drop-zone" id="heroDropZone">
-        <input type="file" id="heroFileInput" accept=".pdf,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.tif,.tiff,image/jpeg,image/png,image/webp,image/heic,image/heif,image/tiff,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.ofd" multiple hidden>
+        <input type="file" id="heroFileInput" accept=".pdf,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.tif,.tiff,image/jpeg,image/png,image/webp,image/heic,image/heif,image/tiff,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.ofd,.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" multiple hidden>
         <div class="hero-drop-zone__idle" id="heroDropIdle">
           <span class="hero-drop-zone__upload-icon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
           <span class="hero-drop-zone__label" id="heroDropLabel">ファイルを選んで始めましょう</span>
@@ -443,6 +443,11 @@
         <div class="tool-icon-wrapper" aria-hidden="true">🔄</div>
         <div class="tool-name">画像変換</div>
         <div class="tool-desc">写真やスキャンを JPG・PNG・WebP に変換</div>
+      </a>
+      <a href="/ja/excel-pdf-henkan/" class="tool-card" data-tool="excel2pdf">
+        <div class="tool-icon-wrapper" aria-hidden="true">📈</div>
+        <div class="tool-name">ExcelからPDF</div>
+        <div class="tool-desc">Excel・CSV の表を PDF に — すべての列をページ内に、アップロードなし</div>
       </a>
       <a href="/ja/pdf-jpg-henkan/" class="tool-card" data-tool="pdf2jpg">
         <div class="tool-icon-wrapper" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="15" height="12" rx="1.8"/><path d="M3.5 14l4-4 3.5 3.5 2.5-2.5 5 4.5"/><circle cx="13.5" cy="8.3" r="1.2" fill="currentColor"/><path d="M17.5 19.5h4.5M20 17.5l2 2-2 2" stroke-width="1.8"/></svg></div>
@@ -690,6 +695,7 @@
     <div id="splitOptions"    class="split-options"   style="display:none" aria-label="Split options"></div>
     <div id="compressOptions" class="compress-options" style="display:none" aria-label="Compression options"></div>
     <div id="imageConvertOptions" class="j2p-options" style="display:none"></div>
+    <div id="excel2pdfOptions" class="j2p-options" style="display:none"></div>
     <div id="jpg2pdfOptions"  class="j2p-options"     style="display:none" aria-label="JPG to PDF options"></div>
     <div id="scanDocumentOptions" class="j2p-options" style="display:none" aria-label="Document Scanner options"></div>
     <div id="glossaryOptions" class="j2p-options" style="display:none" aria-label="Document Glossary options"></div>

@@ -149,6 +149,21 @@ async function _loadExcelJsWithFallback() {
   if (!ok) throw new Error(t('err_cdn_lib_unavailable', { lib: 'Excel' }));
 }
 
+// SheetJS's number-format engine (SSF, Apache-2.0): a cell's text as Excel
+// shows it — "1,234.50", "25%", "2024年3月1日" (Excel → PDF). Same two-URL
+// fallback as loadExcelJs(); tests/excel2pdf.test.js runs the same file.
+export function loadSsf() {
+  if (window.SSF) return Promise.resolve();
+  if (_promises['ssf']) return _promises['ssf'];
+  _promises['ssf'] = _loadScriptWithFallback(
+    ['https://cdn.jsdelivr.net/npm/ssf@0.11.2/ssf.js', 'https://unpkg.com/ssf@0.11.2/ssf.js'],
+    'sha384-DZW5XjxYscUY8wmZ+FkNSPvFmmSOJ07T1DeLGpSZy2fpINvrITb4tDIc9yLlbrw0',
+    () => !!window.SSF,
+  ).then(ok => { if (!ok) throw new Error(t('err_cdn_lib_unavailable', { lib: 'Excel' })); })
+    .catch(err => { delete _promises['ssf']; throw err; });
+  return _promises['ssf'];
+}
+
 // Same two-URL fallback pattern as loadExcelJs() — see the comment above it.
 // Unlike docx and ExcelJS, pptxgenjs's browser build does NOT bundle its own
 // JSZip — it expects window.JSZip to already exist, so loadJSZip() (already
