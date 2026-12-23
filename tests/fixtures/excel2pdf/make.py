@@ -41,6 +41,18 @@ ws.append(['Item', 'Region', 'Qty', 'Price'])
 for r in range(1, 501): ws.append([f'Item {r}', ['North', 'South', 'East', 'West'][r % 4], r * 3, round(r * 1.25, 2)])
 wb.save(os.path.join(here, 'long.xlsx'))
 
+# a short table with a long note under it: the note runs on past the last
+# column to the right margin, as Excel prints it (it was cut at column B)
+wb = Workbook(); ws = wb.active; ws.title = 'Parking'
+ws.append(['Income', 966]); ws.append(['Costs', 1174]); ws.append([])
+ws.append(['Each year any surplus through the car parking account has been re-invested into the service.'])
+wb.save(os.path.join(here, 'note-past-table.xlsx'))
+# a long label with a number right beside it: Excel cuts it at the cell's
+# edge too — the result must say so
+wb = Workbook(); ws = wb.active; ws.title = 'Cut'
+ws.append(['Penalty charge notice income for the whole financial year', 966])
+wb.save(os.path.join(here, 'cut-cell.xlsx'))
+
 # a European CSV: BOM, semicolons, decimal commas, a quoted field with ; inside
 with open(os.path.join(here, 'prices-semicolon.csv'), 'w', encoding='utf-8-sig', newline='') as f:
     f.write('Artikel;Preis;Notiz\r\nTee;3,50;"grün; lose"\r\nKaffee;4,20;Bohnen\r\n')

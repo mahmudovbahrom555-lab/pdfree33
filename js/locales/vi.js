@@ -109,6 +109,7 @@ window.PDFREE_LOCALE = {
   x2p_left_pictures: "Hình ảnh và biểu đồ chưa có trong PDF.",
   x2p_left_formula: "Một số công thức không có kết quả được lưu trong tệp nên các ô đó trống — hãy mở và lưu tệp trong Excel để giữ giá trị.",
   x2p_left_chars: "Một số ký tự không có trong phông chữ của chúng tôi và được hiển thị là “?”.",
+  x2p_left_clipped: "Một phần văn bản không vừa ô và bị cắt ở mép ô — hãy nới rộng các cột đó trong tệp để hiển thị đầy đủ.",
   hero_multi_sheet_label: "{n} bảng tính",
   imagec_result: "Đã đổi {count} ảnh · {format} · {size}",
   imagec_decode: "Không thể mở {name}. Hãy thử bản sao khác.",

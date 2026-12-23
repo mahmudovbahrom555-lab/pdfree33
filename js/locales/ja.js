@@ -111,6 +111,7 @@ window.PDFREE_LOCALE = {
   x2p_left_pictures: "画像とグラフはまだ PDF に含まれません。",
   x2p_left_formula: "一部の数式はファイルに結果が保存されていないため、そのセルは空になります。値を残すには Excel でファイルを開いて保存してください。",
   x2p_left_chars: "一部の文字はフォントに含まれていないため「?」で表示されます。",
+  x2p_left_clipped: "一部のテキストがセルに収まらず、セルの端で切れています。全体を表示するには、ファイルでその列の幅を広げてください。",
   hero_multi_sheet_label: "{n} 個の表",
   imagec_result: "変換済み：{count} 枚 · {format} · {size}",
   imagec_decode: "{name} を開けません。別のコピーをお試しください。",

@@ -229,6 +229,9 @@ export function sheetModel(ws, ssf, { date1904 = false } = {}, left = new Set())
   for (let c = area.left; c <= Math.min(area.right, lastCol); c++) if (!ws.getColumn(c + 1).hidden) colIds.push(c);
   const cols = colIds.map(c => colWidthPt(ws.getColumn(c + 1).width ?? ws.properties?.defaultColWidth ?? DEFAULT_COL_CHARS));
   const rows = rowIds.map(r => ws.getRow(r + 1).height ?? ws.properties?.defaultRowHeight ?? DEFAULT_ROW_PT);
+  // a row with no height in the file is sized by Excel to its wrapped text
+  // when shown — js/excel2pdfWorker.js grows it the same way
+  const autoRows = rowIds.map(r => ws.getRow(r + 1).height === undefined);
   const rowAt = new Map(rowIds.map((r, i) => [r, i])), colAt = new Map(colIds.map((c, i) => [c, i]));
   const grid = rowIds.map(r => colIds.map(c => cells[r]?.[c] || null));
   const merges = (ws.model?.merges || []).map(rangeOf).filter(Boolean).flatMap(m => {
@@ -244,7 +247,7 @@ export function sheetModel(ws, ssf, { date1904 = false } = {}, left = new Set())
   const bodySizes = grid.flat().filter(Boolean).map(cell => cell.size);
   const setup = ws.pageSetup || {};
   return {
-    name: ws.name, cols, rows, grid, merges, header,
+    name: ws.name, cols, rows, autoRows, grid, merges, header,
     bodyPt: bodySizes.sort((a, b) => a - b)[Math.floor(bodySizes.length / 2)] || 11,
     orientation: setup.orientation === 'landscape' || setup.orientation === 'portrait' ? setup.orientation : 'auto',
     fitToWidth: setup.fitToPage && setup.fitToWidth === 1 ? 1 : 0,
@@ -264,5 +267,5 @@ export function csvModel(rows, name) {
   }));
   // a column as wide as its longest text, in characters, within 6–50
   const cols = Array.from({ length: width }, (_, c) => colWidthPt(Math.min(50, Math.max(6, ...rows.map(row => [...(row[c] || '')].reduce((n, ch) => n + (/[⺀-￯]/.test(ch) ? 2 : 1), 0) + 1)))));
-  return { name, cols, rows: rows.map(() => DEFAULT_ROW_PT), grid, merges: [], header: 1, bodyPt: 11, orientation: 'auto', fitToWidth: 0, margins: null };
+  return { name, cols, rows: rows.map(() => DEFAULT_ROW_PT), autoRows: rows.map(() => true), grid, merges: [], header: 1, bodyPt: 11, orientation: 'auto', fitToWidth: 0, margins: null };
 }

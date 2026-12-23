@@ -83,6 +83,7 @@ export const EN = {
   x2p_left_pictures: "Pictures and charts are not in the PDF yet.",
   x2p_left_formula: "Some formulas have no saved result in the file, so those cells are empty — open and save the file in Excel to keep their values.",
   x2p_left_chars: "Some characters are not in our fonts and are shown as “?”.",
+  x2p_left_clipped: "Some text did not fit its cell and is cut at the cell’s edge — widen those columns in the file to show all of it.",
   hero_multi_sheet_label: "{n} spreadsheets",
   imagec_result: "Images converted: {count} · {format} · {size}",
   imagec_decode: "Could not open {name}. Try another copy.",
