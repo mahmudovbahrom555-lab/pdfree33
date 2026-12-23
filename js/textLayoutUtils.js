@@ -900,8 +900,11 @@ export function localLineEdges(lines, margins) {
   return edges;
 }
 
-export function startsAfterHardBreak(prevLn, ln, margins, localEdge) {
-  if (!prevLn || !ln || !prevLn.items.length || !ln.items.length || !!prevLn.rtl !== !!ln.rtl) return false;
+// The room a body line leaves before its column's edge, the next line's first
+// word's estimated width and the line's em — undefined outside a column of
+// running text.
+function _roomForNextWord(prevLn, ln, margins, localEdge) {
+  if (!prevLn || !ln || !prevLn.items.length || !ln.items.length || !!prevLn.rtl !== !!ln.rtl) return undefined;
   const m = margins[prevLn.rtl ? 'rtl' : 'ltr'];
   // the column's common end margin where its lines share one (justified
   // text); else the farthest end of the lines that start at the margin — not
@@ -909,17 +912,30 @@ export function startsAfterHardBreak(prevLn, ln, margins, localEdge) {
   // to 555 pt against a body column ending at 489) made every body line look
   // short, and a wrapped Chinese paragraph came apart line by line (2026-10-27)
   const edge = localEdge ?? m?.end ?? m?.bodyFar ?? m?.far;
-  if (m?.start === undefined || edge === undefined) return false;
+  if (m?.start === undefined || edge === undefined) return undefined;
   const em = _lineEm(prevLn);
-  if (Math.abs(edge - m.start) < 10 * em) return false;
+  if (Math.abs(edge - m.start) < 10 * em) return undefined;
   const atStart = Math.abs(_lineStart(prevLn) - m.start) <= _EDGE_TOLERANCE || lineIsIndented(prevLn, margins);
-  if (!atStart) return false;
+  if (!atStart) return undefined;
   const reach = prevLn.rtl ? _lineEnd(prevLn) - edge : edge - _lineEnd(prevLn);
   const text = ln.items.map(i => i.str).join('').trim();
-  if (!text) return false;
+  if (!text) return undefined;
   const firstWord = _isCjk(text) ? text.slice(0, 1) : text.split(/\s+/)[0];
   const charWidth = Math.abs(_lineEnd(ln) - _lineStart(ln)) / Math.max(text.length, 1);
-  return reach > firstWord.length * charWidth + 2 * em;
+  return { reach, word: firstWord.length * charWidth, em };
+}
+export function startsAfterHardBreak(prevLn, ln, margins, localEdge) {
+  const r = _roomForNextWord(prevLn, ln, margins, localEdge);
+  return r !== undefined && r.reach > r.word + 2 * r.em;
+}
+// The reverse: the next line's first word would not have fitted in the room
+// left (within 1 em for the estimate) — the line was wrapped. Text aligned left
+// at double spacing has no common end margin: its wrapped lines stop 2–3 em
+// short of the column's edge, lineRunsToEdge saw none of them as wrapped, and
+// every line became a paragraph (37 for 8 on pdfree.io, 2026-12-22).
+export function wrapsBeforeNextWord(prevLn, ln, margins, localEdge) {
+  const r = _roomForNextWord(prevLn, ln, margins, localEdge);
+  return r !== undefined && r.reach <= r.word + r.em;
 }
 
 // A numbered section heading set only a little larger than the text: a
