@@ -82,6 +82,7 @@ const TOOL_SLUGS = {
   resize:           '/resize-pdf-for-printing/',
   nup:              '/pages-per-sheet/',
   imageConvert:     '/image-converter/',
+  excel2pdf:        '/excel-to-pdf/',
   mangaSplit:       '/split-manga-pages/',
   unlock:           '/unlock-pdf/',
   docx2pdf:         '/word-to-pdf/',
@@ -1289,10 +1290,13 @@ function initSearch() {
   // OFD e-invoices (发票, China's fixed-layout format): Pages per Sheet reads
   // them (ofdRender.js), and takes PDFs and photos beside them
   const _isOfdFile   = f => f.type === 'application/ofd' || /\.ofd$/i.test(f.name);
+  // An Excel workbook or a CSV: Excel → PDF (2026-12-23)
+  const _isSheetFile = f => /spreadsheetml|ms-excel\.sheet\.macroEnabled|^text\/(csv|tab-separated-values)$/.test(f.type) || /\.(xlsx|xlsm|csv|tsv)$/i.test(f.name);
   function _classifyHeroFiles(files) {
     if (files.every(_isPdfFile))   return 'pdf';
     if (files.every(_isImageFile)) return 'image';
     if (files.every(_isDocxFile))  return 'docx';
+    if (files.every(_isSheetFile)) return 'sheet';
     if (files.some(_isOfdFile) && files.every(f => _isOfdFile(f) || _isPdfFile(f) || _isImageFile(f))) return 'ofd';
     return 'mixed';
   }
@@ -1329,7 +1333,7 @@ function initSearch() {
       metaEl.className = 'hero-det-meta';
       const nameEl = document.createElement('span');
       nameEl.className = 'hero-det-name';
-      nameEl.textContent = t(kind === 'image' ? 'hero_multi_image_label' : kind === 'docx' ? 'hero_multi_docx_label' : kind === 'ofd' ? 'hero_multi_invoice_label' : 'hero_multi_pdf_label', { n: files.length });
+      nameEl.textContent = t(kind === 'image' ? 'hero_multi_image_label' : kind === 'docx' ? 'hero_multi_docx_label' : kind === 'sheet' ? 'hero_multi_sheet_label' : kind === 'ofd' ? 'hero_multi_invoice_label' : 'hero_multi_pdf_label', { n: files.length });
       const sizeEl = document.createElement('span');
       sizeEl.className = 'hero-det-size';
       sizeEl.textContent = _fmtSize(totalSize);
@@ -1346,6 +1350,8 @@ function initSearch() {
         ? _buildRecsGrid(files.some(_isTiffFile) ? ['jpg2pdf', 'imageConvert'] : ['jpg2pdf', 'imageConvert', 'scanDocument'], 'jpg2pdf')
         : kind === 'docx'
         ? _buildRecsGrid(['docx2pdf'], 'docx2pdf')
+        : kind === 'sheet'
+        ? _buildRecsGrid(['excel2pdf'], 'excel2pdf')
         : kind === 'ofd'
         ? _buildRecsGrid(['nup'], 'nup')
         : _buildRecsGrid(['merge', 'compress', 'protect', 'split'], 'merge'));
@@ -1401,6 +1407,16 @@ function initSearch() {
       card.appendChild(row);
       heroDetected.appendChild(card);
       heroDetected.appendChild(_buildRecsGrid(['nup'], 'nup'));
+      heroDetected.hidden = false;
+      return;
+    }
+
+    if (kind === 'sheet') {
+      // a workbook isn't a PDF: nothing to pre-scan, as for a .docx below
+      row.append(iconEl, metaEl);
+      card.appendChild(row);
+      heroDetected.appendChild(card);
+      heroDetected.appendChild(_buildRecsGrid(['excel2pdf'], 'excel2pdf'));
       heroDetected.hidden = false;
       return;
     }
@@ -1591,7 +1607,7 @@ function initSearch() {
     // Recommendation hint for multi-file context (clickable shortcut)
     const hintEl = _getHintEl();
     if (files.length > 1) {
-      const recEntry = index.find(e => e.key === (kind === 'image' ? 'jpg2pdf' : kind === 'docx' ? 'docx2pdf' : 'merge'));
+      const recEntry = index.find(e => e.key === (kind === 'image' ? 'jpg2pdf' : kind === 'docx' ? 'docx2pdf' : kind === 'sheet' ? 'excel2pdf' : 'merge'));
       if (recEntry) {
         hintEl.textContent = t('hero_hint_multi', { tool: `${recEntry.icon} ${recEntry.displayName}` });
         hintEl.dataset.toolKey = recEntry.key;
@@ -1649,7 +1665,7 @@ function initSearch() {
     e.preventDefault();
     heroDropZone.classList.remove('drag-over');
     const allFiles = Array.from(e.dataTransfer.files);
-    const files = allFiles.filter(f => _isPdfFile(f) || _isImageFile(f) || _isDocxFile(f) || _isOfdFile(f));
+    const files = allFiles.filter(f => _isPdfFile(f) || _isImageFile(f) || _isDocxFile(f) || _isOfdFile(f) || _isSheetFile(f));
     if (files.length) {
       _setHeroFiles(files, 'drop');
     } else if (allFiles.length) {

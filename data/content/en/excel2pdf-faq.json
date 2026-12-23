@@ -1,0 +1,50 @@
+[
+  {
+    "@type": "Question",
+    "name": "Will a wide table be cut off?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No column is cut off. A table wider than the page is turned to landscape and scaled to fit the width; text stays at least about 7 pt, unless the file itself asks to fit one page wide. A table that would need smaller text is split into column strips on following pages, with its first column repeated, as Excel prints it."
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "What happens to a long table?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "The rows run on to the next pages, and the header row — or the rows the file sets to repeat (Print Titles) — stands on top of every page. Each page shows the sheet name and its page number."
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "Are numbers, dates and currencies kept as in Excel?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Each cell shows the text Excel shows: number formats such as 1,234.50 or 25 %, dates such as 01.03.2024 or 2024年3月1日, and currencies. A formula shows the result saved in the file; nothing is recalculated."
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "Does it keep the look of the sheet?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Bold and italic, text and fill colours, borders, merged cells, alignment, wrapped text, column widths and row heights are kept. A print area and the page orientation set in the file are used."
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "What is not in the PDF yet?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Pictures and charts, conditional formatting and comments. Old .xls files (Excel 97–2003) are not read — save them as .xlsx first. Arabic and Hebrew text is not supported yet. When a file contains something that was left out, the result says so."
+    }
+  },
+  {
+    "@type": "Question",
+    "name": "Is my file uploaded?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. The spreadsheet is read and the PDF is made in your browser; the file never leaves your device."
+    }
+  }
+]

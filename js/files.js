@@ -464,6 +464,7 @@ function _invalidMessage(files) {
   const also = (TOOLS[_currentTool]?.pickerAlso || '').split(',').filter(Boolean);
   if (also.length && files.some(f => also.some(ext => (f?.name || '').toLowerCase().endsWith(ext)))) return t('invoice_xml_no_face');
   if (_currentAccept.startsWith('.pdf')) return t(acceptsPhotos(_currentAccept) ? 'invalid_pdf_or_img' : 'invalid_pdf');
+  if (_currentAccept.startsWith('.xlsx')) return files.some(f => /\.xls$/i.test(f?.name || '')) ? t('x2p_xls') : t('rc_wrong_type');
   if (_currentAccept.startsWith('.docx')) {
     return files.some(f => /\.doc$/i.test(f?.name || '')) ? t('err_docx_legacy_doc') : t('invalid_docx');
   }

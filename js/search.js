@@ -189,7 +189,7 @@ const NO_FUZZY_RE = /\d/;
 const _FORMATS = [
   ['word', /\b(?:docx?|word)\b|ворд|워드|ワード/],
   ['ppt', /pptx?|power ?point|幻灯片|演示/],
-  ['excel', /xlsx?|excel|exel|エクセル|엑셀|表格/],
+  ['excel', /xlsx?|excel|exel|\bcsv\b|эксель|エクセル|엑셀|表格/],
   ['md', /markdown|\bmd\b/],
   ['image', /jpe?g|png|webp|heic|tiff?|image|imagen|imagem|immagine|bild|foto|photo|照片|图片|圖片|画像|이미지|изображен|картин/],
   ['pdf', /pdf|пдф/],
@@ -197,6 +197,7 @@ const _FORMATS = [
 const _CONVERTS = {
   pdf2word: ['pdf', 'word'], docx2pdf: ['word', 'pdf'], pdf2ppt: ['pdf', 'ppt'], pdf2excel: ['pdf', 'excel'],
   pdf2md: ['pdf', 'md'], jpg2pdf: ['image', 'pdf'], pdf2jpg: ['pdf', 'image'], imageConvert: ['image', 'image'],
+  excel2pdf: ['excel', 'pdf'],
 };
 function _direction(q) {
   const at = [];

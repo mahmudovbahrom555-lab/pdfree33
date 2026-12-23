@@ -17,7 +17,8 @@ import { maxFileMb, isLargeDevice, imageLanes, MAX_IMAGE_CONVERT_PIXELS } from '
 import { getRunner, getWorkerTool } from './toolRegistry.js';
 import { copyText } from './quickEditCopyText.js';
 import { watermarkTextRequest } from './watermarkTextRequest.js';
-import { loadJSZip, loadDocx, loadExcelJs, loadPptxGenJs } from './lazyLibs.js';
+import { loadJSZip, loadDocx, loadExcelJs, loadPptxGenJs, loadSsf } from './lazyLibs.js';
+import { parseCsv, csvModel, sheetModel } from './excel2pdfCore.js';
 import { repairSplitSurrogates } from './ooxmlRepair.js';
 import { loadPdfJs } from './pdf2jpgUI.js';
 import { preprocessPdfBuffer, decryptWithPassword } from './decryptPdf.js';
@@ -196,6 +197,7 @@ const _RUNNER_SCRIPTS = {
   compress: [..._SHARED_WORKER, 'compressPrepWorker.js', 'cmykD.js', 'vendor/UTIF.js'], worker: _SHARED_WORKER,
   jpg2pdf: [..._SHARED_WORKER, 'tiffWorker.js', 'tiffRaster.js', 'vendor/UTIF.js', 'vendor/pako_inflate.min.js'],
   imageConvert: ['imageConvertWorker.js', 'tiffRaster.js', 'vendor/UTIF.js', 'vendor/pako_inflate.min.js'],
+  excel2pdf: ['excel2pdfWorker.js', 'excel2pdfCore.js', 'vendor/pdf-lib.min.js', 'vendor/fontkit.umd.js'],
   resize: ['resizeWorker.js'], nup: ['nupWorker.js', 'nupLayout.js'], mangaSplit: ['mangaSplitWorker.js'],
   fillOrder: ['fillOrderWorker.js'], cleanScan: ['cleanScanWorker.js'], ereader: ['ereaderWorker.js'],
   glossary: ['glossaryWorker.js'],
@@ -210,7 +212,8 @@ const _ALWAYS = ['pdfjsLoader.js', 'atPolyfill.js', 'vendor/pdfjs-4.10.38/pdf.mi
 const _warmed = new Set();
 export function warmToolScripts(tool) {
   const own = _RUNNER_SCRIPTS[getRunner(tool)];
-  const paths = tool === 'imageConvert' ? own : [..._ALWAYS, ...(own ? ['vendor/pdf-lib.min.js', ...own] : [])];
+  // a tool that reads no PDF needs only its own scripts
+  const paths = tool === 'imageConvert' || tool === 'excel2pdf' ? own : [..._ALWAYS, ...(own ? ['vendor/pdf-lib.min.js', ...own] : [])];
   for (const path of paths) {
     const url = new URL('./' + path, import.meta.url).href;
     if (_warmed.has(url)) continue;
@@ -468,6 +471,7 @@ export async function doProcess(currentTool, extraParams = {}) {
     compress: () => _runCompress(filesSnapshot, extraParams, currentTool, signal),
     jpg2pdf:  () => _runJpg2Pdf(filesSnapshot, extraParams, currentTool),
     imageConvert: () => _runImageConvert(filesSnapshot, extraParams, imageRun.signal),
+    excel2pdf: () => _runExcel2Pdf(filesSnapshot, extraParams, signal),
     pdf2jpg:  () => _runPdf2Jpg(filesSnapshot, extraParams),
     pdf2word: () => _runPdf2Word(filesSnapshot, extraParams),
     pdf2excel: () => _runPdf2Excel(filesSnapshot, excelRun.signal, extraParams.decimalSeparator),
@@ -615,6 +619,111 @@ async function _runImageConvert(files, { format, target, targetBytes, dpi, dpiCh
   const mode = format + targetMode + dpiMode;
   document.dispatchEvent(new CustomEvent('pdfree:success', {
     detail: { tool, blob, desc, filename, mode, downloadWarning: targetWarning },
+  }));
+}
+
+// ── Excel → PDF ────────────────────────────────────────────────
+// The workbook is read here (ExcelJS, SSF for the shown text — window
+// globals), each sheet handed to js/excel2pdfWorker.js as plain data to lay
+// out and draw. One PDF per file; several files → a ZIP. Whatever a file
+// leaves out (pictures, formulas with no saved result) is said with the result.
+const MAX_SHEET_CELLS = 200000;
+async function _runExcel2Pdf(files, { paper, orientation, fit }, signal) {
+  const tool = 'excel2pdf';
+  if (files.some(file => !_checkSize(file, maxFileMb(tool)))) { _abortUI(); return; }
+  const fail = (message, code) => { _abortUI(); _handleError(tool, message, code); };
+  const outputs = [], notes = new Set();
+  let pagesTotal = 0;
+  for (const [index, file] of files.entries()) {
+    const stem = file.name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_').replace(/^[. ]+|[. ]+$/g, '') || 'sheet';
+    setProgress(5 + 80 * index / files.length, t('p2j_reading_file'));
+    const left = new Set();
+    let sheets;
+    try {
+      if (/\.(csv|tsv)$/i.test(file.name) || /^text\//.test(file.type)) {
+        sheets = [csvModel(parseCsv(await file.text()), stem)];
+      } else {
+        await Promise.all([loadExcelJs(), loadSsf(), loadJSZip()]);
+        const bytes = await file.arrayBuffer();
+        // charts are no part of what ExcelJS reads: found in the workbook's
+        // parts, and said with the result like pictures
+        const zip = await window.JSZip.loadAsync(bytes);
+        if (Object.keys(zip.files).some(name => /^xl\/charts\/chart\d*\.xml$/.test(name))) left.add('pictures_skipped');
+        const book = new window.ExcelJS.Workbook();
+        await book.xlsx.load(bytes);
+        const date1904 = !!book.properties?.date1904;
+        sheets = book.worksheets.filter(ws => !ws.state || ws.state === 'visible')
+          .map(ws => sheetModel(ws, window.SSF, { date1904 }, left));
+      }
+    } catch (err) {
+      if (signal?.aborted) return;
+      fail(t('x2p_unreadable', { name: file.name }), `excel_unreadable: ${String(err?.message || err).slice(0, 40)}`);
+      return;
+    }
+    if (signal?.aborted) return;
+    sheets = sheets.filter(sheet => sheet.rows.length && sheet.cols.length);
+    if (!sheets.length) { fail(t('x2p_empty', { name: file.name }), 'excel_empty'); return; }
+    if (sheets.reduce((n, sheet) => n + sheet.grid.flat().filter(Boolean).length, 0) > MAX_SHEET_CELLS) {
+      fail(t('x2p_too_many', { name: file.name, max: MAX_SHEET_CELLS.toLocaleString() }), 'excel_too_many_cells');
+      return;
+    }
+    if (left.has('rtl_unsupported')) {
+      trackToolNotice(tool, 'rtl_unsupported');
+      fail(t('x2p_rtl', { name: file.name }), 'excel_rtl');
+      return;
+    }
+    const worker = new Worker(new URL('./excel2pdfWorker.js', import.meta.url), { type: 'module' });
+    const data = await new Promise(resolve => {
+      const watchdog = startWatchdog(() => finish({ type: 'error', message: 'timeout' }), 60000);
+      const cancel = () => finish(null);
+      const finish = result => {
+        signal?.removeEventListener('abort', cancel);
+        watchdog.stop();
+        worker.terminate();
+        resolve(result);
+      };
+      signal?.addEventListener('abort', cancel, { once: true });
+      worker.onerror = () => finish({ type: 'error', message: 'worker' });
+      worker.onmessage = ({ data }) => {
+        if (data.type !== 'progress') { finish(data); return; }
+        watchdog.reset();
+        setProgress(5 + 80 * (index + data.page / data.count) / files.length, t('x2p_progress', { page: data.page, count: data.count }));
+      };
+      worker.postMessage({ sheets, options: { paper, orientation, fit } });
+    });
+    if (!data || signal?.aborted) return;
+    if (data.type !== 'done') { fail(t('err_worker_load'), `excel_draw: ${String(data.message).slice(0, 40)}`); return; }
+    for (const code of [...left, ...data.left]) notes.add(code);
+    pagesTotal += data.pages;
+    outputs.push({ filename: `${stem}.pdf`, blob: new Blob([data.bytes], { type: 'application/pdf' }) });
+  }
+
+  let { filename, blob } = outputs[0];
+  if (outputs.length > 1) {
+    setProgress(91, t('prog_zip'));
+    await loadJSZip();
+    if (signal?.aborted) return;
+    const zip = new window.JSZip();
+    const used = new Set();
+    for (const item of outputs) {
+      let name = item.filename, n = 2;
+      while (used.has(name.toLowerCase())) name = item.filename.replace(/\.pdf$/, `-${n++}.pdf`);
+      used.add(name.toLowerCase());
+      zip.file(name, item.blob);
+    }
+    blob = await zip.generateAsync({ type: 'blob', streamFiles: true });
+    filename = 'excel-to-pdf.zip';
+  }
+  if (signal?.aborted) return;
+  for (const code of notes) trackToolNotice(tool, code);
+  isProcessing = false;
+  setFilesLocked(false);
+  hideCancelBtn();
+  setProgress(100, t('prog_done'));
+  const said = { pictures_skipped: 'x2p_left_pictures', formula_no_result: 'x2p_left_formula', chars_missing: 'x2p_left_chars' };
+  const desc = [fmtSize(blob.size), ...[...notes].filter(code => said[code]).map(code => t(said[code]))].join(' · ');
+  document.dispatchEvent(new CustomEvent('pdfree:success', {
+    detail: { tool, blob, desc, filename, mode: `${paper};${orientation};${fit}`, pages: pagesTotal },
   }));
 }
 
