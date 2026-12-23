@@ -62,6 +62,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Tách chỉ hoạt động với một PDF. Vui lòng xóa file hiện tại trước.',
   single_file_only: 'Công cụ này chỉ hoạt động với một file tại một thời điểm. Vui lòng xóa file hiện tại trước.',
   invalid_pdf:     'Vui lòng chọn file PDF — mở ứng dụng File, không phải Ảnh hay Camera',
+  invalid_presentation: "Đây là bản trình chiếu — công cụ cần tệp PDF. Hãy tạo PDF ngay trong chương trình: PowerPoint hoặc WPS → Tệp → Lưu dưới dạng → PDF (Keynote: Tệp → Xuất sang → PDF), rồi thêm PDF vào đây.",
   invalid_pdf_or_img: "Vui lòng chọn PDF hoặc ảnh (JPG, PNG, WebP, HEIC)",
   invoice_xml_no_face: "Hóa đơn XML chỉ là dữ liệu, không có mặt hóa đơn để in. Hãy dùng tệp PDF hoặc OFD của cùng hóa đơn đó.",
   invalid_img:     'Vui lòng chọn ảnh JPG hoặc PNG',

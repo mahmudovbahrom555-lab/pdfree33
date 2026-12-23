@@ -37,6 +37,7 @@ export const EN = {
   split_one_only:  'Split works with one PDF only. Remove the current file first.',
   single_file_only: 'This tool works with one file at a time. Remove the current file first.',
   invalid_pdf:     'Please select a PDF file — open your Files app, not Photos or Camera',
+  invalid_presentation: "This is a presentation — the tool needs a PDF. Make one in the program itself: PowerPoint or WPS → File → Save As → PDF (Keynote: File → Export To → PDF), then add the PDF here.",
   invalid_pdf_or_img: "Please select a PDF or a photo (JPG, PNG, WebP, HEIC)",
   invoice_xml_no_face: "An XML invoice is the invoice's data — it has no printable face. Please use the same invoice's PDF or OFD file.",
   invalid_img:     'Please select a JPG or PNG image',

@@ -64,6 +64,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  '拆分工具一次仅支持一个 PDF 文件。请先移除当前文件。',
   single_file_only: '此工具一次只能处理一个文件。请先移除当前文件。',
   invalid_pdf:     '请选择一个 PDF 文件 — 打开您的文件应用，而不是照片或相机',
+  invalid_presentation: "这是演示文稿，此工具需要 PDF。可在软件中直接导出：PowerPoint 或 WPS → 文件 → 另存为 → PDF（WPS 也可用“输出为 PDF”；Keynote：文件 → 导出为 → PDF），然后把 PDF 添加到这里。",
   invalid_pdf_or_img: "请选择 PDF 或照片（JPG、PNG、WebP、HEIC）",
   invoice_xml_no_face: "XML 是发票的数据文件，没有票面，不能直接打印。请使用同一张发票的 PDF 或 OFD 文件。",
   invalid_img:     '请选择一张 JPG 或 PNG 图片',

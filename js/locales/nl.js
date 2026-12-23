@@ -61,6 +61,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Splitsen werkt met één PDF tegelijk. Verwijder eerst het huidige bestand.',
   single_file_only: 'Deze tool werkt met één bestand tegelijk. Verwijder eerst het huidige bestand.',
   invalid_pdf:     'Selecteer een PDF-bestand — open de Bestanden-app, niet Foto\'s of Camera',
+  invalid_presentation: "Dit is een presentatie — het hulpmiddel heeft een pdf nodig. Maak die in het programma zelf: PowerPoint of WPS → Bestand → Opslaan als → PDF (Keynote: Archief → Exporteer naar → PDF) en voeg de pdf daarna hier toe.",
   invalid_pdf_or_img: "Selecteer een pdf of een foto (JPG, PNG, WebP, HEIC)",
   invoice_xml_no_face: "Een XML-factuur bevat alleen de gegevens, zonder afdrukbare weergave. Gebruik het pdf- of OFD-bestand van dezelfde factuur.",
   invalid_img:     'Selecteer een JPG- of PNG-afbeelding',

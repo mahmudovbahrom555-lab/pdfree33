@@ -64,6 +64,7 @@ window.PDFREE_LOCALE = {
   download_toast:      '📥 מוריד את {filename}…',
   single_file_only:    'הכלי הזה מעבד קובץ אחד בכל פעם. נא להסיר את הקובץ הנוכחי תחילה.',
   invalid_pdf:         'נא לבחור קובץ PDF — פתחו את אפליקציית הקבצים, לא את התמונות או המצלמה',
+  invalid_presentation: "זו מצגת — הכלי צריך קובץ PDF. צרו אותו בתוכנה עצמה: PowerPoint או WPS ← קובץ ← שמירה בשם ← PDF (Keynote: קובץ ← ייצוא אל ← PDF), ואז הוסיפו כאן את ה-PDF.",
   drop_mobile_hint:    'פתחו את אפליקציית הקבצים ובחרו PDF — לא תמונות או מצלמה',
   not_valid_pdf:       '⚠️ "{name}" אינו קובץ PDF תקין',
 

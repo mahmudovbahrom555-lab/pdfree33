@@ -10,7 +10,7 @@
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 import { TOOLS, APP_VERSION, getLocalizedTool }   from './config.js';
-import { id, hide, setText, fmtSize, truncateMiddle, isMergeImage } from './utils.js';
+import { id, hide, setText, fmtSize, truncateMiddle, isMergeImage, isPresentationFile } from './utils.js';
 import { wireShareButton, resetShareButton } from './shareButton.js';
 
 // Fires on every load — open DevTools Console to confirm active version.
@@ -1658,7 +1658,8 @@ function initSearch() {
       // (accept= only filters the native picker dialog, never drag&drop).
       // .docx itself is now a real supported hero input (Word to PDF) —
       // this toast now only fires for genuinely unsupported types.
-      showToast(t('hero_unsupported_file'));
+      if (allFiles.some(isPresentationFile)) showToast(t('invalid_presentation'), 10000);
+      else showToast(t('hero_unsupported_file'));
     }
   });
 

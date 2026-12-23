@@ -64,6 +64,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  '分割は1つのPDFのみ対応しています。先に現在のファイルを削除してください。',
   single_file_only: 'このツールは一度に1つのファイルのみ処理できます。先に現在のファイルを削除してください。',
   invalid_pdf:     'PDFファイルを選択してください — 「写真」や「カメラ」ではなく「ファイル」アプリを開いてください',
+  invalid_presentation: "これはプレゼンテーションです。このツールには PDF が必要です。アプリ自体で作成できます：PowerPoint または WPS → ファイル → 名前を付けて保存 → PDF（Keynote：ファイル → 書き出す → PDF）。その後、ここに PDF を追加してください。",
   invalid_pdf_or_img: "PDF または写真（JPG、PNG、WebP、HEIC）を選択してください",
   invoice_xml_no_face: "XML の請求書はデータのみで、印刷できる券面がありません。同じ請求書の PDF または OFD ファイルを使ってください。",
   invalid_img:     'JPGまたはPNG画像を選択してください',

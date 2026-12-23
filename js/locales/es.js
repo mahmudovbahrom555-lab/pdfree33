@@ -61,6 +61,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Split funciona con un solo PDF. Elimina el archivo actual primero.',
   single_file_only: 'Esta herramienta funciona con un solo archivo a la vez. Elimina el archivo actual primero.',
   invalid_pdf:     'Por favor selecciona un archivo PDF — abre la app de Archivos, no Fotos o Cámara',
+  invalid_presentation: "Es una presentación: la herramienta necesita un PDF. Créalo en el propio programa: PowerPoint o WPS → Archivo → Guardar como → PDF (Keynote: Archivo → Exportar a → PDF) y luego añade el PDF aquí.",
   invalid_pdf_or_img: "Selecciona un PDF o una foto (JPG, PNG, WebP, HEIC)",
   invoice_xml_no_face: "Una factura XML son solo los datos de la factura, sin una cara para imprimir. Usa el PDF o el OFD de la misma factura.",
   invalid_img:     'Por favor selecciona una imagen JPG o PNG',

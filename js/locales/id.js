@@ -62,6 +62,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Pisah hanya bekerja dengan satu PDF. Silakan hapus file yang ada terlebih dahulu.',
   single_file_only: 'Alat ini hanya bekerja dengan satu file dalam satu waktu. Silakan hapus file yang ada terlebih dahulu.',
   invalid_pdf:     'Pilih file PDF — buka aplikasi File, bukan Foto atau Kamera',
+  invalid_presentation: "Ini presentasi — alat ini memerlukan PDF. Buat di programnya sendiri: PowerPoint atau WPS → File → Simpan Sebagai → PDF (Keynote: File → Ekspor Ke → PDF), lalu tambahkan PDF di sini.",
   invalid_pdf_or_img: "Pilih PDF atau foto (JPG, PNG, WebP, HEIC)",
   invoice_xml_no_face: "Faktur XML hanya berisi data faktur, tanpa tampilan untuk dicetak. Gunakan file PDF atau OFD dari faktur yang sama.",
   invalid_img:     'Pilih gambar JPG atau PNG',

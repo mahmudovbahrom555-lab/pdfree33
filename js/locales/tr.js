@@ -61,6 +61,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Bölme işlemi aynı anda yalnızca bir PDF ile çalışır. Önce mevcut dosyayı kaldırın.',
   single_file_only: 'Bu araç aynı anda yalnızca bir dosya ile çalışır. Önce mevcut dosyayı kaldırın.',
   invalid_pdf:     'Bir PDF dosyası seçin — Fotoğraflar veya Kamera değil, Dosyalar uygulamasını açın',
+  invalid_presentation: "Bu bir sunu — araç bir PDF gerektiriyor. PDF'yi programın kendisinde oluşturun: PowerPoint veya WPS → Dosya → Farklı Kaydet → PDF (Keynote: Dosya → Dışa Aktar → PDF), sonra PDF'yi buraya ekleyin.",
   invalid_pdf_or_img: "Lütfen bir PDF veya fotoğraf seçin (JPG, PNG, WebP, HEIC)",
   invoice_xml_no_face: "XML fatura yalnızca faturanın verisidir, yazdırılacak bir görünümü yoktur. Aynı faturanın PDF veya OFD dosyasını kullanın.",
   invalid_img:     'Bir JPG veya PNG resmi seçin',
