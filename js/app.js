@@ -276,7 +276,17 @@ function goHome() {
 // File Added sent for the current attempt (the files-added listener); a tool
 // that delivers its result itself (Draw) ends the attempt with pdfree:attempt-done
 let _fileAddedThisAttempt = false;
-document.addEventListener('pdfree:attempt-done', () => { _fileAddedThisAttempt = false; });
+// The file picker opened, and closed with nothing chosen — once per attempt,
+// before a file came in. Where people open a tool and leave without a file
+// (PDF to PowerPoint: 31 from ChatGPT, 8 with a file, 2026-12-23), this tells
+// "tried and found no file it takes" from "never tried". Never a file name.
+const _pickerNoticed = new Set();
+document.addEventListener('pdfree:attempt-done', () => { _fileAddedThisAttempt = false; _pickerNoticed.clear(); });
+function _pickerNotice(name) {
+  if (_fileAddedThisAttempt || _pickerNoticed.has(name)) return;
+  _pickerNoticed.add(name);
+  trackToolNotice(currentTool, name);
+}
 
 function showTool(tool, pushHistory = true, preFiles = null) {
   if (!TOOLS[tool]) return;
@@ -290,6 +300,7 @@ function showTool(tool, pushHistory = true, preFiles = null) {
   const lt = getLocalizedTool(TOOLS[tool]);
   trackToolOpen(tool);
   _fileAddedThisAttempt = false;   // a new attempt (see the files-added listener)
+  _pickerNoticed.clear();
   // its worker's scripts into the cache while the page is idle (warmToolScripts)
   (window.requestIdleCallback ?? (f => setTimeout(f, 1500)))(() => warmToolScripts(tool));
 
@@ -427,6 +438,7 @@ function _handleSuccess({ tool, blob, desc, filename, downloadWarning, compressi
       met: target.met, step: target.step, runs: target.tried.length });
   }
   _fileAddedThisAttempt = false;   // the attempt is done: the next file starts another
+  _pickerNoticed.clear();
 
   const card = id('successCard');
   card.style.display = 'block';
@@ -912,6 +924,9 @@ function initEvents() {
   });
   // chooseFilesBtn is a <label for="fileInput"> — the browser opens the picker
   // natively without any JS. No click handler needed here.
+  // a click reaches the input however the picker is opened (the label, the zone)
+  id('fileInput').addEventListener('click', () => _pickerNotice('picker_opened'));
+  id('fileInput').addEventListener('cancel', () => _pickerNotice('picker_cancelled'));
 
   // Zone B: после первого файла
   document.addEventListener('pdfree:files-added', () => {
