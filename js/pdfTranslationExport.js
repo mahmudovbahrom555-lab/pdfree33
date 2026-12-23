@@ -7,8 +7,9 @@ import { translatePage } from './pdfTranslationCore.js';
 
 const visibleText = value => value.normalize('NFKC').replace(/\s/gu, '');
 
-function refuseLayout(page) {
-  throw Object.assign(new Error('Cannot place the translation within the source layout'), { page });
+// reason: a short code counted when no PDF can be made (never the text)
+function refuseLayout(page, reason) {
+  throw Object.assign(new Error('Cannot place the translation within the source layout'), { page, reason });
 }
 
 // A sentence wrapped onto the next line is one paragraph: translated line by
@@ -94,8 +95,8 @@ async function translationLines(original, signal) {
     // A searchable scan has hidden glyphs over a single picture. Replacing
     // those glyphs leaves the original words visible in the picture.
     const scan = _rasterCover(operations, page.view) >= .5;
-    if ((scan && !runs.length) || modes.some(mode => mode >= 3)) refuseLayout(number);
-    if (runs.some(item => item.dir === 'rtl')) refuseLayout(number);
+    if ((scan && !runs.length) || modes.some(mode => mode >= 3)) refuseLayout(number, 'hidden_text');
+    if (runs.some(item => item.dir === 'rtl')) refuseLayout(number, 'rtl_source');
 
     const lines = originalLines(items);
     // Refuse if the line reader would omit unsupported text. A line in more
@@ -106,7 +107,7 @@ async function translationLines(original, signal) {
     // TXT only (owner's 2nd-grade olympiad, ru → en, 2026-12-22).
     const sourceGlyphs = visibleText(runs.map(item => item.str).join('')).split('').sort().join('');
     const lineGlyphs = visibleText(lines.map(line => line.text).join('')).split('').sort().join('');
-    if (sourceGlyphs !== lineGlyphs) refuseLayout(number);
+    if (sourceGlyphs !== lineGlyphs) refuseLayout(number, 'unread_text');
     // A translation may run longer than its line ("Гуфи с краю," → "Goofy is on the
     // edge,"): up to the right edge of the page's text when nothing else stands to
     // its right on that baseline — boxed in at its own end, +15 % refused every
@@ -146,7 +147,9 @@ export async function exportTranslatedLayout(file, translator, { signal, onProgr
         block.lines.forEach((line, n) => {
           const text = pieces[n] ?? '';
           if (!/[\p{L}\p{N}]/u.test(line.text) || text === line.text) return;
-          if (!text.trim() || /[\r\n\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)) refuseLayout(index + 1);
+          if (!text.trim()) refuseLayout(index + 1, 'empty_line');
+          if (/[\r\n]/u.test(text)) refuseLayout(index + 1, 'line_break');
+          if (/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)) refuseLayout(index + 1, 'rtl_target');
           changes.push({ line, text: text.trim() });
         });
       }

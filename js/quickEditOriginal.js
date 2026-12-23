@@ -38,12 +38,14 @@ function inWorker(type, payload, lines) {
 // An error that belongs to one page carries it, and its line when one line is
 // the cause: Replace all leaves that line (or page) as it was and saves the
 // rest (js/processor.js)
-function pageError(message, page, line) {
-  return Object.assign(new Error(message), { page, line });
+// reason: a short code for what went wrong, never text — counted by PDF
+// translation when a translated PDF can't be made (js/pdfTranslationUI.js)
+function pageError(message, page, line, reason) {
+  return Object.assign(new Error(message), { page, line, reason });
 }
 
 function refusalError({ code, page }, line) {
-  return pageError(t(`quickedit_err_${code}`, { page }), page, line);
+  return pageError(t(`quickedit_err_${code}`, { page }), page, line, code);
 }
 
 function loadReplacementFont(path) {
@@ -102,7 +104,7 @@ export async function openOriginalPdf(file) {
   try {
     const { info } = await pdf.getMetadata();
     if (info?.IsAcroFormPresent || info?.IsXFAPresent || info?.IsSignaturesPresent) {
-      throw new Error(copyText('Preserve layout is unavailable for interactive forms or signed PDFs.', "交互式表单或已签名的 PDF 暂不支持保留原始版式。"));
+      throw Object.assign(new Error(copyText('Preserve layout is unavailable for interactive forms or signed PDFs.', "交互式表单或已签名的 PDF 暂不支持保留原始版式。")), { reason: 'form_or_signed' });
     }
     return { bytes, pdf, plans: new WeakMap() };
   } catch (error) {
@@ -124,7 +126,7 @@ export async function prepareOriginalCopy(original, lines, { allowMixed = false 
     const page = await original.pdf.getPage(pageIndex + 1);
     const [x, y] = page.view;
     if (x || y || page.rotate || page.userUnit !== 1) {
-      throw pageError(t('quickedit_err_geometry', { page: pageIndex + 1 }), pageIndex + 1);
+      throw pageError(t('quickedit_err_geometry', { page: pageIndex + 1 }), pageIndex + 1, undefined, 'geometry');
     }
     heights[pageIndex] = page.view[3];
     pages.set(pageIndex, textPieces((await page.getTextContent()).items));
@@ -206,7 +208,7 @@ export async function planOriginalCopies(prepared, copies, allowSmallerText, isC
           const piecePath = own.characters.has(point) ? path : chinese?.characters.has(point) ? CHINESE_FONT : null;
           if (!piecePath) {
             throw pageError(recipientIndex == null ? t('quickedit_missing_chars', { page })
-              : copyText(`${prefix}: the replacement font does not contain every character.`, `${prefix}：替代字体缺少部分字符。`), page, line);
+              : copyText(`${prefix}: the replacement font does not contain every character.`, `${prefix}：替代字体缺少部分字符。`), page, line, 'missing_chars');
           }
           if (pieces.at(-1)?.path === piecePath) pieces.at(-1).text += char;
           else pieces.push({ path: piecePath, text: char });
@@ -244,7 +246,7 @@ export async function planOriginalCopies(prepared, copies, allowSmallerText, isC
       if (!(scale > 0) || (scale < 0.999 && (!allowSmallerText || scale < 0.85))) {
         throw pageError(recipientIndex == null
           ? t('quickedit_line_too_long', { page })
-          : copyText(`${prefix}: the name does not fit the selected line.`, `${prefix}：姓名放不进选中的文本行。`), page, line);
+          : copyText(`${prefix}: the name does not fit the selected line.`, `${prefix}：姓名放不进选中的文本行。`), page, line, 'too_long');
       }
       for (const run of runs) {
         if (run.name) {
@@ -301,7 +303,7 @@ export async function writeOriginalCopy(prepared, changes) {
       const expected = expectedRows.map(row => row.text).filter(Boolean).sort();
       const actual = rowsOf(after).map(row => row.text).filter(Boolean).sort();
       if (actual.length !== expected.length || actual.some((value, index) => value !== expected[index])) {
-        throw pageError(t('quickedit_err_verify', { page: pageIndex + 1 }), pageIndex + 1);
+        throw pageError(t('quickedit_err_verify', { page: pageIndex + 1 }), pageIndex + 1, undefined, 'verify');
       }
     }
   } finally {
