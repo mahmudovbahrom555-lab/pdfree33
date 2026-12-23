@@ -38,7 +38,7 @@ import { BULLET_RE, NUMBERED_RE, LETTERED_RE, BOLD_FONT_NAME_RE, MONEY_TOKEN_RE,
          _visualRTLToLogical, rtlItemsAreVisual, toArabicBaseLetters, toUnifiedIdeographs, joinTouchingItems, _splitCrossColumnLines, _isCjk,
          lineRuns, joinSpacedItems, spacedText,
          lineStartMargins, startsIndentedParagraph, linePitch, ocrLinePitch, startsSpacedParagraph, startsAfterHardBreak, localLineEdges, numberedSectionHeads,
-         lineEndsParagraph, lineRunsToEdge, endsSentence, continuesWrappedHeading, isContentsEntry } from './textLayoutUtils.js';
+         lineEndsParagraph, lineRunsToEdge, wrapsBeforeNextWord, endsSentence, continuesWrappedHeading, isContentsEntry } from './textLayoutUtils.js';
 import { _p2mdExtractText, _p2mdRender, _detectPageImages, browserCanvasFactory } from './pdf2mdCore.js';
 import { _p2wBuildPageData, uprightMatrix, uprightBox } from './pdf2readCore.js';
 import { taggedHeadingLevel } from './pdf2wordHeadings.js';
@@ -6854,6 +6854,15 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
             // quartile, as for OCR: half the gaps of short paragraphs are paragraph
             // gaps). After a short line — a form's "Name: …", a reference's last
             // line — the 2 em rule stands. At single spacing nothing changes.
+            // Text aligned left has no end margin to run to: there a line whose
+            // next first word would not have fitted counts as wrapped too
+            // (wrapsBeforeNextWord — 37 paragraphs for 8 before, 2026-12-22) —
+            // against the page's column edge, not a local one (form lines of one
+            // length, "Sore throat: presence-1 or absence-0", share an end and ran
+            // together), not after a sentence's end (a reference, a quote), and only
+            // into a line that goes on in lower case: a block of such lines alone
+            // has its own longest line for an edge, and each next "Respiratory
+            // distress: …" would not have fitted after the one before.
             const localEdge = lineEdges.get(lastLn);
             // A narrower text block can wrap well before the page's main edge.
             // Use its own edge only when spacing and text both indicate a continuation.
@@ -6863,7 +6872,7 @@ export async function _p2wBuildParagraphs(pdfDoc, pageData, median, repeatTextSe
               && lineRunsToEdge(lastLn, margins, localEdge);
             const breakGap = ocrPitch !== undefined && lastLn.items.some(i => i.ocr)
               ? ocrPitch * 1.3
-              : lineRunsToEdge(lastLn, margins) || followsLocalWrap
+              : lineRunsToEdge(lastLn, margins) || followsLocalWrap || (wrapsBeforeNextWord(lastLn, ln, margins) && !endsSentence(lastText) && /^\p{Ll}/u.test(lnRawText))
                 ? Math.max(mergeThreshold, (ocrPitch ?? 0) * 1.3) : mergeThreshold;
 
             // a heading too long for its column wraps: its lines stay one heading

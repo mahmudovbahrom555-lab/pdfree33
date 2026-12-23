@@ -10,7 +10,7 @@
 import { strict as assert } from 'assert';
 import { joinSpacedItems, joinSplitNumbers, restoreDroppedSpaces, restoreGlyphOrder, joinHyphenatedLineEnd, rtlItemsAreVisual, reorderVisualRtlLine, _visualRTLToLogical,
   lineStartMargins, startsIndentedParagraph, linePitch, ocrLinePitch, startsSpacedParagraph,
-  continuesWrappedHeading, startsAfterHardBreak, localLineEdges, lineRuns, textLayerLooksBroken, toUnifiedIdeographs, joinTouchingItems, dropCjkGapSpaces, isContentsEntry, dropOverprintedText, markLetterSpacing, spacedText, isNumberedSectionLine, numberedSectionHeads } from '../js/textLayoutUtils.js';
+  continuesWrappedHeading, startsAfterHardBreak, wrapsBeforeNextWord, localLineEdges, lineRuns, textLayerLooksBroken, toUnifiedIdeographs, joinTouchingItems, dropCjkGapSpaces, isContentsEntry, dropOverprintedText, markLetterSpacing, spacedText, isNumberedSectionLine, numberedSectionHeads } from '../js/textLayoutUtils.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -874,6 +874,16 @@ test('a line short by less than the next word and 2 em stays in the paragraph (r
   const m = lineStartMargins(column);
   // 50 pt of room, next word "considerations" ~14 × 5 pt = 70 pt: it could not fit
   assert.equal(startsAfterHardBreak(bl(700, 'ragged right text ends a bit early here because the next word', 56, 434), bl(687, 'considerations follow on this line', 56, 170), m), false);
+});
+
+test('a ragged-right line the next word could not have fitted after was wrapped (double spacing aligned left)', () => {
+  const m = lineStartMargins(column);
+  // 50 pt of room, "considerations" ~70 pt: wrapped
+  assert.equal(wrapsBeforeNextWord(bl(700, 'ragged right text ends a bit early here because the next word', 56, 434), bl(687, 'considerations follow on this line', 56, 170), m), true);
+  // a form's short line: the next word would have fitted many times over
+  assert.equal(wrapsBeforeNextWord(bl(700, 'Last Name: ____________', 56, 120), bl(687, 'First Name: ____________', 56, 124), m), false);
+  // a centred line is not body text: no answer either way
+  assert.equal(wrapsBeforeNextWord(bl(700, 'Centred Title', 140, 60), bl(687, 'Subtitle', 150, 40), m), false);
 });
 
 test('a centred line and a narrow cell (< 10 em) are left alone', () => {
