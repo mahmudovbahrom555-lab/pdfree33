@@ -64,6 +64,7 @@ window.PDFREE_LOCALE = {
   download_toast:      '📥 {filename} ডাউনলোড হচ্ছে…',
   single_file_only:    'এই টুলটি একবারে শুধুমাত্র একটি ফাইল প্রক্রিয়া করে। অনুগ্রহ করে প্রথমে বর্তমান ফাইলটি সরিয়ে ফেলুন।',
   invalid_pdf:         'অনুগ্রহ করে একটি PDF ফাইল নির্বাচন করুন — আপনার ফাইলস অ্যাপ খুলুন, ছবি বা ক্যামেরা নয়',
+  invalid_presentation: "এটি একটি প্রেজেন্টেশন — টুলটির একটি PDF দরকার। প্রোগ্রামেই তৈরি করুন: PowerPoint বা WPS → File → Save As → PDF (Keynote: File → Export To → PDF), তারপর PDF এখানে যোগ করুন।",
   drop_mobile_hint:    'আপনার ফাইলস অ্যাপ খুলুন এবং একটি PDF নির্বাচন করুন — ছবি বা ক্যামেরা নয়',
   not_valid_pdf:       '⚠️ "{name}" একটি বৈধ PDF ফাইল নয়',
 

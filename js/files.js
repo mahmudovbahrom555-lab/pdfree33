@@ -5,7 +5,7 @@
 //  files.js — File management: add, remove, render, reorder
 // ============================================================
 
-import { sniffFileType, esc, fmtSize, id, hide, isFileAccepted, isMergeImage } from './utils.js';
+import { sniffFileType, esc, fmtSize, id, hide, isFileAccepted, isMergeImage, isPresentationFile } from './utils.js';
 import { showToast, acceptsPhotos } from './ui.js';
 import { ACCEPTED_MIME, TOOLS, getLocalizedTool } from './config.js';
 import { t, tp } from './i18n.js';
@@ -438,7 +438,7 @@ async function _addByContent(files) {
   if (!refused.length) return;
   trackFileRejected(tool, refused.map(f => f.name));
   if (tool === 'jpg2pdf' && pdfs.length === refused.length) _offerPdfTool(pdfs);
-  else showToast(_invalidMessage(refused), 5000);
+  else showToast(_invalidMessage(refused), refused.some(isPresentationFile) ? 10000 : 5000);
 }
 
 // A PDF dropped on JPG to PDF: 38 people in 90 days (File Rejected, .pdf on
@@ -459,6 +459,7 @@ function _offerPdfTool(pdfs) {
 }
 
 function _invalidMessage(files) {
+  if (files.some(isPresentationFile)) return t('invalid_presentation');
   // a format the picker shows but the tool doesn't read yet (config pickerAlso)
   const also = (TOOLS[_currentTool]?.pickerAlso || '').split(',').filter(Boolean);
   if (also.length && files.some(f => also.some(ext => (f?.name || '').toLowerCase().endsWith(ext)))) return t('invoice_xml_no_face');
@@ -491,7 +492,7 @@ export function markUnreadable(name) {
 export function replaceFile(index, file) {
   if (_locked || !file || !selectedFiles[index]) return;
   if (!isFileAccepted(file, _currentAccept, ACCEPTED_MIME)) {
-    showToast(_invalidMessage([file]), 5000);
+    showToast(_invalidMessage([file]), isPresentationFile(file) ? 10000 : 5000);
     return;
   }
   selectedFiles.splice(index, 1, file);

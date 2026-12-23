@@ -62,6 +62,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Split funktioniert nur mit einer PDF. Bitte zuerst die aktuelle Datei entfernen.',
   single_file_only: 'Dieses Tool funktioniert nur mit einer Datei gleichzeitig. Bitte zuerst die aktuelle Datei entfernen.',
   invalid_pdf:     'Bitte eine PDF-Datei auswählen — Dateien-App öffnen, nicht Fotos oder Kamera',
+  invalid_presentation: "Das ist eine Präsentation — das Werkzeug braucht ein PDF. Erstellen Sie es im Programm selbst: PowerPoint oder WPS → Datei → Speichern unter → PDF (Keynote: Ablage → Exportieren → PDF), dann fügen Sie das PDF hier hinzu.",
   invalid_pdf_or_img: "Bitte wählen Sie ein PDF oder ein Foto (JPG, PNG, WebP, HEIC)",
   invoice_xml_no_face: "Eine XML-Rechnung enthält nur die Daten der Rechnung, kein druckbares Bild. Bitte verwenden Sie die PDF- oder OFD-Datei derselben Rechnung.",
   invalid_img:     'Bitte ein JPG- oder PNG-Bild auswählen',

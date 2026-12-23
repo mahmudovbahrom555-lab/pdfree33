@@ -63,6 +63,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  '분할은 PDF 하나만 지원합니다. 현재 파일을 먼저 제거해 주세요.',
   single_file_only: '이 도구는 한 번에 하나의 파일만 지원합니다. 현재 파일을 먼저 제거해 주세요.',
   invalid_pdf:     'PDF 파일을 선택해 주세요 — 사진이나 카메라가 아닌 파일 앱을 열어 주세요',
+  invalid_presentation: "프레젠테이션 파일입니다. 이 도구에는 PDF가 필요합니다. 프로그램에서 직접 만드세요: PowerPoint 또는 WPS → 파일 → 다른 이름으로 저장 → PDF (Keynote: 파일 → 다음으로 내보내기 → PDF). 그런 다음 여기에 PDF를 추가하세요.",
   invalid_pdf_or_img: "PDF 또는 사진(JPG, PNG, WebP, HEIC)을 선택하세요",
   invoice_xml_no_face: "XML 인보이스는 데이터만 있고 인쇄할 면이 없습니다. 같은 인보이스의 PDF 또는 OFD 파일을 사용하세요.",
   invalid_img:     'JPG 또는 PNG 이미지를 선택해 주세요',

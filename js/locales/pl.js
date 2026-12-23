@@ -61,6 +61,7 @@ window.PDFREE_LOCALE = {
   split_one_only:  'Dzielenie działa tylko na jednym pliku PDF naraz. Usuń najpierw bieżący plik.',
   single_file_only: 'To narzędzie działa tylko na jednym pliku naraz. Usuń najpierw bieżący plik.',
   invalid_pdf:     'Wybierz plik PDF — otwórz aplikację Pliki, nie Zdjęcia ani Aparat',
+  invalid_presentation: "To jest prezentacja — narzędzie potrzebuje pliku PDF. Utwórz go w samym programie: PowerPoint lub WPS → Plik → Zapisz jako → PDF (Keynote: Plik → Eksportuj do → PDF), a potem dodaj tutaj PDF.",
   invalid_pdf_or_img: "Wybierz plik PDF lub zdjęcie (JPG, PNG, WebP, HEIC)",
   invoice_xml_no_face: "Faktura XML to tylko dane faktury, bez widoku do druku. Użyj pliku PDF lub OFD tej samej faktury.",
   invalid_img:     'Wybierz obraz JPG lub PNG',

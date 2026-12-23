@@ -64,6 +64,7 @@ window.PDFREE_LOCALE = {
   download_toast:      '📥 در حال دانلود {filename}…',
   single_file_only:    'این ابزار هر بار فقط یک فایل را پردازش می‌کند. لطفاً ابتدا فایل فعلی را حذف کنید.',
   invalid_pdf:         'لطفاً یک فایل PDF انتخاب کنید — برنامه فایل‌ها را باز کنید، نه عکس‌ها یا دوربین',
+  invalid_presentation: "این یک ارائه است — این ابزار به PDF نیاز دارد. آن را در خود برنامه بسازید: PowerPoint یا WPS ← File ← Save As ← PDF (Keynote: File ← Export To ← PDF)، سپس PDF را اینجا اضافه کنید.",
   drop_mobile_hint:    'برنامه فایل‌ها را باز کنید و یک PDF انتخاب کنید — نه عکس‌ها یا دوربین',
   not_valid_pdf:       '⚠️ «{name}» یک فایل PDF معتبر نیست',
 

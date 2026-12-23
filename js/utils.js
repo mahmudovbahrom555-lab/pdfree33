@@ -197,6 +197,14 @@ export function startWatchdog(onTimeout, ms, doc = globalThis.document) {
 // Images → PDF's own conversion (2026-11-18: 4 people a day brought a .jpg to
 // Merge and were turned away). TIFF stays Images → PDF's own: it has a
 // decoding path of its own there.
+// A presentation (PowerPoint, Keynote, OpenDocument): no tool reads it yet —
+// dropping one gets a hint to export it to PDF first (22 dropped in 90 days,
+// mostly on Merge, 2026-12-23), not the "choose a PDF, not Photos" message.
+export function isPresentationFile(file) {
+  return /\.(pptx?|pps[xm]?|pptm|key|odp)$/i.test(file?.name || '')
+    || /presentation|powerpoint/i.test(file?.type || '');
+}
+
 export function isMergeImage(file) {
   return /^image\/(?:jpeg|png|webp|heic|heif)$/i.test(file.type || '') || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name || '');
 }

@@ -64,6 +64,7 @@ window.PDFREE_LOCALE = {
   download_toast:      '📥 {filename} ڈاؤن لوڈ ہو رہی ہے…',
   single_file_only:    'یہ ٹول ایک وقت میں صرف ایک فائل پر کارروائی کرتا ہے۔ براہ کرم پہلے موجودہ فائل کو ہٹا دیں۔',
   invalid_pdf:         'براہ کرم ایک PDF فائل منتخب کریں — اپنی فائلز ایپ کھولیں، تصاویر یا کیمرہ نہیں',
+  invalid_presentation: "یہ ایک پریزنٹیشن ہے — اس ٹول کو PDF درکار ہے۔ اسے پروگرام ہی میں بنائیں: PowerPoint یا WPS ← File ← Save As ← PDF (Keynote: File ← Export To ← PDF)، پھر PDF یہاں شامل کریں۔",
   drop_mobile_hint:    'اپنی فائلز ایپ کھولیں اور ایک PDF منتخب کریں — تصاویر یا کیمرہ نہیں',
   not_valid_pdf:       '⚠️ "{name}" ایک درست PDF فائل نہیں ہے',
 
