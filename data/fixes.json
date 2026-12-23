@@ -21,10 +21,10 @@
    "id": "TR-CJK",
    "tool": "translate",
    "status": "fixed",
-   "date": "2026-12-22",
-   "verified": "2026-12-22, the translation browser test on pdfree.io: a Russian worksheet into Chinese with a stand-in translator",
+   "date": "2026-12-23",
+   "verified": "2026-12-23, a Russian worksheet's real Chinese translation from Chrome, laid out through pdfree.io",
    "title": "A translation into Chinese or Japanese gave no PDF",
-   "summary": "The translation was laid over the original lines word by word, split at spaces — and Chinese and Japanese have none, so a whole paragraph went onto one line, did not fit, and the PDF was refused. Words are now found the way the browser splits these languages, and a line never starts with a closing mark such as 、 or 。."
+   "summary": "The translation was laid over the original lines word by word, split at spaces — and Chinese and Japanese have none, so a whole paragraph went onto one line and the PDF was refused. That fix (22 December) was not enough with Chrome's real translation: it keeps names in Latin letters, so a line could end \"John。\" with no Chinese character and was written in a font without 。, and a digit among Chinese characters came back as another character. Each piece of a line is now written in a font that has it, and a line never starts with a closing mark such as 、 or 。."
   },
   {
    "id": "TR-RTL",
