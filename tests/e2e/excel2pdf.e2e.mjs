@@ -47,7 +47,15 @@ async function convert(file, { context = {}, before } = {}) {
       for (let i = 1; i <= doc.numPages; i++) {
         const p = await doc.getPage(i);
         const { width, height } = p.getViewport({ scale: 1 });
-        out.push({ text: (await p.getTextContent()).items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim(), width, height });
+        // dark pixels to the right of x = 150 pt, 90–135 pt from the top
+        // (a note below a two-column table: drawn there, or cut at column B)
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        await p.render({ canvasContext: canvas.getContext('2d'), viewport: p.getViewport({ scale: 1 }) }).promise;
+        const px = canvas.getContext('2d').getImageData(150, 90, Math.max(1, width - 190), 45).data;
+        let inkRight = 0;
+        for (let k = 0; k < px.length; k += 4) if (px[k] < 128) inkRight++;
+        out.push({ text: (await p.getTextContent()).items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim(), width, height, inkRight });
       }
       return out;
     }, bytes.toString('base64'));
@@ -87,6 +95,19 @@ try {
   await test('a CSV with a BOM and semicolons: the cells apart, a quoted ";" kept', async () => {
     const { pages } = await convert('prices-semicolon.csv');
     for (const s of ['Artikel', 'Preis', 'Tee', '3,50', 'grün; lose', 'Kaffee']) assert(pages[0].text.includes(s), `missing "${s}": ${pages[0].text}`);
+  });
+
+  await test('a note under a short table runs on past its last column, nothing said cut', async () => {
+    const { pages, desc } = await convert('note-past-table.xlsx');
+    assert(pages[0].text.includes('re-invested into the service'), pages[0].text);
+    // drawn past column B: the text itself, not only the text layer
+    assert(pages[0].inkRight > 50, `ink right of the table: ${pages[0].inkRight}`);
+    assert(!/cut at the cell/.test(desc), desc);
+  });
+
+  await test('a label cut at its cell edge by the number beside it is said with the result', async () => {
+    const { desc } = await convert('cut-cell.xlsx');
+    assert(/cut at the cell/.test(desc), desc);
   });
 
   await test('Letter and portrait chosen by hand are kept', async () => {

@@ -108,6 +108,7 @@ window.PDFREE_LOCALE = {
   x2p_left_pictures: "Afbeeldingen en grafieken staan nog niet in de pdf.",
   x2p_left_formula: "Sommige formules hebben geen opgeslagen resultaat in het bestand, dus die cellen zijn leeg — open en sla het bestand op in Excel om de waarden te behouden.",
   x2p_left_chars: "Sommige tekens staan niet in onze lettertypen en worden als „?” getoond.",
+  x2p_left_clipped: "Een deel van de tekst paste niet in de cel en is aan de rand afgesneden — maak die kolommen in het bestand breder om alles te tonen.",
   hero_multi_sheet_label: "{n} spreadsheets",
   imagec_result: "Geconverteerde afbeeldingen: {count} · {format} · {size}",
   imagec_decode: "Kan {name} niet openen. Probeer een andere kopie.",

@@ -108,6 +108,7 @@ window.PDFREE_LOCALE = {
   x2p_left_pictures: "Obrazów i wykresów jeszcze nie ma w PDF.",
   x2p_left_formula: "Niektóre formuły nie mają zapisanego wyniku w pliku, więc te komórki są puste — otwórz i zapisz plik w Excelu, aby zachować wartości.",
   x2p_left_chars: "Niektórych znaków nie ma w naszych czcionkach i są pokazane jako „?”.",
+  x2p_left_clipped: "Część tekstu nie zmieściła się w komórce i jest ucięta na jej krawędzi — poszerz te kolumny w pliku, aby pokazać całość.",
   hero_multi_sheet_label: "Arkusze: {n}",
   imagec_result: "Przekonwertowane obrazy: {count} · {format} · {size}",
   imagec_decode: "Nie można otworzyć {name}. Spróbuj innej kopii.",

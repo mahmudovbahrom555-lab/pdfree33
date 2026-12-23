@@ -110,6 +110,7 @@ window.PDFREE_LOCALE = {
   x2p_left_pictures: "그림과 차트는 아직 PDF에 포함되지 않습니다.",
   x2p_left_formula: "일부 수식은 파일에 결과가 저장되어 있지 않아 해당 셀이 비어 있습니다. 값을 유지하려면 Excel에서 파일을 열어 저장하세요.",
   x2p_left_chars: "일부 문자는 글꼴에 없어 “?”로 표시됩니다.",
+  x2p_left_clipped: "일부 텍스트가 셀에 맞지 않아 셀 가장자리에서 잘렸습니다. 모두 보이려면 파일에서 해당 열의 너비를 넓히세요.",
   hero_multi_sheet_label: "표 {n}개",
   imagec_result: "변환한 이미지 {count}장 · {format} · {size}",
   imagec_decode: "{name}을(를) 열 수 없습니다. 다른 복사본을 사용해 보세요.",

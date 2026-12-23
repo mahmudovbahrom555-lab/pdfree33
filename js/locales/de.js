@@ -109,6 +109,7 @@ window.PDFREE_LOCALE = {
   x2p_left_pictures: "Bilder und Diagramme sind noch nicht im PDF.",
   x2p_left_formula: "Einige Formeln haben kein gespeichertes Ergebnis in der Datei, diese Zellen bleiben leer – öffnen und speichern Sie die Datei in Excel, um die Werte zu behalten.",
   x2p_left_chars: "Einige Zeichen sind nicht in unseren Schriften und werden als „?“ angezeigt.",
+  x2p_left_clipped: "Ein Teil des Textes passte nicht in seine Zelle und wird am Zellrand abgeschnitten – verbreitern Sie diese Spalten in der Datei, um alles zu zeigen.",
   hero_multi_sheet_label: "{n} Tabellen",
   imagec_result: "Konvertierte Bilder: {count} · {format} · {size}",
   imagec_decode: "{name} konnte nicht geöffnet werden. Probiere eine andere Kopie.",

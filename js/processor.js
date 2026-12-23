@@ -720,7 +720,7 @@ async function _runExcel2Pdf(files, { paper, orientation, fit }, signal) {
   setFilesLocked(false);
   hideCancelBtn();
   setProgress(100, t('prog_done'));
-  const said = { pictures_skipped: 'x2p_left_pictures', formula_no_result: 'x2p_left_formula', chars_missing: 'x2p_left_chars' };
+  const said = { pictures_skipped: 'x2p_left_pictures', formula_no_result: 'x2p_left_formula', chars_missing: 'x2p_left_chars', text_clipped: 'x2p_left_clipped' };
   const desc = [fmtSize(blob.size), ...[...notes].filter(code => said[code]).map(code => t(said[code]))].join(' · ');
   document.dispatchEvent(new CustomEvent('pdfree:success', {
     detail: { tool, blob, desc, filename, mode: `${paper};${orientation};${fit}`, pages: pagesTotal },

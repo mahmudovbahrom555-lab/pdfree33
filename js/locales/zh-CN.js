@@ -111,6 +111,7 @@ window.PDFREE_LOCALE = {
   x2p_left_pictures: "图片和图表暂不会出现在 PDF 中。",
   x2p_left_formula: "部分公式在文件中没有保存结果，这些单元格为空——请在 Excel 中打开并保存文件以保留其数值。",
   x2p_left_chars: "部分字符不在我们的字体中，显示为“?”。",
+  x2p_left_clipped: "部分文字超出单元格，在单元格边缘被截断——请在文件中加宽这些列以完整显示。",
   hero_multi_sheet_label: "{n} 个表格",
   imagec_result: "已转换 {count} 张图片 · {format} · {size}",
   imagec_decode: "无法打开 {name}。请尝试另一个副本。",

@@ -49,6 +49,9 @@ async function draw({ sheets, options }, progress) {
     return fonts.get(path);
   };
   const left = new Set();
+  // how the text fitted: cells drawn, made smaller to fit, still cut at the
+  // cell's edge (the quality loop's measure, and a notice when any is cut)
+  const fit = { cells: 0, shrunk: 0, clipped: 0, minPt: Infinity };
   // a text in pieces, each in a font that has its characters
   async function pieces(text, style) {
     const latin = await font(latinPath(style));
@@ -64,6 +67,29 @@ async function draw({ sheets, options }, progress) {
     return out;
   }
   const widthOf = (parts, size) => parts.reduce((sum, part) => sum + part.font.widthOfTextAtSize(part.text, size), 0);
+
+  // A row the file gives no height grows to its wrapped text, as Excel sizes
+  // it when shown: every wrapped cell of a survey table at 15 pt showed one
+  // line of three, cut (dev corpus, 2026-12-24). A height the author set stays.
+  // In the sheet's own points — the page scale shrinks everything alike.
+  for (const sheet of sheets) {
+    const spans = new Map(sheet.merges.map(m => [`${m.top},${m.left}`, m]));
+    for (const [r, row] of sheet.grid.entries()) {
+      if (!sheet.autoRows?.[r]) continue;
+      for (const [c, cell] of row.entries()) {
+        if (!cell?.text || !(cell.wrap || cell.text.includes('\n'))) continue;
+        const merge = spans.get(`${r},${c}`);
+        if (merge && merge.bottom > merge.top) continue;   // a tall merge has its own room
+        const width = merge ? sheet.cols.slice(c, merge.right + 1).reduce((a, w) => a + w, 0) : sheet.cols[c];
+        const lines = await wrap(cell.text, cell, cell.size, cell.wrap ? width - 2 * PAD : Infinity);
+        sheet.rows[r] = Math.max(sheet.rows[r], lines.length * cell.size * 1.2 + 2 * PAD);
+      }
+    }
+    sheet.planned = planPages(sheet.cols, sheet.rows, {
+      paper: options.paper, orientation: options.orientation === 'auto' ? sheet.orientation : options.orientation,
+      fit: options.fit, header: sheet.header, bodyPt: sheet.bodyPt, fitToWidth: sheet.fitToWidth, margins: sheet.margins || undefined,
+    });
+  }
 
   const total = sheets.reduce((n, sheet) => n + sheet.planned.pages.length, 0);
   let done = 0;
@@ -104,7 +130,7 @@ async function draw({ sheets, options }, progress) {
       for (const v of visible) if (v.cell.fill) {
         page.drawRectangle({ x: v.x, y: v.bottom, width: v.right - v.x, height: v.top - v.bottom, color: PDFLib.rgb(...v.cell.fill) });
       }
-      for (const v of visible) if (v.cell.text) await text(page, v, s, sheet, colIds, xs);
+      for (const v of visible) if (v.cell.text) await text(page, v, s, sheet, colIds, xs, pageW - planned.margins.right);
       for (const v of visible) {
         const { lines } = v.cell;
         const line = (side, from, to) => side && page.drawLine({ start: from, end: to, thickness: side.width * s, color: PDFLib.rgb(...side.color) });
@@ -127,17 +153,24 @@ async function draw({ sheets, options }, progress) {
 
   // a cell's text: aligned, wrapped when the cell says so, clipped to its box —
   // a left-aligned line runs on over empty cells to its right, as in Excel
-  async function text(page, v, s, sheet, colIds, xs) {
+  async function text(page, v, s, sheet, colIds, xs, pageRight) {
     const { cell } = v;
     let size = cell.size * s;
     const parts = await pieces(cell.text.replace(/\r\n?/g, '\n'), cell);
     const pad = PAD * s;
     let right = v.right;
     if (!cell.wrap && cell.align !== 'right' && cell.align !== 'center') {
+      let open = true;
       for (const c of colIds.slice(colIds.indexOf(v.c) + 1)) {
-        if (sheet.grid[v.r]?.[c]?.text || widthOf(parts, size) <= right - v.x - 2 * pad) break;
+        if (widthOf(parts, size) <= right - v.x - 2 * pad) break;
+        if (sheet.grid[v.r]?.[c]?.text) { open = false; break; }
         right = xs.get(c) + sheet.cols[c] * s;
       }
+      // past the table's last column the page is empty: a note below a table
+      // ("Each year any surplus through the car parking account…") runs on to
+      // the right margin, as Excel and LibreOffice print it — it was cut at
+      // the last column (dev corpus, 2026-12-24)
+      if (open && widthOf(parts, size) > right - v.x - 2 * pad) right = Math.max(right, pageRight);
     }
     const room = right - v.x - 2 * pad;
     // A text a little too wide for its box is made smaller before anything is
@@ -145,13 +178,17 @@ async function draw({ sheets, options }, progress) {
     // column that shows "Item 100" in Excel cut it to "Item 1" here — down to
     // 82 % (Calibri's width against Arial's); a number (Excel would show ####)
     // down to 70 %
+    fit.cells++;
     if (!cell.wrap && widthOf(parts, size) > room) {
       size = Math.max(size * (cell.align === 'right' ? 0.7 : 0.82), size * room / widthOf(parts, size));
+      fit.shrunk++;
     }
+    fit.minPt = Math.min(fit.minPt, size);
     const rows = cell.wrap || cell.text.includes('\n') ? await wrap(cell.text, cell, size, cell.wrap ? room : Infinity) : [parts];
     const lineH = size * 1.2;
     const blockH = rows.length * lineH;
     const height = v.top - v.bottom;
+    if (rows.some(line => widthOf(line, size) > room + 0.5) || blockH > height + size * 0.3) fit.clipped++;
     let baseline = cell.valign === 'top' ? v.top - pad - size * 0.85
       : cell.valign === 'middle' || cell.valign === 'center' ? v.bottom + (height + blockH) / 2 - size * 0.85
         : v.bottom + pad + size * 0.25 + (rows.length - 1) * lineH;
@@ -204,7 +241,8 @@ async function draw({ sheets, options }, progress) {
       output.destroy();
     }
   }
-  return { bytes, left: [...left], pages: total };
+  if (fit.clipped) left.add('text_clipped');
+  return { bytes, left: [...left], pages: total, fit: { ...fit, minPt: Number.isFinite(fit.minPt) ? Math.round(fit.minPt * 10) / 10 : null } };
 }
 
 function range(start, end) {
@@ -214,15 +252,9 @@ function range(start, end) {
 self.onmessage = async ({ data }) => {
   try {
     await ready;
-    for (const sheet of data.sheets) {
-      sheet.planned = planPages(sheet.cols, sheet.rows, {
-        paper: data.options.paper, orientation: data.options.orientation === 'auto' ? sheet.orientation : data.options.orientation,
-        fit: data.options.fit, header: sheet.header, bodyPt: sheet.bodyPt, fitToWidth: sheet.fitToWidth, margins: sheet.margins || undefined,
-      });
-    }
     const result = await draw(data, (page, count) => self.postMessage({ type: 'progress', page, count }));
     const buffer = result.bytes.byteOffset || result.bytes.byteLength !== result.bytes.buffer.byteLength ? result.bytes.slice().buffer : result.bytes.buffer;
-    self.postMessage({ type: 'done', bytes: buffer, left: result.left, pages: result.pages }, [buffer]);
+    self.postMessage({ type: 'done', bytes: buffer, left: result.left, pages: result.pages, fit: result.fit }, [buffer]);
   } catch (error) {
     self.postMessage({ type: 'error', message: String(error?.message || error) });
   }

@@ -109,6 +109,7 @@ window.PDFREE_LOCALE = {
   x2p_left_pictures: "Gambar dan grafik belum masuk ke PDF.",
   x2p_left_formula: "Beberapa rumus tidak punya hasil tersimpan di file, jadi sel tersebut kosong — buka dan simpan file di Excel agar nilainya tetap ada.",
   x2p_left_chars: "Beberapa karakter tidak ada di font kami dan ditampilkan sebagai “?”.",
+  x2p_left_clipped: "Sebagian teks tidak muat di selnya dan terpotong di tepi sel — lebarkan kolom tersebut di file agar semuanya tampil.",
   hero_multi_sheet_label: "{n} spreadsheet",
   imagec_result: "Gambar dikonversi: {count} · {format} · {size}",
   imagec_decode: "Tidak dapat membuka {name}. Coba salinan lain.",

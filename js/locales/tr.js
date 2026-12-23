@@ -108,6 +108,7 @@ window.PDFREE_LOCALE = {
   x2p_left_pictures: "Resimler ve grafikler henüz PDF'e eklenmiyor.",
   x2p_left_formula: "Bazı formüllerin dosyada kayıtlı sonucu yok, bu yüzden o hücreler boş — değerleri korumak için dosyayı Excel'de açıp kaydedin.",
   x2p_left_chars: "Bazı karakterler yazı tiplerimizde yok ve “?” olarak gösteriliyor.",
+  x2p_left_clipped: "Metnin bir kısmı hücresine sığmadı ve hücre kenarında kesildi — tamamını göstermek için dosyada bu sütunları genişletin.",
   hero_multi_sheet_label: "{n} tablo",
   imagec_result: "Dönüştürülen görsel: {count} · {format} · {size}",
   imagec_decode: "{name} açılamadı. Başka bir kopya deneyin.",
