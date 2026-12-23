@@ -186,27 +186,42 @@ export async function planOriginalCopies(prepared, copies, allowSmallerText, isC
         const style = part.name && appearance;
         const family = style?.family || source.font.match(/^Liberation(Sans|Serif|Mono)-/)[1];
         const weight = style ? (style.bold ? 'Bold' : '') + (style.italic ? 'Italic' : '') : null;
-        let path = `./vendor/liberation-fonts/${style ? `Liberation${family}-${weight || 'Regular'}.ttf` : source.font}`;
+        const path = `./vendor/liberation-fonts/${style ? `Liberation${family}-${weight || 'Regular'}.ttf` : source.font}`;
         const size = style?.size ?? line.size;
         if (line.placed && (line.y + size > line.pageHeight - 4 || line.y - size * 0.35 < 4)) {
           throw new Error(copyText(`${prefix}: the field is too close to the page edge for this font size.`, `${prefix}：当前字号下，字段离页边太近。`));
         }
-        const points = Array.from(part.text, char => char.codePointAt(0));
-        let selected = await loadFont(path);
-        if (points.some(point => !selected.characters.has(point)) && /\p{Script=Han}/u.test(part.text)) {
-          if (style?.bold || style?.italic) throw new Error(copyText(`${prefix}: the Chinese fallback supports regular text only.`, `${prefix}：中文替代字体仅支持常规字形。`));
-          path = CHINESE_FONT;
-          selected = await loadFont(path);
+        const own = await loadFont(path);
+        const chinese = Array.from(part.text).some(char => !own.characters.has(char.codePointAt(0))) ? await loadFont(CHINESE_FONT) : null;
+        // Each character in the text's own font when it has it, else in the Chinese
+        // font — piece by piece, not the whole text in one: a translated line can
+        // end "John。" (no Chinese character, so the Latin font was kept and lacked
+        // 。), and fontkit lays a digit inside Chinese text out as another glyph —
+        // "4" drawn with a gap after it and read back as 盬 (the owner's olympiad,
+        // ru → zh through Chrome's model, 2026-12-23). Latin letters and digits
+        // keep the text's own font; Chinese characters and punctuation take Noto.
+        const pieces = [];
+        for (const char of part.text) {
+          const point = char.codePointAt(0);
+          const piecePath = own.characters.has(point) ? path : chinese?.characters.has(point) ? CHINESE_FONT : null;
+          if (!piecePath) {
+            throw pageError(recipientIndex == null ? t('quickedit_missing_chars', { page })
+              : copyText(`${prefix}: the replacement font does not contain every character.`, `${prefix}：替代字体缺少部分字符。`), page, line);
+          }
+          if (pieces.at(-1)?.path === piecePath) pieces.at(-1).text += char;
+          else pieces.push({ path: piecePath, text: char });
         }
-        if (points.some(point => !selected.characters.has(point))) {
-          throw pageError(recipientIndex == null ? t('quickedit_missing_chars', { page })
-            : copyText(`${prefix}: the replacement font does not contain every character.`, `${prefix}：替代字体缺少部分字符。`), page, line);
+        if ((style?.bold || style?.italic) && pieces.some(piece => piece.path === CHINESE_FONT)) {
+          throw new Error(copyText(`${prefix}: the Chinese fallback supports regular text only.`, `${prefix}：中文替代字体仅支持常规字形。`));
         }
-        const width = selected.font.widthOfTextAtSize(part.text, size);
-        // PDF viewers use the default Thin face of the embedded variable CJK font.
-        // Keep body strokes legible and distinguish headings for translated pages.
-        const cjkStroke = readableCjk && path === CHINESE_FONT ? (/Bold/.test(source.font) ? .025 : .012) : 0;
-        runs.push({ ...part, path, size, width, cjkStroke, color: style?.color ?? source.color });
+        for (const piece of pieces) {
+          const { font } = piece.path === CHINESE_FONT ? chinese : own;
+          // PDF viewers use the default Thin face of the embedded variable CJK font.
+          // Keep body strokes legible and distinguish headings for translated pages.
+          const cjkStroke = readableCjk && piece.path === CHINESE_FONT ? (/Bold/.test(source.font) ? .025 : .012) : 0;
+          runs.push({ ...part, text: piece.text, path: piece.path, size, width: font.widthOfTextAtSize(piece.text, size), cjkStroke,
+            color: style?.color ?? source.color });
+        }
       }
       const available = line.maxRight - line.x;
       const fixed = runs.reduce((total, run) => total + (run.name ? 0 : run.width), 0);

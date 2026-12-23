@@ -121,6 +121,8 @@ async function scenario(name, fn, { mode = 'normal', chinese = false, mobile = f
                 throw new DOMException('Simulated model error', 'OperationError');
               }
               if (mode === 'cjk' && text.includes('attack each other')) return '1. 在棋盘上摆放皇后、象、马和车，使它们互相不攻击，并且每一个棋子都不能被其他棋子吃掉。';
+              // as Chrome's model answers: names kept in Latin letters, so the last line gets "Goofy and John。"
+              if (mode === 'cjkLatin' && text.includes('attack each other')) return '1. 有4只猫，它们的名字是 Alf、Bill、Vitya、Goofy and John。';
               if (mode === 'paragraph' && text.includes('attack each other')) return 'Coloca la reina, el alfil, el caballo y la torre de modo que no se ataquen entre sí.';
               if (mode === 'longLayout') return 'Una traducción significativamente más larga que la línea original y que no cabe en el área disponible, incluso con un tamaño de letra más pequeño.';
               if (mode === 'layout') return text.replace('Quarterly sales and revenue report', 'Ventas del trimestre');
@@ -377,6 +379,34 @@ try {
       assert.match(lines[1], /\p{Script=Han}/u, JSON.stringify(lines));
       assert.doesNotMatch(lines[1], /^[、，。]/u, JSON.stringify(lines));
     }, { mode: 'cjk' });
+    // A line of the translation with no Chinese character but a Chinese full stop
+    // ("Goofy and John。"): the Latin font lacks 。 and the whole PDF was refused;
+    // a digit among Chinese characters came back as 盬 and failed the check after
+    // writing (the owner's olympiad through Chrome's real model, ru → zh, 2026-12-23)
+    await scenario('a translated line in Latin letters ending with a Chinese full stop, and a digit among Chinese characters, still give a PDF', async page => {
+      const pdf = await PDFDocument.create();
+      const sheet = pdf.addPage([430, 520]);
+      const font = await pdf.embedFont(StandardFonts.Helvetica);
+      sheet.drawText('1. Arrange the queen, bishop, knight and rook so that they', { font, size: 12, x: 32, y: 460 });
+      sheet.drawText('do not attack each other.', { font, size: 12, x: 32, y: 445 });
+      await select(page, { name: 'names.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+      await page.locator(selector.target).selectOption('zh');
+      await begin(page);
+      await done(page);
+      const [file] = await Promise.all([page.waitForEvent('download'), page.locator(buttons.pdf).click()]);
+      assert.match(file.suggestedFilename(), /\.pdf$/, file.suggestedFilename());
+      const output = await readFile(await file.path());
+      const text = await page.evaluate(async encoded => {
+        const { loadPdfJs } = await import('/js/pdfjsLoader.js');
+        await loadPdfJs();
+        const task = window.pdfjsLib.getDocument({ data: Uint8Array.from(atob(encoded), char => char.charCodeAt(0)), isEvalSupported: false });
+        try { const { items } = await (await (await task.promise).getPage(1)).getTextContent(); return items.map(item => item.str).join(''); }
+        finally { await task.destroy(); }
+      }, output.toString('base64'));
+      assert.match(text.replace(/\s/g, ''), /John。/u, text);
+      // a digit among Chinese characters stays a digit (fontkit laid it out as 盬 in the Chinese font)
+      assert.match(text.replace(/\s/g, ''), /有4只猫/u, text);
+    }, { mode: 'cjkLatin' });
     // A numbered item in two fonts ("1." bold) whose sentence wraps onto the next line:
     // refused before (2026-12-22, the owner's worksheet) — now one paragraph, laid back over both lines
     await scenario('exports a numbered item in two fonts whose sentence wraps onto the next line', async page => {
