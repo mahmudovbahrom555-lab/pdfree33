@@ -1208,6 +1208,61 @@ await test('in place: Chinese text can be typed into a Latin-font line and is sa
   }
 });
 
+// An embedded font (pdf-lib subsets it: only the characters drawn) — the
+// document's own font, as most PDFs carry it
+async function ownFontDoc() {
+  const { PDFDocument } = await import('pdf-lib');
+  const { createRequire } = await import('module');
+  const { readFile } = await import('fs/promises');
+  globalThis.self ??= globalThis;   // the browser build sets self.fontkit
+  const loaded = createRequire(import.meta.url)('../../js/vendor/fontkit.umd.js');
+  const fontkit = loaded?.create ? loaded : globalThis.fontkit;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const font = await doc.embedFont(await readFile(path.join(__dirname, '..', '..', 'js', 'vendor', 'liberation-fonts', 'LiberationSerif-Regular.ttf')), { subset: true });
+  const sheet = doc.addPage([420, 595]);
+  sheet.drawText('Invoice 2024', { x: 40, y: 540, size: 16, font });
+  sheet.drawText('Total: 120 USD', { x: 40, y: 500, size: 12, font });
+  sheet.drawText('Paid in full', { x: 40, y: 470, size: 12, font });
+  return Buffer.from(await doc.save());
+}
+// distinct fonts on the page, by their BaseFont (a subset's name carries its own tag)
+async function pageFontCount(buf) {
+  const { PDFDocument, PDFName, PDFDict } = await import('pdf-lib');
+  const doc = await PDFDocument.load(buf);
+  const fonts = doc.getPage(0).node.Resources().lookup(PDFName.of('Font'), PDFDict);
+  return new Set(fonts.keys().map(key => String(fonts.lookup(key, PDFDict).get(PDFName.of('BaseFont'))))).size;
+}
+
+// a zh user, 2026-12-23: «字体最好不要修改，还是原来的字体» — keep the original font
+for (const [edit, added, label] of [['Total: 210 USD', 0, 'characters the document\'s own font has keeps that font'],
+  ['Total: 210 €', 1, 'a character the embedded font lacks falls back to a substitute']]) {
+  await test(`in place: an edit of ${label}`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const getDownload = await captureDownload(page);
+    try {
+      await page.goto(`${BASE_URL}/quick-edit-pdf/`);
+      const source = await ownFontDoc();
+      await page.setInputFiles('#fileInput', { name: 'invoice.pdf', mimeType: 'application/pdf', buffer: source });
+      await page.waitForSelector('.qe-modal--open .qe-page-line', { timeout: 20000 });
+      await editLine(page, 'Total: 120 USD', edit);
+      await page.click('#qeModalSaveBtn');
+      await page.waitForSelector('#successCard', { timeout: 30000 });
+      for (let i = 0; i < 50 && !getDownload(); i++) await page.waitForTimeout(100);
+      const buf = getDownload();
+      expect(!!buf).toBeTruthy();
+      const [text] = await pagesText(page, buf);
+      expect(text.includes(edit)).toBeTruthy();
+      expect(text.includes('Total: 120')).toBeFalsy();
+      expect(text.includes('Paid in full')).toBeTruthy();
+      // no font added to the page for an edit the document's own font can draw
+      expect(await pageFontCount(buf)).toBe(await pageFontCount(source) + added);
+    } finally {
+      await page.close();
+    }
+  });
+}
+
 await test('in place in another language: the page editor speaks it (Russian page)', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
