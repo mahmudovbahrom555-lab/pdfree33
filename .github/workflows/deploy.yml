@@ -562,6 +562,12 @@ jobs:
         # coloured table convert as before. See tests/e2e/pdf2word-designed.e2e.mjs.
         run: PDFREE_BASE_URL=http://localhost:8934 npm run test:e2e:pdf2word-designed
 
+      - name: E2E — PDF to Word keeps paragraphs at double spacing, aligned left or justified
+        # Four paragraphs at 2.3 em leading come back as four, not one per line:
+        # justified (C47, 2026-12-03) and aligned left (#416, 2026-12-23).
+        # See tests/e2e/pdf2word-paragraphs.e2e.mjs.
+        run: PDFREE_BASE_URL=http://localhost:8934 npm run test:e2e:pdf2word-paragraphs
+
       - name: E2E — older browsers and odd uploads
         # Compress to a size without AbortSignal.throwIfAborted, the install nudge
         # prompting once per click, a Watermark logo named .jpg that isn't.
