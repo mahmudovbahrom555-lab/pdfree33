@@ -9,6 +9,15 @@
  },
  "items": [
   {
+   "id": "C50",
+   "tool": "pdf-to-excel",
+   "status": "fixed",
+   "date": "2026-12-24",
+   "verified": "2026-12-24, a printed list of papers with a year column through pdfree.io",
+   "title": "A narrow column of numbers merged with the text next to it",
+   "summary": "A spreadsheet prints numbers at a cell's right edge and text at its left, so a narrow column of years or counts can end a point before the next column starts. PDF to Excel read the two as one column (“2018 G. Saini”), and with no number column left the whole table went to the Text sheet as plain text. Such a column is now cut off by its own alignment: the years come back as numbers, in a column of their own."
+  },
+  {
    "id": "P2E-DATES",
    "tool": "pdf-to-excel",
    "status": "fixed",

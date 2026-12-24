@@ -1554,7 +1554,7 @@ independent sources: dev 7 files better (data.gov.uk 1, Zenodo 6 creators), e.g.
 0 → 0.97; **Measure** vs the build before: dev 48 — 7 better, 0 worse; holdout 48 (run once) — 6 better, 0 worse
 (e.g. cells 0.652 → 0.847). **Open:** on the papers list the title band (C49's open case) and tables cut into pieces
 per page; confidence under the 0.85 gate on some pages.
-**Status:** `in progress`
+**Status:** `fixed` — checked on pdfree.io 2026-12-24 (#429: the papers list, numbers kept as numbers 0 → 0.97).
 
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
