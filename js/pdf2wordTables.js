@@ -295,6 +295,14 @@ export function detectTables(lines, { debug = false, keepRepeatedRows = false } 
                       // preservation in reconstructed PPTX tables.
           rowLines,   // parallel to rows — the indices in `lines` each row was read from
           colCenters: colBounds.map(c => c.center), // pdf2excel matches a table continued on the next page by these
+          // where each column's text starts and ends: a column's centre is the
+          // mean of every piece's left edge, second words included, so it moves
+          // with the text (a column of bank names: 148–181 pt from page to page,
+          // 2026-12-25); numbers set at a cell's right edge keep their ends
+          colStarts:  colBounds.map((_, c) => Math.min(...effectiveLines.flatMap(ln => (ln.items ?? [])
+            .filter(it => _nearestCol(_anchor(it), colBounds) === c).map(_anchor)))),
+          colEnds:    colBounds.map((_, c) => Math.max(...effectiveLines.flatMap(ln => (ln.items ?? [])
+            .filter(it => _nearestCol(_anchor(it), colBounds) === c).map(it => it.x + (it.width || 0))))),
           colCount:   colBounds.length,
           alignScore: scores.alignScore,
           fillScore:  scores.fillScore,

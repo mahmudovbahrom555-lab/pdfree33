@@ -4522,8 +4522,10 @@ function _p2eSplitAlignedNumbers(rest, tbl) {
     const right = median(pairs.map(items => end(items[0]))), left = median(pairs.map(items => items[1].x));
     if (left - right < 1 || !pairs.every(items => Math.abs(end(items[0]) - right) <= 1 && Math.abs(items[1].x - left) <= 1)) continue;
     const cut = (right + left) / 2;
-    const all = cells.flat();
+    // the heading row may hold a label over the numbers ("PER" over the years)
+    const all = (_P2E_NUMBER_OR_DATE_RE.test(cells[0][0]?.str.trim() ?? '') ? cells : cells.slice(1)).flat();
     if (!all.every(item => item.x >= cut || (end(item) <= cut && _P2E_NUMBER_OR_DATE_RE.test(item.str.trim())))) continue;
+    if (!cells[0].every(item => item.x >= cut || end(item) <= cut)) continue;
     const parts = cells.map(items => [items.filter(item => item.x < cut), items.filter(item => item.x >= cut)]);
     const text = items => items.map(item => item.str).join(' ').trim();
     if (parts.some(([a, b], r) => text([...a, ...b]) !== tbl.rows[r][j])) continue;
@@ -4531,6 +4533,8 @@ function _p2eSplitAlignedNumbers(rest, tbl) {
     tbl.rows.forEach((row, r) => row.splice(j, 1, text(parts[r][0]), text(parts[r][1])));
     tbl.cellFonts?.forEach(row => row.splice(j, 1, row[j], row[j]));
     centers.splice(j, 1, mid(parts.flatMap(([a]) => a)), mid(parts.flatMap(([, b]) => b)));
+    tbl.colStarts?.splice(j, 1, Math.min(...parts.flatMap(([a]) => a).map(item => item.x)), Math.min(...parts.flatMap(([, b]) => b).map(item => item.x)));
+    tbl.colEnds?.splice(j, 1, Math.max(...parts.flatMap(([a]) => a).map(end)), Math.max(...parts.flatMap(([, b]) => b).map(end)));
     if (tbl.colCount) tbl.colCount = centers.length;
     tbl.alignedNumbers = true;
   }
@@ -4595,6 +4599,8 @@ function _p2eSplitGluedColumns(rest, tbl, isFree, learned = [], scale = 1) {
     tbl.rows.forEach((row, r) => row.splice(j, 1, text(parts[r][0]), text(parts[r][1])));
     tbl.cellFonts?.forEach(row => row.splice(j, 1, row[j], row[j]));
     centers.splice(j, 1, mid(parts.flatMap(([a]) => a)), mid(parts.flatMap(([, b]) => b)));
+    tbl.colStarts?.splice(j, 1, Math.min(...parts.flatMap(([a]) => a).map(item => item.x)), Math.min(...parts.flatMap(([, b]) => b).map(item => item.x)));
+    tbl.colEnds?.splice(j, 1, Math.max(...parts.flatMap(([a]) => a).map(end)), Math.max(...parts.flatMap(([, b]) => b).map(end)));
     if (tbl.colCount) tbl.colCount = centers.length;
     if (!known.includes(cut)) learned.push(cut / scale);
   }
@@ -4749,6 +4755,7 @@ function _p2eDropMisplacedHeading(tbl) {
   const keep = first.map((_, j) => !headOnly[j]);
   tbl.rows = data.map(r => r.filter((_, j) => keep[j]));
   tbl.colCenters = tbl.colCenters.filter((_, j) => keep[j]);
+  for (const key of ['colStarts', 'colEnds']) if (tbl[key]) tbl[key] = tbl[key].filter((_, j) => keep[j]);
   tbl.rowLines = tbl.rowLines.slice(1);
   tbl.startIdx = tbl.rowLines[0][0];
 }
@@ -4964,7 +4971,7 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learned
       // three rows placed whole are strong evidence — above the 0.85 gate,
       // which a 0.8 put the statement back into the Text sheet (2026-11-17).
       rowBands: _p2eLineBands(rest.slice(ledger.startIdx, ledger.endIdx + 1).map(line => [line])),
-      page, rows: ledger.rows, confidence: 0.9, boldRows: new Set(), colCenters: ledger.colCenters,
+      page, rows: ledger.rows, confidence: 0.9, boldRows: new Set(), colCenters: ledger.colCenters, colStarts: ledger.colStarts, colEnds: ledger.colEnds,
       ...position(rest[ledger.startIdx].y, rest[ledger.endIdx].y, ledger.colCenters[0]),
     });
   }
@@ -4996,6 +5003,8 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learned
     tables.push({
       rowBands: _p2eLineBands(tbl.rowLines.map(lis => lis.map(li => rest[li]))),
       page, rows: tbl.rows, confidence: tbl.confidence, boldRows, colCenters: tbl.colCenters,
+      colStarts: tbl.colStarts?.length === tbl.colCenters.length ? tbl.colStarts : undefined,
+      colEnds: tbl.colEnds?.length === tbl.colCenters.length ? tbl.colEnds : undefined,
       ...(group && { groupRow: group.cells }),
       ...position(top, bottom, tbl.colCenters[0]),
     });
@@ -5068,6 +5077,7 @@ export function _p2eLedgerTables(lines) {
     if (amountCols.size < 2) continue;
     const textCols = head.map((_, c) => c).filter(c => !amountCols.has(c));
     const rows = [head.map(item => item.str.trim())];
+    const lo = head.map(() => Infinity), hi = head.map(() => -Infinity);   // where each column's data starts and ends
     let end = h;
     for (let i = h + 1; i < lines.length; i++) {
       const row = Array(head.length).fill('');
@@ -5087,6 +5097,8 @@ export function _p2eLedgerTables(lines) {
         }
         if (col < 0) return false;
         row[col] = row[col] ? `${row[col]} ${str}` : str;
+        lo[col] = Math.min(lo[col], item.x);
+        hi[col] = Math.max(hi[col], _p2eRight(item));
         return true;
       });
       if (!fits || !row.some(Boolean)) break;
@@ -5094,7 +5106,8 @@ export function _p2eLedgerTables(lines) {
       end = i;
     }
     if (rows.length < 4) continue;
-    out.push({ startIdx: h, endIdx: end, rows, colCenters: head.map(item => item.x + (item.width || 0) / 2) });
+    out.push({ startIdx: h, endIdx: end, rows, colCenters: head.map(item => item.x + (item.width || 0) / 2),
+      colStarts: lo.map((x, c) => (Number.isFinite(x) ? x : head[c].x)), colEnds: hi.map((x, c) => (Number.isFinite(x) ? x : _p2eRight(head[c]))) });
     h = end;
   }
   return out;
@@ -5129,10 +5142,7 @@ function _p2eHasHeader(table) {
 // band, a first column that repeats the first band's (print titles) kept
 // once. Anything that doesn't line up like that is left as it was.
 export function _p2eJoinColumnBands(tables) {
-  const sameCols = (a, b) => {
-    const x = a.colXs ?? a.colCenters, y = b.colXs ?? b.colCenters;
-    return !!x && !!y && x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) <= (a.colXs ? 4 : 8));
-  };
+  const sameCols = _p2eSameColumns;
   const tops = t => (t.rowBands ?? []).map(b => b[0]);
   const sameRows = (a, b) => a.rows.length === b.rows.length && tops(a).length === a.rows.length &&
     tops(a).every((y, i) => Math.abs(y - tops(b)[i]) <= 1.5);
@@ -5157,29 +5167,46 @@ function _p2eJoinRun(run, sameCols, sameRows) {
   // (print titles). Equal column widths can't tell bands apart (6 + 6 columns).
   const heading = t => (_p2eHasHeader(t) ? t.rows[0].map(c => c.replace(/\s+/g, ' ').trim()).join('\u0001') : null);
   const heads = run.map(heading);
-  let bands = null;
-  const distinct = [...new Set(heads.filter(Boolean))];
-  if (distinct.length >= 2 && heads[0]) {
+  const byHeading = () => {
+    const distinct = [...new Set(heads.filter(Boolean))];
+    if (distinct.length < 2 || !heads[0]) return null;
     const B = distinct.length;
     const overFirst = heads.slice(0, B).every((h, b) => h === distinct[b]);   // over, then down
-    bands = distinct.map(() => []);
+    const bands = distinct.map(() => []);
     let current = 0;
     run.forEach((t, n) => {
       if (overFirst) bands[n % B].push(t);
       else { if (heads[n]) current = distinct.indexOf(heads[n]); bands[current].push(t); }
     });
     // a repeated heading must be its band's own
-    if (run.some((t, n) => heads[n] && bands[distinct.indexOf(heads[n])].indexOf(t) < 0)) return null;
-  } else {
-    bands = [];   // no headings to go by: column layout
+    return run.some((t, n) => heads[n] && bands[distinct.indexOf(heads[n])].indexOf(t) < 0) ? null : bands;
+  };
+  const byLayout = () => {   // no headings to go by — or a band of text whose every page reads as headed
+    const bands = [];        // (OWNER | LOCATION: "PRIV | CITY", 2026-12-25): column layout
     for (const t of run) {
       const band = bands.find(b => sameCols(b[0], t));
       if (band) band.push(t); else bands.push([t]);
     }
-  }
+    return bands;
+  };
+  const fits = b => b && b.length >= 2 && b.every(x => x.length === b[0].length)
+    && b[0].every((_, k) => b.every(x => sameRows(b[0][k], x[k])));
+  // down, then over, in equal runs of pages: as many bands as layouts, each
+  // band's pages (bar its heading page) one layout, the next band another — a
+  // heading page can look like the band before it (2026-12-25: 868 pages, 4
+  // bands of 217, one heading page grouped with the wrong band by layout)
+  const byOrder = () => {
+    const B = byLayout().length, K = run.length / B;
+    if (B < 2 || !Number.isInteger(K) || K < 2) return null;
+    const bands = Array.from({ length: B }, (_, b) => run.slice(b * K, (b + 1) * K));
+    const own = b => b.filter(t => sameCols(b[1], t)).length >= 0.9 * b.length;
+    return bands.every(own) && bands.every((b, n) => n === 0 || !sameCols(bands[n - 1][1], b[1])) ? bands : null;
+  };
+  let bands = byHeading();
+  if (!fits(bands)) bands = byLayout();
+  if (!fits(bands)) bands = byOrder();
+  if (!fits(bands)) return null;
   const K = bands[0].length;
-  if (bands.length < 2 || bands.some(b => b.length !== K)) return null;
-  for (let k = 0; k < K; k++) if (bands.some(b => !sameRows(bands[0][k], b[k]))) return null;
   // a band's first column repeating the first band's, row for row (print titles)
   const repeats = bands.map((b, n) => n > 0 && b.every((t, k) =>
     t.rows.every((row, r) => (row[0] ?? '').trim() === (bands[0][k].rows[r][0] ?? '').trim())));
@@ -5434,6 +5461,18 @@ export function _p2eWithGroupRows(tables) {
   }));
 }
 
+// Two tables have the same columns: ruled ones by their rules (4 pt), the
+// others by each column's centre (8 pt) or where its text starts or ends (2 pt).
+// A centre is the mean of every piece's left edge, second words included, so
+// it moves with the text (bank names: 148–181 pt from page to page,
+// 2026-12-25); a heading over right-aligned numbers moves centre and start.
+function _p2eSameColumns(a, b) {
+  const x = a.colXs ?? a.colCenters, y = b.colXs ?? b.colCenters;
+  if (!x || !y || x.length !== y.length || !!a.colXs !== !!b.colXs) return false;
+  const edge = (key, i) => !a.colXs && a[key]?.length === x.length && b[key]?.length === x.length && Math.abs(a[key][i] - b[key][i]) <= 2;
+  return x.every((v, i) => Math.abs(v - y[i]) <= (a.colXs ? 4 : 8) || edge('colStarts', i) || edge('colEnds', i));
+}
+
 export function _p2eStitchTables(tables) {
   const out = [];
   let last = null;
@@ -5448,8 +5487,7 @@ export function _p2eStitchTables(tables) {
       (tbl.clearAbove || _p2eRunning(tbl.linesAbove, previous.linesAbove));
     const oldCols = tbl.colXs ? last?.colXs : last?.colCenters;
     const newCols = tbl.colXs ?? tbl.colCenters;
-    const matchesColumns = adjacent && oldCols && newCols && oldCols.length === newCols.length &&
-      newCols.every((x, i) => Math.abs(x - oldCols[i]) <= (tbl.colXs ? 4 : 8));
+    const matchesColumns = adjacent && oldCols && newCols && _p2eSameColumns(last, tbl);
 
     const header = _p2eHasHeader(tbl) ? tbl.rows[0].map(text => text.replace(/\s+/g, ' ').trim()) : null;
     const repeatedHeader = matchesColumns && header && lastHeader &&
