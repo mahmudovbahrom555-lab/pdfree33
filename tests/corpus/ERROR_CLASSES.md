@@ -1516,6 +1516,24 @@ asks for it; Excel's numbers must stay numbers). **Open:** text wider than its c
 (30 % of lines on one table document, in LibreOffice — PowerPoint not checked); a page-number font not read.
 **Status:** `fixed` — checked on pdfree.io 2026-12-05 (e2e 10/10; the owner opened two presentations in PowerPoint: digits Persian, text inside its cells — the width gap seen in LibreOffice does not show in PowerPoint).
 
+## C49 — PDF→Excel: a wide sheet whose later column bands are single text columns comes back in pieces
+
+Round trip (2026-12-24): 96 public workbooks (data.gov.uk, one per publisher; Zenodo datasets, one per creator), each
+printed by LibreOffice and read back by PDF→Excel, judged against the workbook's own cells (values as their format
+shows them). A wide sheet prints "down, then over"; a long text column takes a band of its own — on a council's
+633-page payment list, Date | Amount on the first band's pages and Supplier Name alone on the next band's. Those pages
+hold no table (one column), so _p2eJoinColumnBands (C-band join of 2026-11-25) had nothing to join: 27 sheets and a
+Text sheet. A tall row (wrapped text in another band) also cut a band page's table in two. **Fix:** a page with no table
+keeps its lines with their heights (`spare`, _p2eExtractPage); `_p2eJoinStrips` finds K pages a band whose row tops lie
+on the matching first-band page's rows (±1.5 pt; a sparse text column may leave rows empty), the first band all
+tables, a later band's table row for row, no later band repeating the first band's columns; fragments of one page with
+the same columns count as one part. **Confirmed** on that list and on two invented wide sheets of other shapes
+(tests/fixtures/pdf2excel-strips: 3 and 2 bands). **Measure** (vs production): dev 48 — the payment list cells
+0.722 → 1.000, whole rows 0.000 → 0.983, 0 files worse; holdout 48 (run once) — unchanged (no such sheet), 0 worse.
+**Open:** sheets whose FIRST band is a text column too (a list of titles) — every page is lines; joining them needs a
+guard against ordinary multi-page text (not done).
+**Status:** `released` (pending the check on pdfree.io).
+
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
 (6 of 9 fail), repeated title columns (8 of 16), two-row headings (4 of 9), fit-to-width (5 of 12); and a column
