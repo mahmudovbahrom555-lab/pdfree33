@@ -343,6 +343,32 @@ test('a genuinely unrelated line (matching only 1 of 4 base columns) is excluded
   expect(tables[0].rows.length).toBe(4); // header + 3 real data rows only
 });
 
+// ── _p2eExtractPage: a right-aligned number column against the next column ──
+// Round trip 2026-12-24 (a printed list of papers): "2018" ends 2 pt before
+// "G. Saini" on every row; the column detector joined them, and the table,
+// left with only names, was taken for prose and sent to the Text sheet.
+console.log('\n_p2eExtractPage — right-aligned numbers glued to the next column:');
+
+test('a year column printed against the names is cut off, and the table stays a table', () => {
+  const names = [['G. Saini', 'P. Ashok', 'E. van Oort'], ['S. Anand', 'O. Ghalsasi', 'B. Zhang'], ['M.F. Milazzo', 'P. Bragatto', 'G. Ancione'],
+    ['Y. Zheng', 'R. Tharma', 'A. Goel'], ['N. Wantia', 'S.J. Hatakeyama', 'D.W. Seal'], ['T. Gabor', 'L. Belzner', 'M. Kiermeier']];
+  const years = ['2018', '2019', '2018', '2019', '2017', '2016'];
+  // the printed positions (pt): a year 22.2 wide at 107.2, the names at 131.4, 211, 291
+  const lines = names.map((row, r) => ({ y: 700 - r * 16, items: [{ str: years[r], x: 107.2, width: 22.2 },
+    ...row.map((str, c) => ({ str, x: [131.4, 211, 291][c], width: str.length * 5 }))] }));
+  const { tables } = _p2eExtractPage(lines, [], 1);
+  expect(tables.length).toBe(1);
+  expect(tables[0].rows.map(row => row.slice(0, 2))).toEqual(years.map((y, r) => [y, names[r][0]]));
+});
+
+test('prose lines starting with a number at different widths are not cut', () => {
+  const lines = ['12 apples were sold at the market today', '7 pears went to the bakery down the road', '140 plums stayed in the cold store',
+    '3 crates of figs were returned unopened', '95 lemons left with the morning lorry', '6 melons were kept back for Sunday']
+    .map((text, r) => makeLineAt(700 - r * 16, [[text.split(' ')[0], 100], [text.split(' ').slice(1).join(' '), 100 + text.split(' ')[0].length * 6 + 2]]));
+  const { tables } = _p2eExtractPage(lines, [], 1);
+  expect(tables.length).toBe(0);
+});
+
 // ── _p2eExtractPage: ruled grids first ────────────────────
 // Real case: a 41-page ruled attestation list where text-alignment column
 // guessing got 574/842 records exact (spurious 9th column, wrapped names

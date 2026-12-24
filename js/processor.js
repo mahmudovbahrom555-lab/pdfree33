@@ -4494,6 +4494,49 @@ function _p2eRunning(lines, other) {
   return !!lines && !!other && lines.every(a => other.some(b => b.key === a.key && Math.abs(b.y - a.y) <= 3));
 }
 
+// A narrow column of right-aligned numbers or dates printed right against the
+// next column's text, with no heading line above to cut by (2026-12-24, round
+// trip: a list of papers, "2018" ending 4 pt before "G. Saini" on every row) —
+// the column detector joins the two, and the table, left with no number
+// column, is then taken for prose. The data shows the cut by itself: in at
+// least 5 rows and half the column's rows a number or date ends at one right
+// edge and text starts at one left edge after it (each within 1 pt), and
+// nothing else crosses the gap. Marks the table `alignedNumbers`.
+function _p2eSplitAlignedNumbers(rest, tbl) {
+  if (tbl.rowLines.length < 5) return;
+  const end = item => item.x + (item.width || 0);
+  const median = xs => [...xs].sort((a, b) => a - b)[xs.length >> 1];
+  for (let j = tbl.colCenters.length - 1; j >= 0; j--) {
+    const centers = tbl.colCenters;
+    // an item belongs to the nearest column whose cell holds its text: a long
+    // name's centre can lie nearer the next column than its own
+    const nearest = (item, row) => {
+      const cx = item.x + (item.width || 0) / 2;
+      const fits = centers.map((_, c) => c).filter(c => (row[c] ?? '').includes(item.str.trim()));
+      const pool = fits.length ? fits : centers.map((_, c) => c);
+      return pool.reduce((best, c) => (Math.abs(centers[c] - cx) < Math.abs(centers[best] - cx) ? c : best));
+    };
+    const cells = tbl.rowLines.map((lis, r) => lis.flatMap(li => rest[li].items).filter(item => nearest(item, tbl.rows[r]) === j).sort((a, b) => a.x - b.x));
+    const pairs = cells.filter(items => items.length >= 2 && _P2E_NUMBER_OR_DATE_RE.test(items[0].str.trim()));
+    if (pairs.length < 5 || pairs.length * 2 < cells.filter(items => items.length).length) continue;
+    const right = median(pairs.map(items => end(items[0]))), left = median(pairs.map(items => items[1].x));
+    if (left - right < 1 || !pairs.every(items => Math.abs(end(items[0]) - right) <= 1 && Math.abs(items[1].x - left) <= 1)) continue;
+    const cut = (right + left) / 2;
+    const all = cells.flat();
+    if (!all.every(item => item.x >= cut || (end(item) <= cut && _P2E_NUMBER_OR_DATE_RE.test(item.str.trim())))) continue;
+    const parts = cells.map(items => [items.filter(item => item.x < cut), items.filter(item => item.x >= cut)]);
+    const text = items => items.map(item => item.str).join(' ').trim();
+    if (parts.some(([a, b], r) => text([...a, ...b]) !== tbl.rows[r][j])) continue;
+    const mid = items => items.reduce((sum, item) => sum + item.x + (item.width || 0) / 2, 0) / items.length;
+    tbl.rows.forEach((row, r) => row.splice(j, 1, text(parts[r][0]), text(parts[r][1])));
+    tbl.cellFonts?.forEach(row => row.splice(j, 1, row[j], row[j]));
+    centers.splice(j, 1, mid(parts.flatMap(([a]) => a)), mid(parts.flatMap(([, b]) => b)));
+    if (tbl.colCount) tbl.colCount = centers.length;
+    tbl.alignedNumbers = true;
+  }
+}
+const _P2E_NUMBER_OR_DATE_RE = /^[-+(]?[$€£¥]?\d[\d.,/:%)-]*$/;
+
 // The heading row of a table detected by alignment (2026-11-25). A printed
 // spreadsheet sets labels at each cell's left edge and numbers at its right
 // edge, so a label starts just after the column before it ends — "Date" 2 pt
@@ -4547,7 +4590,7 @@ function _p2eSplitGluedColumns(rest, tbl, isFree, learned = [], scale = 1) {
     const rows = parts.filter(([a, b]) => a.length || b.length).length;
     if (parts.filter(([a]) => a.length).length * 2 < rows || parts.filter(([, b]) => b.length).length * 2 < rows) continue;
     const text = items => items.map(item => item.str).join(' ').trim();
-    if (parts.some(([a, b], r) => text([...a, ...b]) !== tbl.rows[r][j])) continue;
+      if (parts.some(([a, b], r) => text([...a, ...b]) !== tbl.rows[r][j])) continue;
     const mid = items => items.reduce((sum, item) => sum + item.x + (item.width || 0) / 2, 0) / items.length;
     tbl.rows.forEach((row, r) => row.splice(j, 1, text(parts[r][0]), text(parts[r][1])));
     tbl.cellFonts?.forEach(row => row.splice(j, 1, row[j], row[j]));
@@ -4927,9 +4970,11 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learned
   }
   // The detector receives one page. A matching row here can be another record;
   // repeated print headings are handled when pages are stitched together.
-  const textTables = detectTables(availableLines.map((line, i) => consumedLines.has(restIdx[i]) ? { ...line, items: [] } : line),
-    { keepRepeatedRows: true })
-    .filter(t => !(looksLikeProseNotData(t.rows) && !_p2eHasDataColumns(t.rows)) && !looksLikeEnumeratedList(t.rows));
+  const candidates = detectTables(availableLines.map((line, i) => consumedLines.has(restIdx[i]) ? { ...line, items: [] } : line),
+    { keepRepeatedRows: true });
+  for (const tbl of candidates) _p2eSplitAlignedNumbers(rest, tbl);
+  const textTables = candidates
+    .filter(t => !(looksLikeProseNotData(t.rows) && !_p2eHasDataColumns(t.rows) && !t.alignedNumbers) && !looksLikeEnumeratedList(t.rows));
   const inOtherTable = (i, self) => textTables.some(t => t !== self && i >= t.startIdx && i <= t.endIdx);
   for (const tbl of textTables) {
     _p2eGrowSparseRows(tbl, rest, i => !consumedLines.has(restIdx[i]) && !_p2ePageFurniture(rest[i]) && !inOtherTable(i, tbl));

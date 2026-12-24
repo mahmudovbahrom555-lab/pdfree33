@@ -1539,6 +1539,23 @@ saw addresses (over 2 words a cell) and no numeric column, since dd/mm/yyyy date
 date column now counts as the data column the check looks for. Dev: that register cells 0.006 → 1.000, 0 worse;
 holdout: unchanged, 0 worse. The same check's twin for pdf2md (pdf2wordTables.js) is left as it is.
 
+## C50 — PDF→Excel: a narrow column of right-aligned numbers glued to the next column's text
+
+Round trip (2026-12-24, the C49 corpus): a spreadsheet prints numbers at a cell's right edge and text at its left, so
+a narrow number column (a year, a count, a date) ends a point or two before the next column's text — "2018" 2 pt
+before "G. Saini" on every row of a list of papers. The column detector (detectTables) joined the two into one column
+("2018 G. Saini"); with no heading line above, _p2eSplitGluedColumns had nothing to cut by, and the table, left
+without a number column, was taken for prose (looksLikeProseNotData — a 4-digit year without a thousands comma is no
+number to it) and sent to the Text sheet. **Fix:** `_p2eSplitAlignedNumbers`, before the prose filter: a column is cut
+when, in ≥ 5 rows and half its rows, a number or date ends at one right edge and text starts at one left edge after it
+(each within 1 pt) and nothing else crosses the gap; such a table is not taken for prose. Items are placed in the
+column whose cell holds their text (a long name's centre can lie nearer the next column). **Confirmed** on
+independent sources: dev 7 files better (data.gov.uk 1, Zenodo 6 creators), e.g. the papers list numbers-as-numbers
+0 → 0.97; **Measure** vs the build before: dev 48 — 7 better, 0 worse; holdout 48 (run once) — 6 better, 0 worse
+(e.g. cells 0.652 → 0.847). **Open:** on the papers list the title band (C49's open case) and tables cut into pieces
+per page; confidence under the 0.85 gate on some pages.
+**Status:** `in progress`
+
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
 (6 of 9 fail), repeated title columns (8 of 16), two-row headings (4 of 9), fit-to-width (5 of 12); and a column
