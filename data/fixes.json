@@ -9,6 +9,15 @@
  },
  "items": [
   {
+   "id": "C49-TEXT-BAND",
+   "tool": "pdf-to-excel",
+   "status": "fixed",
+   "date": "2026-12-24",
+   "verified": "2026-12-24, a 77-page sheet printed in 11 column bands through pdfree.io",
+   "title": "A wide sheet whose first columns were text came back as text",
+   "summary": "A sheet too wide for the page prints its columns on later pages. When the first of those column bands was text alone, a list of links, and another was only ID numbers, PDF to Excel found nothing to join: one page that didn't line up undid the rest, and a column of bare numbers was taken for page numbers. The 77 pages now come back as one table, 97 % of the cells in place."
+  },
+  {
    "id": "C50",
    "tool": "pdf-to-excel",
    "status": "fixed",
