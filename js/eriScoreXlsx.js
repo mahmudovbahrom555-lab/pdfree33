@@ -45,6 +45,10 @@
 import { loadJSZip } from './lazyLibs.js';
 
 const NUMERIC_LOOKING = /^-?[$€£¥]?\s?\d{1,3}(,\d{3})*(\.\d+)?%?$/;
+// A date column (12/04/1949, 2016-01-24, 24.01.2016) is the code-like column
+// proseVsData looks for: pdf2excel keeps such dates as text, so without this a
+// register of names, addresses and dates read as two prose lists.
+const DATE_LOOKING = /^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}$/;
 
 function round(v, decimals) {
   const m = 10 ** decimals;
@@ -223,7 +227,7 @@ function checkProseVsData(rows) {
       // prose lists. Text cells still need the regex, since raw label/
       // amount TEXT (not yet typed) is the one case this check exists to
       // catch in the first place.
-      if (!c.isTextType || NUMERIC_LOOKING.test(text)) hasNumericAnchor = true;
+      if (!c.isTextType || NUMERIC_LOOKING.test(text) || DATE_LOOKING.test(text)) hasNumericAnchor = true;
     }
   }
   if (!cellCount) return { score: 1.0, findings: [] };
