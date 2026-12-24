@@ -9,6 +9,15 @@
  },
  "items": [
   {
+   "id": "C51",
+   "tool": "pdf-to-excel",
+   "status": "fixed",
+   "date": "2026-12-25",
+   "verified": "2026-12-25, an 868-page printed sheet of 11 040 rows through pdfree.io",
+   "title": "A long table came back in dozens of pieces",
+   "summary": "PDF to Excel joins a table's pages, and the column bands of a wide sheet, when their columns line up. It compared the middle of each column, and a column of names moves its middle with the names on the page, so an 11 040-row sheet came back as 66 tables. Columns are now also matched by where their text starts or ends: the sheet comes back as one table of 26 columns, as it was made."
+  },
+  {
    "id": "C49-TEXT-BAND",
    "tool": "pdf-to-excel",
    "status": "fixed",
