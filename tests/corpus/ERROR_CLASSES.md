@@ -1578,7 +1578,7 @@ then as equal runs of pages (as many as layouts, each run ≥ 90 % one layout, t
 independent sources: dev 2 better (Zenodo, 2 creators), holdout 3 better (3 creators). **Measure** vs #431's build:
 dev 48 — that sheet cells 0.508 → 0.955, one table 11 040 × 26 like the original; another sheet whole rows 0 → 0.958;
 0 worse (one harness timeout, the file converted the same on rerun); holdout 48 (run once) — 3 better, 0 worse.
-**Status:** `in progress`
+**Status:** `fixed` — checked on pdfree.io 2026-12-25 (#433: the 868-page sheet, one table, cells 0.955).
 
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
