@@ -9,6 +9,24 @@
  },
  "items": [
   {
+   "id": "C49",
+   "tool": "pdf-to-excel",
+   "status": "fixed",
+   "date": "2026-12-24",
+   "verified": "2026-12-24, a wide sheet printed in column bands through pdfree.io",
+   "title": "A wide spreadsheet printed in column bands came back in pieces",
+   "summary": "A sheet too wide for the page prints its columns on later pages, and a long text column takes pages of its own. PDF to Excel saw no table on those pages, so a 633-page payment list came back as 27 sheets. The bands are now put side by side again: one table, every row whole."
+  },
+  {
+   "id": "X2P-QUALITY",
+   "tool": "excel-to-pdf",
+   "status": "fixed",
+   "date": "2026-12-24",
+   "verified": "2026-12-24, notes under tables and wrapped cells through pdfree.io",
+   "title": "Text cut at a table's last column, and wrapped cells cut after one line",
+   "summary": "A note under a table stopped at the table's last column, and a row with no height in the file showed only the first line of its wrapped text. The note now runs on to the page margin, and such rows grow to their text, as Excel shows them. Text still cut at a cell's edge is said with the result."
+  },
+  {
    "id": "AR-DESIGNED",
    "tool": "pdf-to-word",
    "status": "fixed",
