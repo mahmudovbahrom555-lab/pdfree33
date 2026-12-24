@@ -9,6 +9,15 @@
  },
  "items": [
   {
+   "id": "P2E-DATES",
+   "tool": "pdf-to-excel",
+   "status": "fixed",
+   "date": "2026-12-24",
+   "verified": "2026-12-24, a register of names, addresses and dates through pdfree.io",
+   "title": "A table of names, addresses and dates came back as plain text",
+   "summary": "A table whose only figures were dates written as text, beside long addresses, was taken for two lists of words and put on the Text sheet, each row in one cell. A date column now counts as the data a table holds: the register came back as one table of 6 columns, every row whole."
+  },
+  {
    "id": "C49",
    "tool": "pdf-to-excel",
    "status": "fixed",
