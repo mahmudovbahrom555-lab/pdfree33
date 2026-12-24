@@ -1530,8 +1530,15 @@ tables, a later band's table row for row, no later band repeating the first band
 the same columns count as one part. **Confirmed** on that list and on two invented wide sheets of other shapes
 (tests/fixtures/pdf2excel-strips: 3 and 2 bands). **Measure** (vs production): dev 48 — the payment list cells
 0.722 → 1.000, whole rows 0.000 → 0.983, 0 files worse; holdout 48 (run once) — unchanged (no such sheet), 0 worse.
-**Open:** sheets whose FIRST band is a text column too (a list of titles) — every page is lines; joining them needs a
-guard against ordinary multi-page text (not done).
+**Also (2026-12-24, the open case):** a band of a text column may come FIRST (links, titles): it is the base when every
+page of it has ≥ 5 lines and a later band is tables on four pages in five, each later table on ≥ 80 % of its rows.
+Three more causes, found on a 77-page sheet of 11 bands (links, IDs, addresses, …): a column of bare numbers was
+dropped as page numbers (≥ 3 such lines on a page are a column now); one page that didn't line up undid all 77 (up to
+a fifth of the later pages may now stay out, their columns empty, their lines on the Text sheet; the band height with
+the fewest left out wins — the smallest that passed made a 169-column payment list on the way); rows in another font
+sat 1.5 pt off by their tops (matched by the bottom when no top matches). Dev: that sheet cells 0.769 → 0.965, 0 worse;
+holdout: 1 slightly better (0.591 → 0.609), 0 worse. **Open:** two of the three lists of this shape still fail — a
+band page cut into tables of other widths, wrapped cells, confidence under 0.85.
 **Status:** `fixed` — checked on pdfree.io 2026-12-24 (#425, e2e pdf2excel-preview 11/11 incl. the band case).
 **Also (2026-12-24, one document so far):** a register printed as three one-page bands (names; address and dates;
 next of kin) was joined right and then flattened to the Text sheet by the workbook check: eriScoreXlsx's proseVsData

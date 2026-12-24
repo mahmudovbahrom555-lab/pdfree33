@@ -826,6 +826,41 @@ test('a band page cut in two by a tall row is one part', () => {
   expect(out[0].rows.length).toBe(13);
   expect(out[0].rows[12]).toEqual(['5', 'A5', 'N 5']);
 });
+test('a text column first: titles alone on pages 1–2, Year | Author on pages 3–4 → one table of 3 columns', () => {
+  // Round trip 2026-12-24: a list of papers (and a list of links, of article
+  // titles) whose long first column took a band of pages of its own.
+  const used = new Set();
+  const out = _p2eStitchTables(_p2eJoinStrips([band(3, ['Year', 'Author'], 0, 45, true), band(4, ['Year', 'Author'], 45, 10, false)],
+    [spareOf(1, ['Title '], 45, 'Title'), spareOf(2, ['Title '], 10, null)], used));
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(56);
+  expect(out[0].rows[0]).toEqual(['Title', 'Year', 'Author']);
+  expect(out[0].rows[1]).toEqual(['Title 0', 'Year0', 'Author0']);
+  expect([...used]).toEqual([1, 2]);
+});
+test('one later page that does not line up leaves its columns empty, the rest still joined', () => {
+  // 11 bands of 7 pages (2026-12-24): one page of a band came out as two
+  // tables of other widths; the other 76 pages lined up.
+  const used = new Set();
+  const odd = { ...band(4, ['Z'], 0, 3, false), rowBands: [[300, 290], [280, 270], [260, 250]] };
+  const out = _p2eJoinStrips([band(1, ['ID', 'A'], 0, 6, true), band(2, ['ID', 'A'], 6, 6, false), band(5, ['X', 'Y'], 0, 6, true), band(6, ['X', 'Y'], 6, 6, false), odd],
+    [spareOf(3, ['N '], 6, 'N'), spareOf(7, ['M '], 6, 'M'), spareOf(8, ['M '], 6, null)], used);
+  expect(out.filter(t => t.rows.length === 13).length).toBe(1);
+});
+test('a column of bare numbers on a page of its own is a band, not page numbers', () => {
+  const lines = [['SiteReference', 0], ...[64519, 63067, 62728, 63168, 63095].map(n => [String(n), 0])].map(([str], r) => makeLineAt(780 - 21 * r, [[str, 50]]));
+  const { spare } = _p2eExtractPage(lines, [], 1);
+  expect(spare.rows.map(r => r[0])).toEqual(['SiteReference', '64519', '63067', '62728', '63168', '63095']);
+});
+test('a page of prose before a table is no band, even with a line at a row\'s height', () => {
+  const used = new Set();
+  const prose = { page: 1, spare: true, rows: ['Intro', 'This report lists', 'every payment made', 'in the year, by', 'supplier and date.', 'Totals are below.'].map(t => [t]),
+    rowBands: [[780, 768], [758, 746], [736, 724], [714, 702], [692, 680], [670, 658]], boldRows: new Set() };
+  const out = _p2eJoinStrips([band(2, ['ID', 'A'], 0, 6, true)], [prose], used);
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(7);
+  expect(used.size).toBe(0);
+});
 test('a page of lines at other heights is no band: left apart, its lines stay text', () => {
   const used = new Set();
   const lines = { page: 2, spare: true, rows: [['Notes'], ['Paid on time'], ['Signed']], rowBands: [[700, 690], [671, 661], [642, 632]], boldRows: new Set() };
