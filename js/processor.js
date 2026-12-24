@@ -4357,6 +4357,7 @@ async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
   const tables = [];
   const textRows = [];
   const learnedCuts = [];   // columns cut under a heading, for later pages (_p2eSplitGluedColumns)
+  const spares = [];        // pages with no table, kept for _p2eJoinStrips
   const skippedPages = [];
   const imagePages = [];
 
@@ -4464,11 +4465,15 @@ async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
     }
     tables.push(...pageResult.tables);
     textRows.push(...pageResult.textRows);
+    if (pageResult.spare) spares.push(pageResult.spare);
 
     page.cleanup?.();
   }
 
-  return { tables: _p2eWithGroupRows(_p2eJoinBandsByKey(_p2eStitchTables(_p2eJoinColumnBands(tables)))), textRows, totalPages: pdfDoc.numPages, skippedPages, imagePages };
+  const used = new Set();
+  const joined = _p2eJoinStrips(_p2eJoinColumnBands(tables), spares, used);
+  return { tables: _p2eWithGroupRows(_p2eJoinBandsByKey(_p2eStitchTables(joined))), textRows: textRows.filter(row => !used.has(row.page)),
+    totalPages: pdfDoc.numPages, skippedPages, imagePages };
 }
 
 // A whole row is treated as bold only when EVERY item on it is bold —
@@ -4958,7 +4963,30 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learned
     if (text) textRows.push({ page, text });
   });
   tables.sort((a, b) => b.top - a.top || a.left - b.left);
-  return { tables, textRows };
+  // A page with no table may still be a strip of one: a wide sheet printed
+  // "down, then over" puts a text column of its own on later pages (Supplier
+  // Name alone, 2026-12-24). Its lines, cut into cells at wide gaps, kept with
+  // their heights for _p2eJoinStrips; used only if they line up with a table.
+  let spare = null;
+  const free = rest.filter((ln, li) => !consumedLines.has(restIdx[li]) && !_p2ePageFurniture(ln) && ln.items.length);
+  if (!tables.length && free.length >= 3) {
+    const cellsOf = ln => {
+      const cells = [];
+      let last = null;
+      for (const item of [...ln.items].sort((a, b) => a.x - b.x)) {
+        const gap = last ? item.x - (last.x + (last.width || 0)) : Infinity;
+        if (last && gap < Math.max(6, 1.2 * (item.fontSize || 10))) cells[cells.length - 1] += ' ' + item.str;
+        else cells.push(item.str);
+        last = item;
+      }
+      return cells.map(text => text.trim());
+    };
+    spare = {
+      page, spare: true, rows: free.map(cellsOf), rowBands: _p2eLineBands(free.map(ln => [ln])), boldRows: new Set(),
+      ...position(free[0].top ?? free[0].y, free[free.length - 1].y, Math.min(...free.map(ln => ln.items[0].x))),
+    };
+  }
+  return { tables, textRows, spare };
 }
 
 function _p2eLineBands(rows) {
@@ -5145,6 +5173,108 @@ function _p2eJoinRun(run, sameCols, sameRows) {
   const last = run[run.length - 1];
   return { ...table, page: last.page, clearBelow: last.clearBelow, atBottom: last.atBottom, linesBelow: last.linesBelow,
     colXs: undefined, colCenters: table.rows[0].map((_, c) => c) };
+}
+
+// A wide sheet printed "down, then over" whose later bands hold text columns
+// on their own (2026-12-24, a council's 633-page payment list: Date | Amount
+// on pages 1–211, Supplier Name alone on the next 211, …) — _p2eJoinColumnBands
+// sees one table per band page only on the first band: a page with one text
+// column is no table, and a tall row (wrapped text in another band) splits a
+// page's table in two. Here a run of consecutive pages, each one part — its
+// table, its table fragments stacked one above the other, or the lines of a
+// page with no table (`spares`, _p2eExtractPage) — is K pages a band, B ≥ 2
+// bands, when every page's row tops lie on the rows of the matching page of
+// the first band (within 1.5 pt; a sparse column may leave rows empty). The
+// first band must start with a real table, and no later band may repeat the
+// first band's columns (two copies of one form on two pages stay two). Rows
+// go side by side; the spares used are named in `used` (their lines leave the
+// Text sheet).
+export function _p2eJoinStrips(tables, spares = [], used = new Set()) {
+  if (!spares.length) return tables;
+  const byPage = new Map();
+  for (const t of tables) (byPage.get(t.page) ?? byPage.set(t.page, []).get(t.page)).push(t);
+  const width = t => Math.max(0, ...t.rows.map(r => r.length));
+  // a page's table fragments with the same columns, one above the other, as one part
+  const partOf = page => {
+    const list = byPage.get(page);
+    if (!list) return spares.find(sp => sp.page === page) ?? null;
+    if (list.length === 1) return list[0];
+    if (list.some(t => width(t) !== width(list[0]) || !t.rowBands)) return null;
+    const sorted = [...list].sort((a, b) => b.top - a.top);
+    return { ...sorted[0], rows: sorted.flatMap(t => t.rows), rowBands: sorted.flatMap(t => t.rowBands),
+      cellStyles: sorted.every(t => t.cellStyles) ? sorted.flatMap(t => t.cellStyles) : undefined,
+      rowHeights: sorted.every(t => t.rowHeights) ? sorted.flatMap(t => t.rowHeights) : undefined,
+      boldRows: new Set(sorted.flatMap((t, n) => [...(t.boldRows ?? [])].map(r => r + sorted.slice(0, n).reduce((a, x) => a + x.rows.length, 0)))),
+      merges: [], fragments: sorted, bottom: sorted[sorted.length - 1].bottom, clearBelow: sorted[sorted.length - 1].clearBelow,
+      atBottom: sorted[sorted.length - 1].atBottom, linesBelow: sorted[sorted.length - 1].linesBelow };
+  };
+  const tops = t => (t.rowBands ?? []).map(b => b[0]);
+  // every row of `part` stands on a row of `base`: the row index in base, or null
+  const onRows = (part, base) => {
+    const bt = tops(base), pt = tops(part);
+    if (!pt.length || pt.length > bt.length || pt.length !== part.rows.length) return null;
+    const at = pt.map(y => bt.findIndex(b => Math.abs(b - y) <= 1.5));
+    return at.every((i, n) => i >= 0 && (n === 0 || i > at[n - 1])) ? at : null;
+  };
+  const pages = [...new Set([...byPage.keys(), ...spares.map(sp => sp.page)])].sort((a, b) => a - b);
+  const out = [], consumed = new Set();
+  let i = 0;
+  while (i < pages.length) {
+    let j = i;
+    while (j + 1 < pages.length && pages[j + 1] === pages[j] + 1) j++;
+    const run = pages.slice(i, j + 1).map(partOf);
+    i = j + 1;
+    if (run.length < 2 || run.some(p => !p) || !run.some(p => p.spare)) continue;
+    const N = run.length;
+    let found = null;
+    for (let K = 1; K <= N / 2 && !found; K++) {
+      if (N % K) continue;
+      // the first band is tables; a later band's table has its pair's rows,
+      // row for row — only a page of lines (a sparse text column) may miss some
+      if (run.slice(0, K).some(p => p.spare)) continue;
+      const maps = run.map((part, n) => (n < K ? part.rows.map((_, r) => r)
+        : !part.spare && part.rows.length !== run[n % K].rows.length ? null : onRows(part, run[n % K])));
+      if (maps.some(m => !m)) continue;
+      // later bands are other columns, not the first band again
+      const sig = t => `${width(t)}|${t.rows[0]?.join('\u0001')}`;
+      if (Array.from({ length: N / K - 1 }, (_, b) => run[(b + 1) * K]).some(t => sig(t) === sig(run[0]))) continue;
+      found = { K, maps };
+    }
+    if (!found) continue;
+    const { K, maps } = found, B = N / K;
+    const first = run[0];
+    const table = { ...first, rows: [], boldRows: new Set(), cellStyles: [], rowHeights: [], merges: [],
+      sourcePages: pages.slice(j - N + 1, j + 1), colXs: undefined, colCenters: undefined, spare: undefined };
+    for (let k = 0; k < K; k++) {
+      const base = run[k];
+      base.rows.forEach((baseRow, r) => {
+        const row = [], styles = [];
+        for (let b = 0; b < B; b++) {
+          const n = b * K + k, part = run[n], w = width(part);
+          const at = maps[n].indexOf(r);
+          const cells = at >= 0 ? part.rows[at] : [];
+          row.push(...Array.from({ length: w }, (_, c) => cells[c] ?? ''));
+          styles.push(...Array.from({ length: w }, (_, c) => (at >= 0 ? part.cellStyles?.[at]?.[c] : null) ?? {}));   // applyExcelStyles reads every cell's
+        }
+        if (base.boldRows?.has(r)) table.boldRows.add(table.rows.length);
+        table.rows.push(row);
+        table.cellStyles.push(styles);
+        table.rowHeights.push(base.rowHeights?.[r] ?? null);
+      });
+    }
+    const last = run[N - 1];
+    Object.assign(table, { page: last.page, clearBelow: last.clearBelow, atBottom: last.atBottom, linesBelow: last.linesBelow,
+      colCenters: table.rows[0].map((_, c) => c) });
+    for (const part of run) {
+      if (part.spare) used.add(part.page);
+      for (const t of part.fragments ?? [part]) consumed.add(t);
+    }
+    out.push({ at: first.page, table });
+  }
+  if (!out.length) return tables;
+  const result = tables.filter(t => !consumed.has(t));
+  for (const { table } of out) result.push(table);
+  return result.sort((a, b) => Math.min(...(a.sourcePages ?? [a.page])) - Math.min(...(b.sourcePages ?? [b.page])) || b.top - a.top);
 }
 
 // Bands of a wide sheet whose first column is repeated on every band (print

@@ -17,7 +17,7 @@ global.document = {
 global.window    = globalThis;
 global.Worker    = class { postMessage() {} terminate() {} addEventListener() {} };
 
-const { _p2eHasUnrepresentedImage, _p2eCellValue, _p2eDecimalMark, _p2eTableMark, _p2eExtractPage, _p2eStitchTables, _p2eJoinColumnBands, _p2eSmallPrintScale, _p2eJoinBandsByKey, _p2eWithGroupRows, _p2eBuildWorkbook } = await import('../js/processor.js');
+const { _p2eHasUnrepresentedImage, _p2eCellValue, _p2eDecimalMark, _p2eTableMark, _p2eExtractPage, _p2eStitchTables, _p2eJoinColumnBands, _p2eJoinStrips, _p2eSmallPrintScale, _p2eJoinBandsByKey, _p2eWithGroupRows, _p2eBuildWorkbook } = await import('../js/processor.js');
 const { detectTables, groupItemsIntoLines } = await import('../js/pdf2wordTables.js');
 
 const { initPdf2ExcelOptions, hidePdf2ExcelOptions, renderP2eConfidence } = await import('../js/pdf2excelUI.js');
@@ -761,6 +761,52 @@ test('two different tables on two pages that don\'t share their rows are left ap
 test('bands of different lengths are left apart', () => {
   const parts = [band(1, ['ID', 'A'], 1000, 45, true), band(2, ['ID', 'A'], 1045, 10, false), band(3, ['D'], 1000, 45, true)];
   expect(_p2eJoinColumnBands(parts).length).toBe(3);
+});
+
+// ── Bands whose later columns stand alone on their pages (2026-12-24) ──
+// A council's payment list printed by LibreOffice "down, then over": Date |
+// Amount on the first band's pages, Supplier Name alone on the next band's —
+// no table there, only lines at the same heights (`spares`).
+console.log('\n_p2eJoinStrips — later bands with one text column:');
+const spareOf = (page, cells, n, head, skip = new Set()) => {
+  const rows = [], rowBands = [];
+  if (head) { rows.push([head]); rowBands.push([780, 768]); }
+  for (let k = 0; k < n; k++) { if (skip.has(k)) continue; rows.push(cells.map(c => `${c}${k}`)); rowBands.push([766 - 15 * k, 754 - 15 * k]); }
+  return { page, spare: true, rows, rowBands, boldRows: new Set() };
+};
+test('down, then over: Date | Amount on pages 1–2, Supplier alone on pages 3–4 → one table of 3 columns', () => {
+  const used = new Set();
+  const out = _p2eStitchTables(_p2eJoinStrips(_p2eJoinColumnBands([band(1, ['Date', 'Amount'], 0, 45, true), band(2, ['Date', 'Amount'], 45, 10, false)]),
+    [spareOf(3, ['Supplier '], 45, 'Supplier'), spareOf(4, ['Supplier '], 10, null)], used));
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(56);
+  expect(out[0].rows[0]).toEqual(['Date', 'Amount', 'Supplier']);
+  expect(out[0].rows[1]).toEqual(['Date0', 'Amount0', 'Supplier 0']);
+  expect([...used]).toEqual([3, 4]);
+});
+test('a sparse text column leaves its empty rows empty', () => {
+  const out = _p2eJoinStrips([band(1, ['ID', 'A'], 0, 6, true)], [spareOf(2, ['Note '], 6, 'Note', new Set([1, 4]))]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows[2]).toEqual(['1', 'A1', '']);
+  expect(out[0].rows[3]).toEqual(['2', 'A2', 'Note 2']);
+});
+test('a band page cut in two by a tall row is one part', () => {
+  const a = band(2, ['ID', 'A'], 0, 6, false);
+  const top = { ...a, rows: a.rows.slice(0, 3), rowBands: a.rowBands.slice(0, 3), top: 770 };
+  const bottom = { ...a, rows: a.rows.slice(3), rowBands: a.rowBands.slice(3), top: 700 };
+  const out = _p2eJoinStrips([{ ...band(1, ['ID', 'A'], 0, 6, true), top: 790 }, top, bottom],
+    [spareOf(3, ['N '], 6, 'N'), spareOf(4, ['N '], 6, null)]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(13);
+  expect(out[0].rows[12]).toEqual(['5', 'A5', 'N 5']);
+});
+test('a page of lines at other heights is no band: left apart, its lines stay text', () => {
+  const used = new Set();
+  const lines = { page: 2, spare: true, rows: [['Notes'], ['Paid on time'], ['Signed']], rowBands: [[700, 690], [671, 661], [642, 632]], boldRows: new Set() };
+  const out = _p2eJoinStrips([band(1, ['ID', 'A'], 0, 6, true)], [lines], used);
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(7);
+  expect(used.size).toBe(0);
 });
 
 // Right-aligned numbers of different lengths (2026-11-25): "649" starts 5.5 pt

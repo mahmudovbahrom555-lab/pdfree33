@@ -121,6 +121,20 @@ await test('a wide spreadsheet printed in two column bands comes back as ONE tab
   if (!summary.includes('1-4')) throw new Error(`page range: ${summary}`);
 });
 
+// Later bands that hold one long text column each (2026-12-24, a council's
+// 633-page payment list): no table on those pages, only lines at the rows'
+// heights. Two bands of text after Order | Qty (LibreOffice, 9 pages).
+await test('a wide sheet whose later bands are single text columns comes back as ONE table of 4 columns', async () => {
+  const { page } = await open(null, path.join(__dirname, '..', 'fixtures', 'pdf2excel-strips', 'orders-wide.pdf'));
+  const file = await convert(page);
+  const zip = await JSZip.loadAsync(fs.readFileSync(file));
+  const names = [...(await zip.file('xl/workbook.xml').async('string')).matchAll(/<sheet [^>]*name="([^"]+)"/g)].map(m => m[1]);
+  if (names.join() !== 'Table 1') throw new Error(`sheets: ${names.join(', ')}`);
+  const c = await cells(file);
+  if ([c.A1, c.B1, c.C1, c.D1].join() !== 'Order,Qty,Customer,Delivery address') throw new Error(`heading ${[c.A1, c.B1, c.C1, c.D1]}`);
+  if (c.A121 !== 'A1120' || !/ Ltd$/.test(c.C121) || !/ 120$/.test(c.D121) || c.A122 !== undefined) throw new Error(`last row ${[c.A121, c.C121, c.D121]}`);
+});
+
 // A sheet printed "fit to width" (LibreOffice, 16 columns, 5.2 pt text) — the
 // detector's distances are in points, so rows merged and columns ran together:
 // no table, or columns in pairs (2026-11-26). The page is now read enlarged.
