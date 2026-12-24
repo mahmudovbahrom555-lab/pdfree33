@@ -198,6 +198,27 @@ await testAsync('a real financial table (multi-word labels, large amounts correc
   if (sheet.eri < 70) throw new Error(`expected eri >= 70 (must clear processor.js's demotion threshold), got ${sheet.eri}`);
 });
 
+await testAsync('a register of names, addresses and text dates does NOT trip proseVsData', async () => {
+  // Round trip 2026-12-24: a register printed as three page bands was joined
+  // into one 6-column table, then flattened to text by this check: addresses
+  // push the average past 2 words a cell and pdf2excel keeps dd/mm/yyyy dates
+  // as text, so no column counted as data. A date column is that anchor.
+  const buf = await buildXlsx([{
+    name: 'Table 1',
+    rows: [
+      [S('Surname'), S('Forename'), S('Home Address'), S('Date of Birth'), S('NOK')],
+      [S('Hall'), S('George'), S('68 , Avon Avenue, NORTH SHIELDS, NE29 7RT'), S('12/04/1949'), S('Y')],
+      [S('Crompton'), S('Geoffrey'), S('9 , West Vallum, NEWCASTLE UPON TYNE, NE15 7TL'), S('07/12/1940'), S('Y')],
+      [S('Curry'), S('William'), S('93 Moorland House, Newcastle upon Tyne NE5 3SA'), S('1951-03-02'), S('N')],
+    ],
+  }]);
+  const sheet = (await evaluateXlsxStructural(buf)).sheets[0];
+  if (sheet.components.proseVsData !== 1) {
+    throw new Error(`expected proseVsData === 1 (a date column IS an anchor), got ${sheet.components.proseVsData}`);
+  }
+  if (sheet.eri < 70) throw new Error(`expected eri >= 70, got ${sheet.eri}`);
+});
+
 await testAsync('ragged row lengths penalize columnConsistency', async () => {
   const buf = await buildXlsx([{
     name: 'Table 1',

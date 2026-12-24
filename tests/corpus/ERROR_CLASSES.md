@@ -1533,6 +1533,11 @@ the same columns count as one part. **Confirmed** on that list and on two invent
 **Open:** sheets whose FIRST band is a text column too (a list of titles) — every page is lines; joining them needs a
 guard against ordinary multi-page text (not done).
 **Status:** `fixed` — checked on pdfree.io 2026-12-24 (#425, e2e pdf2excel-preview 11/11 incl. the band case).
+**Also (2026-12-24, one document so far):** a register printed as three one-page bands (names; address and dates;
+next of kin) was joined right and then flattened to the Text sheet by the workbook check: eriScoreXlsx's proseVsData
+saw addresses (over 2 words a cell) and no numeric column, since dd/mm/yyyy dates stay text — ERI 68.5 under 70. A
+date column now counts as the data column the check looks for. Dev: that register cells 0.006 → 1.000, 0 worse;
+holdout: unchanged, 0 worse. The same check's twin for pdf2md (pdf2wordTables.js) is left as it is.
 
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
