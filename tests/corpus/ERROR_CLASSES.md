@@ -1532,7 +1532,7 @@ the same columns count as one part. **Confirmed** on that list and on two invent
 0.722 → 1.000, whole rows 0.000 → 0.983, 0 files worse; holdout 48 (run once) — unchanged (no such sheet), 0 worse.
 **Open:** sheets whose FIRST band is a text column too (a list of titles) — every page is lines; joining them needs a
 guard against ordinary multi-page text (not done).
-**Status:** `released` (pending the check on pdfree.io).
+**Status:** `fixed` — checked on pdfree.io 2026-12-24 (#425, e2e pdf2excel-preview 11/11 incl. the band case).
 
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
