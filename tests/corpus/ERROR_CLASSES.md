@@ -1563,6 +1563,23 @@ independent sources: dev 7 files better (data.gov.uk 1, Zenodo 6 creators), e.g.
 per page; confidence under the 0.85 gate on some pages.
 **Status:** `fixed` — checked on pdfree.io 2026-12-24 (#429: the papers list, numbers kept as numbers 0 → 0.97).
 
+## C51 — PDF→Excel: the pages of a long table don't join because a column's centre moves with its text
+
+Round trip (2026-12-25): an 11 040-row sheet printed as 4 bands of 217 pages came back as 66 tables. Pages join
+(_p2eStitchTables) and bands join (_p2eJoinColumnBands) when their columns match — for tables read by alignment, by
+each column's centre within 8 pt. That centre is the mean of every piece's left edge, second words included, so a
+column of bank names moved 148–181 pt from page to page. Also on that sheet: a heading page over right-aligned
+numbers (read by _p2eLedgerTables) has its labels at the cells' left, its numbers at the right; a band of text
+columns ("PRIV | CITY") reads as headed on every page, so bands by heading went wrong, and by layout one heading page
+fell in the band before. **Fix:** detectTables gives each column where its text starts and ends (`colStarts`,
+`colEnds`, kept in step by every column split and drop; ledger tables from their data); columns match by centre (8 pt)
+or start or end (2 pt) — one rule, `_p2eSameColumns`, for pages and bands; bands are tried by heading, then by layout,
+then as equal runs of pages (as many as layouts, each run ≥ 90 % one layout, the next another). **Confirmed** on
+independent sources: dev 2 better (Zenodo, 2 creators), holdout 3 better (3 creators). **Measure** vs #431's build:
+dev 48 — that sheet cells 0.508 → 0.955, one table 11 040 × 26 like the original; another sheet whole rows 0 → 0.958;
+0 worse (one harness timeout, the file converted the same on rerun); holdout 48 (run once) — 3 better, 0 worse.
+**Status:** `in progress`
+
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
 (6 of 9 fail), repeated title columns (8 of 16), two-row headings (4 of 9), fit-to-width (5 of 12); and a column

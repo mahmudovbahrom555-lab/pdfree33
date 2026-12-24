@@ -369,6 +369,40 @@ test('prose lines starting with a number at different widths are not cut', () =>
   expect(tables.length).toBe(0);
 });
 
+// ── Text tables matched by where their columns start (2026-12-25) ──
+// A column's centre is the mean of every piece's left edge, second words
+// included: a column of bank names moved 148–181 pt from page to page, and a
+// 11 040-row list came back as 61 tables.
+console.log('\n_p2eStitchTables / _p2eJoinColumnBands — columns by their edges:');
+const textPage = (page, rows, centers, starts, ends) => ({ page, rows, colCenters: centers, colStarts: starts, colEnds: ends,
+  rowBands: rows.map((_, r) => [780 - 14 * r, 770 - 14 * r]), confidence: 1, boldRows: new Set(),
+  clearAbove: true, clearBelow: true, atTop: true, atBottom: true });
+const yearRows = (n, from) => Array.from({ length: n }, (_, r) => [String(2017 + ((from + r) % 7)), `BPR NAME ${from + r}`, 'Provinsi Jawa Timur']);
+test('pages whose name column centre moves 20 pt but starts at the same x are one table', () => {
+  const out = _p2eStitchTables([textPage(1, yearRows(5, 0), [86, 150, 358], [75.2, 99.5, 357.8]),
+    textPage(2, yearRows(5, 5), [86, 172, 358], [75.2, 99.5, 357.8])]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(10);
+});
+test('without the starts, a 20 pt move still keeps them apart', () => {
+  const out = _p2eStitchTables([textPage(1, yearRows(5, 0), [86, 150, 358]), textPage(2, yearRows(5, 5), [86, 172, 358])]);
+  expect(out.length).toBe(2);
+});
+test('down, then over in equal runs: a heading page laid out like the band before still lands in its own band', () => {
+  // 868 pages, 4 bands of 217 (2026-12-25): bands 2 and 3 both 10 numeric
+  // columns, band 3's heading page laid out like band 2
+  const K = 10;
+  const a = Array.from({ length: K }, (_, k) => textPage(1 + k, yearRows(5, 5 * k), [86, 150, 358], [75.2, 99.5, 357.8]));
+  const nums = (k, v) => Array.from({ length: 5 }, (_, r) => [`${9 + r}.${k}${v}`, `5.${r}${k}${v}`]);
+  const b = Array.from({ length: K }, (_, k) => textPage(1 + K + k, nums(k, 1), [60, 130], [55.7, 126.1], [97.4, 145.6]));
+  const c = Array.from({ length: K }, (_, k) => textPage(1 + 2 * K + k, nums(k, 2), [300, 380], [290.5, 366.8], [338.2, 386.3]));
+  c[0] = { ...c[0], colCenters: [60, 130], colStarts: [55.7, 126.1], colEnds: [97.4, 145.6] };   // laid out like band 2
+  const out = _p2eJoinColumnBands([...a, ...b, ...c]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(5 * K);
+  expect(out[0].rows[0]).toEqual(['2017', 'BPR NAME 0', 'Provinsi Jawa Timur', '9.01', '5.001', '9.02', '5.002']);
+});
+
 // ── _p2eExtractPage: ruled grids first ────────────────────
 // Real case: a 41-page ruled attestation list where text-alignment column
 // guessing got 574/842 records exact (spurious 9th column, wrapped names
