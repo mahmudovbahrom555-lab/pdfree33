@@ -24,7 +24,8 @@
 //
 //  Message contract:
 //   in  → { file: ArrayBuffer, options: {
-//             pages: number[], mode: 'single'|'separate',
+//             pages: number[], mode: 'single'|'separate'|'groups',
+//             groups?: number[][]   ('groups': one PDF per group, as 'separate')
 //             removeWatermarks: boolean } }
 //   out (mode:'single', byte-identical to the old shared-worker contract):
 //        { type: 'progress', value, label }
@@ -413,6 +414,66 @@ function _copyDoc(src) {
   return new PDFDocument(ctx, true, true);   // load()'s own steps: ignoreEncryption, updateMetadata
 }
 
+// The pages given, in their order, as one PDF: a copy of the parsed source
+// with every other page removed — see the comments inside for why removal
+// (not copyPages) and why bookmarks of removed pages go too. Shared by
+// 'single' (one file) and 'groups' (one file per group of pages).
+async function _keepPages(peekDoc, pageCount, pages, options) {
+  // ── Extract: keep only selected pages, preserve all shared resources ──
+  // pdf-lib copyPages() misses inherited page-tree resources (fonts, XObjects
+  // referenced at the /Pages node level), producing blank pages for many PDFs.
+  // removePage() operates within the same document context so all inherited
+  // resources remain reachable by the kept pages.
+  const srcDoc = _copyDoc(peekDoc);
+  // removePage() finds pages by /Count — a wrong one fails it (SPLIT-37EA)
+  self.fixPageTreeCounts(srcDoc);
+  if (options.removeWatermarks) _removeWatermarks(srcDoc);
+  const keepSet = new Set(pages.map(p => p - 1)); // convert to 0-indexed
+  // Captured BEFORE removePage() — page object identity (and therefore a
+  // bookmark's /Dest reference to it) is unaffected by removal, only the
+  // /Pages tree linkage changes, so these refs stay valid for the filter
+  // below regardless of the pages' new ordinal positions.
+  const survivingRefTags = new Set();
+  const pagesBeforeRemoval = srcDoc.getPages();
+  for (const idx of keepSet) survivingRefTags.add(pagesBeforeRemoval[idx].ref.tag);
+  // Captured BEFORE removal for the same reason as survivingRefTags above —
+  // these PDFPage objects stay valid (same doc, same underlying refs) no
+  // matter what removePage() does below, and this is the sequence Extract's
+  // "reverse page order" option (and any future out-of-order selection)
+  // actually needs in the output.
+  const orderedPageObjs = pages.map(p => pagesBeforeRemoval[p - 1]);
+  for (let i = pageCount - 1; i >= 0; i--) {
+    if (!keepSet.has(i)) srcDoc.removePage(i);
+  }
+  // removePage() only removes pages, it never reorders the survivors — they
+  // stay in their original relative order regardless of what sequence
+  // `pages` was given in. That's correct for a plain subset extraction, but
+  // silently ignores the "reverse" option and any other non-ascending
+  // selection. Only pay for a reorder pass when the requested order and the
+  // now-ascending survivor order actually differ (the common case — no
+  // reverse, ascending pick — needs none).
+  const needsReorder = pages.some((p, i) => i > 0 && p <= pages[i - 1]);
+  if (needsReorder) {
+    for (let i = srcDoc.getPageCount() - 1; i >= 0; i--) srcDoc.removePage(i);
+    for (const pageObj of orderedPageObjs) srcDoc.addPage(pageObj);
+  }
+  // removePage() only unlinks a page from the /Pages tree — the source
+  // document's /Outlines (bookmarks) still reference the removed pages by
+  // object ref, and those refs still resolve (pdf-lib's save() doesn't
+  // garbage-collect objects reachable from ANY part of the catalog, not
+  // just /Pages). Left alone, the exported file both shows dangling
+  // bookmarks pointing outside the visible page range AND keeps the
+  // "removed" pages' full content recoverable through them — a real
+  // content-retention bug for the common case of extracting a subset to
+  // deliberately exclude other pages before sharing. Filtering /Outlines
+  // down to only the bookmarks whose target page survived (see
+  // _filterOutlinesForSurvivors's own header comment) closes the same leak
+  // while preserving navigation for the pages that are actually still here.
+  if (pages.length < pageCount) _filterOutlinesForSurvivors(srcDoc, survivingRefTags);
+  _pruneUnreachable(srcDoc);
+  return srcDoc.save();
+}
+
 // ── Split handler ────────────────────────────────────────────────────
 // 'single' branch is a verbatim copy of worker.js:630-685 (unchanged wire
 // shape). 'separate' branch is worker.js:693-716's same per-page algorithm,
@@ -438,64 +499,43 @@ async function handleSplit(fileBuffer, options) {
   self.postMessage({ type: 'progress', value: 5, label: 'Loading PDF...' });
 
   if (options.mode === 'single') {
-    // ── Extract: keep only selected pages, preserve all shared resources ──
-    // pdf-lib copyPages() misses inherited page-tree resources (fonts, XObjects
-    // referenced at the /Pages node level), producing blank pages for many PDFs.
-    // removePage() operates within the same document context so all inherited
-    // resources remain reachable by the kept pages.
-    const srcDoc = _copyDoc(peekDoc);
-    // removePage() finds pages by /Count — a wrong one fails it (SPLIT-37EA)
-    self.fixPageTreeCounts(srcDoc);
-    if (options.removeWatermarks) _removeWatermarks(srcDoc);
-    const keepSet = new Set(pages.map(p => p - 1)); // convert to 0-indexed
-    // Captured BEFORE removePage() — page object identity (and therefore a
-    // bookmark's /Dest reference to it) is unaffected by removal, only the
-    // /Pages tree linkage changes, so these refs stay valid for the filter
-    // below regardless of the pages' new ordinal positions.
-    const survivingRefTags = new Set();
-    const pagesBeforeRemoval = srcDoc.getPages();
-    for (const idx of keepSet) survivingRefTags.add(pagesBeforeRemoval[idx].ref.tag);
-    // Captured BEFORE removal for the same reason as survivingRefTags above —
-    // these PDFPage objects stay valid (same doc, same underlying refs) no
-    // matter what removePage() does below, and this is the sequence Extract's
-    // "reverse page order" option (and any future out-of-order selection)
-    // actually needs in the output.
-    const orderedPageObjs = pages.map(p => pagesBeforeRemoval[p - 1]);
-    for (let i = pageCount - 1; i >= 0; i--) {
-      if (!keepSet.has(i)) srcDoc.removePage(i);
-    }
-    // removePage() only removes pages, it never reorders the survivors — they
-    // stay in their original relative order regardless of what sequence
-    // `pages` was given in. That's correct for a plain subset extraction, but
-    // silently ignores the "reverse" option and any other non-ascending
-    // selection. Only pay for a reorder pass when the requested order and the
-    // now-ascending survivor order actually differ (the common case — no
-    // reverse, ascending pick — needs none).
-    const needsReorder = pages.some((p, i) => i > 0 && p <= pages[i - 1]);
-    if (needsReorder) {
-      for (let i = srcDoc.getPageCount() - 1; i >= 0; i--) srcDoc.removePage(i);
-      for (const pageObj of orderedPageObjs) srcDoc.addPage(pageObj);
-    }
-    // removePage() only unlinks a page from the /Pages tree — the source
-    // document's /Outlines (bookmarks) still reference the removed pages by
-    // object ref, and those refs still resolve (pdf-lib's save() doesn't
-    // garbage-collect objects reachable from ANY part of the catalog, not
-    // just /Pages). Left alone, the exported file both shows dangling
-    // bookmarks pointing outside the visible page range AND keeps the
-    // "removed" pages' full content recoverable through them — a real
-    // content-retention bug for the common case of extracting a subset to
-    // deliberately exclude other pages before sharing. Filtering /Outlines
-    // down to only the bookmarks whose target page survived (see
-    // _filterOutlinesForSurvivors's own header comment) closes the same leak
-    // while preserving navigation for the pages that are actually still here.
-    if (pages.length < pageCount) _filterOutlinesForSurvivors(srcDoc, survivingRefTags);
-    self.postMessage({ type: 'progress', value: 90, label: 'Saving...' });
-    _pruneUnreachable(srcDoc);
-    const bytes = await srcDoc.save();
+    self.postMessage({ type: 'progress', value: 50, label: 'Saving...' });
+    const bytes = await _keepPages(peekDoc, pageCount, pages, options);
     self.postMessage(
       { type: 'done', result: bytes.buffer, mode: 'single', totalPages: pages.length },
       [bytes.buffer]
     );
+
+  } else if (options.mode === 'groups') {
+    // ── Split into parts: each group of pages (a range the person cut) → one
+    // PDF, streamed back one at a time like 'separate' (2026-12-25: people
+    // re-ran Split up to 69 times on one file, one range per run).
+    const groups = (options.groups || [])
+      .map(g => g.filter(p => p >= 1 && p <= pageCount))
+      .filter(g => g.length);
+    if (!groups.length) throw new Error('No valid pages selected');
+    const width = String(groups.length).length;
+    for (let i = 0; i < groups.length; i++) {
+      const group = groups[i];
+      const bytes = await _keepPages(peekDoc, pageCount, group, options);
+      // the pages it holds, runs as "6-8": a painted file of pages 1 and 5 is
+      // "1_5", never "1-5"
+      const span = group.reduce((runs, p) => {
+        const run = runs[runs.length - 1];
+        if (run && p === run[1] + 1) run[1] = p; else runs.push([p, p]);
+        return runs;
+      }, []).map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join('_');
+      self.postMessage(
+        { type: 'page', name: `part_${String(i + 1).padStart(width, '0')}_pages_${span}.pdf`, buffer: bytes.buffer, index: i, total: groups.length },
+        [bytes.buffer]
+      );
+      self.postMessage({
+        type:  'progress',
+        value: 10 + Math.round(((i + 1) / groups.length) * 80),
+        label: `Part ${i + 1} of ${groups.length}...`,
+      });
+    }
+    self.postMessage({ type: 'done', mode: 'groups', totalPages: groups.length });
 
   } else {
     // ── Split: each selected page → individual PDF, streamed back one at a
