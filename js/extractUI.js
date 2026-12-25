@@ -42,6 +42,17 @@ let _modeTouched   = false;   // true once the user picks a mode themselves —
                                // override an explicit choice, only the
                                // other way around
 let _reverse       = false;
+// 'parts' mode: page numbers after which a new file starts (2026-12-25 —
+// people re-ran Split up to 69 times on one file, one range per run)
+let _cuts          = new Set();
+// …or pages painted into files, in any order ('paint' tool): page → file index
+let _partTool      = 'cut';
+let _paint         = new Map();
+let _activeFile    = 0;
+let _fileCount     = 1;
+let _lastPainted   = 0;
+let _drag          = null;
+let _suppressClick = false;
 let _thumbPage     = 0;       // 0-based current thumbnail page
 let _pdfDoc        = null;
 let _thumbsCache   = new Map(); // pageNum → canvas
@@ -54,6 +65,9 @@ let _rangeTimer;
 export function getExtractParams() {
   if (_rangeTimer !== undefined) _applyRange();
   const pages = [..._selectedPages].sort((a, b) => a - b);
+  if (_mode === 'parts') {
+    return { pages, mode: 'groups', groups: _groups(), partTool: _partTool, removeWatermarks: getWmRemove() };
+  }
   return {
     pages:            _reverse ? [...pages].reverse() : pages,
     mode:             _mode,
@@ -84,6 +98,11 @@ export async function initExtractOptions(file, defaultMode = 'single') {
   _pageCount     = 0;
   _selectedPages = new Set();
   _mode          = defaultMode;
+  _cuts          = new Set();
+  _partTool      = 'cut';
+  _paint         = new Map();
+  _activeFile    = 0;
+  _fileCount     = 1;
   _defaultMode   = defaultMode;
   _modeTouched   = false;
   _reverse       = false;
@@ -175,6 +194,11 @@ function _panelHTML() {
               <strong>${t('ext_mode_separate')}</strong>
               <small>${t('ext_mode_separate_desc')}</small>
             </label>
+            <label class="ext-mode ${_mode === 'parts' ? 'ext-mode--active' : ''}">
+              <input type="radio" name="extMode" value="parts" ${_mode === 'parts' ? 'checked' : ''}>
+              <strong>${t('ext_mode_parts')}</strong>
+              <small>${t('ext_mode_parts_desc')}</small>
+            </label>
           </div>
         </div>
 
@@ -188,7 +212,7 @@ function _panelHTML() {
             <button type="button" id="extRangeApply" class="ext-apply-btn">${t('ext_apply')}</button>
           </div>
           <div id="extRangeStatus" class="ext-range-status" role="status" aria-live="polite"></div>
-          <div class="ext-quick-btns">
+          <div class="ext-quick-btns" id="extQuickBtns" ${_mode === 'parts' ? 'hidden' : ''}>
             <button type="button" class="ext-quick-btn" data-preset="all">${t('ext_preset_all')}</button>
             <button type="button" class="ext-quick-btn" data-preset="odd">${t('ext_preset_odd')}</button>
             <button type="button" class="ext-quick-btn" data-preset="even">${t('ext_preset_even')}</button>
@@ -202,7 +226,7 @@ function _panelHTML() {
           <div class="ext-section__title">
             <span class="ext-step">3</span>${t('ext_step_options')}
           </div>
-          <label class="compress-preserve">
+          <label class="compress-preserve" id="extReverseRow" ${_mode === 'parts' ? 'hidden' : ''}>
             <input type="checkbox" id="extReverse">
             <span class="compress-preserve__box" aria-hidden="true"></span>
             <div class="compress-preserve__text">
@@ -215,6 +239,22 @@ function _panelHTML() {
       </div>
 
       <div class="ext-thumbs-col">
+        <div class="ext-parts" id="extParts" ${_mode === 'parts' ? '' : 'hidden'}>
+          <div class="ext-part-tools" role="group">
+            <button type="button" class="ext-part-tool" data-tool="cut" aria-pressed="${_partTool === 'cut'}">${t('ext_tool_cut')}</button>
+            <button type="button" class="ext-part-tool" data-tool="paint" aria-pressed="${_partTool === 'paint'}">${t('ext_tool_paint')}</button>
+          </div>
+          <div class="ext-every" id="extEvery" ${_partTool === 'cut' ? '' : 'hidden'}>
+            <label for="extEveryN">${t('ext_every_n_label')}</label>
+            <input type="number" id="extEveryN" class="ext-every-input" min="1" step="1" inputmode="numeric" value="10">
+            <button type="button" id="extEveryApply" class="ext-apply-btn">${t('ext_apply')}</button>
+          </div>
+          <small class="ext-parts-hint" id="extCutHint" ${_partTool === 'cut' && !_cuts.size ? '' : 'hidden'}>${t('ext_cut_hint')}</small>
+          <div class="ext-palette" id="extPalette" ${_partTool === 'paint' ? '' : 'hidden'}>
+            <div class="ext-palette-files" id="extPaletteFiles"></div>
+            <small class="ext-parts-hint">${t('ext_paint_hint')}</small>
+          </div>
+        </div>
         <div class="ext-thumbs-grid" id="extThumbsGrid">
           <div class="split-loading">${t('ext_rendering_thumbs')}</div>
         </div>
@@ -238,11 +278,13 @@ function _panelHTML() {
 function _bindEvents() {
   _container.querySelectorAll('input[name="extMode"]').forEach(r => {
     r.addEventListener('change', e => {
+      const wasParts = _mode === 'parts';
       _mode        = e.target.value;
       _modeTouched = true;
       _container.querySelectorAll('.ext-mode').forEach(el => {
         el.classList.toggle('ext-mode--active', el.querySelector('input').value === _mode);
       });
+      if (wasParts !== (_mode === 'parts')) _enterParts();
     });
   });
 
@@ -271,8 +313,41 @@ function _bindEvents() {
 
   bindWmRemove();
 
+  document.getElementById('extEveryApply')?.addEventListener('click', _applyEveryN);
+  _container.querySelectorAll('.ext-part-tool').forEach(btn => btn.addEventListener('click', () => _setPartTool(btn.dataset.tool)));
+  _renderPalette();
+  // a mouse drag across thumbnails paints them all (a finger scrolls instead)
+  const grid = document.getElementById('extThumbsGrid');
+  grid?.addEventListener('pointerdown', e => {
+    if (_mode !== 'parts' || _partTool !== 'paint' || e.pointerType !== 'mouse' || e.button !== 0 || e.shiftKey) return;
+    const card = e.target.closest('.ext-thumb-card');
+    if (!card) return;
+    const p = parseInt(card.dataset.page);
+    _drag = { erase: _paint.get(p) === _activeFile, start: p, moved: false };
+  });
+  grid?.addEventListener('pointermove', e => {
+    if (!_drag || !(e.buttons & 1)) return;
+    const p = parseInt(document.elementFromPoint(e.clientX, e.clientY)?.closest('.ext-thumb-card')?.dataset.page);
+    if (!p || (p === _drag.start && !_drag.moved)) return;
+    if (!_drag.moved) { _paintPage(_drag.start, _drag.erase); _drag.moved = true; }
+    _paintPage(p, _drag.erase);
+    _lastPainted = p;
+    _afterPaint();
+  });
+  window.addEventListener('pointerup', () => {
+    // the click a drag ends with is not a pick — but when the drag ends on
+    // another page the browser sends none, so the flag can't wait for it
+    if (_drag?.moved) { _suppressClick = true; setTimeout(() => { _suppressClick = false; }, 0); }
+    _drag = null;
+  });
+  document.getElementById('extEveryN')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); _applyEveryN(); }
+  });
+
   document.getElementById('extClearSel')?.addEventListener('click', () => {
     _selectedPages.clear();
+    _cuts.clear();
+    _paint.clear();
     _refreshThumbSelections();
     _updateSelCount();
     _updateRangeInput();
@@ -312,11 +387,23 @@ async function _renderThumbPage(gen) {
     label.textContent = p;
     card.appendChild(label);
 
-    card.addEventListener('click', () => _togglePage(p));
+    if (_mode === 'parts' && p < _pageCount) card.appendChild(_cutButton(p));
+
+    card.addEventListener('click', e => _onCardClick(p, e));
+    // a page is a button: Tab to it, Enter or Space picks (or paints) it
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', t('ext_page_n', { n: p }));
+    card.addEventListener('keydown', e => {
+      if (e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      _onCardClick(p, e);
+    });
     grid.appendChild(card);
 
     _renderThumb(p, card, gen);
   }
+  _refreshParts();
 }
 
 async function _renderThumb(pageNum, card, gen) {
@@ -372,6 +459,8 @@ function _togglePage(p) {
   else                        { _selectedPages.add(p);    }
   _container?.querySelector(`.ext-thumb-card[data-page="${p}"]`)
     ?.classList.toggle('ext-thumb-card--sel', _selectedPages.has(p));
+  _container?.querySelector(`.ext-thumb-card[data-page="${p}"]`)?.setAttribute('aria-pressed', String(_selectedPages.has(p)));
+  _refreshParts();
   _updateSelCount();
   _updateRangeInput();
   _maybeSuggestMode();
@@ -379,14 +468,193 @@ function _togglePage(p) {
 
 function _refreshThumbSelections() {
   _container?.querySelectorAll('.ext-thumb-card').forEach(card => {
-    card.classList.toggle('ext-thumb-card--sel',
-      _selectedPages.has(parseInt(card.dataset.page)));
+    const sel = _selectedPages.has(parseInt(card.dataset.page));
+    card.classList.toggle('ext-thumb-card--sel', sel);
+    card.setAttribute('aria-pressed', String(sel));
+  });
+  _refreshParts();
+}
+
+// ── Parts ('parts' mode) ──────────────────────────────────────
+
+// The files the person will get: the selected pages in order, a new file
+// after every cut and wherever a page is left out.
+function _groups() {
+  if (_partTool === 'paint') {
+    const files = Array.from({ length: _fileCount }, () => []);
+    for (const [p, f] of _paint) files[f]?.push(p);
+    return files.map(f => f.sort((a, b) => a - b)).filter(f => f.length);
+  }
+  const pages = [..._selectedPages].sort((a, b) => a - b);
+  const groups = [];
+  pages.forEach((p, i) => {
+    if (i === 0 || _cuts.has(pages[i - 1]) || p !== pages[i - 1] + 1) groups.push([]);
+    groups[groups.length - 1].push(p);
+  });
+  return groups;
+}
+
+function _cutButton(p) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ext-cut-btn';
+  btn.textContent = '✂';
+  btn.setAttribute('aria-label', t('ext_cut_after', { n: p }));
+  btn.setAttribute('aria-pressed', String(_cuts.has(p)));
+  btn.addEventListener('click', e => {
+    e.stopPropagation();   // a cut is not a page pick
+    if (_cuts.has(p)) _cuts.delete(p); else _cuts.add(p);
+    _refreshParts();
+    _updateSelCount();
+    _updateRangeInput();
+  });
+  return btn;
+}
+
+// Each file in its own colour, its number on its first page, a bar where it ends.
+function _refreshParts() {
+  const parts = _mode === 'parts';
+  const hint = document.getElementById('extCutHint');
+  if (hint) hint.hidden = !(parts && _partTool === 'cut' && !_cuts.size);
+  const partOf = new Map();
+  if (parts && _partTool === 'paint') {
+    // colours and numbers follow the file the person painted, not the order
+    for (const [p, f] of _paint) partOf.set(p, { i: f, first: false });
+    for (let f = 0; f < _fileCount; f++) {
+      const first = Math.min(...[..._paint].filter(([, x]) => x === f).map(([p]) => p));
+      if (partOf.has(first)) partOf.get(first).first = true;
+    }
+  } else if (parts) _groups().forEach((g, i) => g.forEach((p, k) => partOf.set(p, { i, first: k === 0 })));
+  _container?.querySelectorAll('.ext-thumb-card').forEach(card => {
+    const p = parseInt(card.dataset.page);
+    const part = partOf.get(p);
+    for (let c = 0; c < 6; c++) card.classList.toggle(`ext-part-${c}`, !!part && part.i % 6 === c);
+    card.classList.toggle('ext-thumb-card--cut', parts && _cuts.has(p) && _selectedPages.has(p));
+    card.classList.toggle('ext-thumb-card--out', parts && !part);
+    // every page says its file — 16 thumbnails a screen hid where a part began;
+    // the part's first page filled, the others outlined
+    let badge = card.querySelector('.ext-part-badge');
+    if (part) {
+      if (!badge) { badge = document.createElement('span'); badge.className = 'ext-part-badge'; card.appendChild(badge); }
+      badge.textContent = t('ext_part_n', { n: part.i + 1 });
+      badge.classList.toggle('ext-part-badge--start', part.first);
+    } else badge?.remove();
+    const cut = card.querySelector('.ext-cut-btn');
+    if (cut) { cut.setAttribute('aria-pressed', String(_cuts.has(p))); cut.hidden = _partTool !== 'cut'; }
   });
 }
 
+function _onCardClick(p, e) {
+  if (_suppressClick) { _suppressClick = false; return; }
+  if (_mode !== 'parts' || _partTool !== 'paint') { _togglePage(p); return; }
+  if (e.shiftKey && _lastPainted) {
+    const [a, b] = _lastPainted < p ? [_lastPainted, p] : [p, _lastPainted];
+    for (let q = a; q <= b; q++) _paintPage(q, false);
+  } else {
+    _paintPage(p, _paint.get(p) === _activeFile);
+  }
+  _lastPainted = p;
+  _afterPaint();
+}
+
+function _paintPage(p, erase) {
+  if (erase) _paint.delete(p); else _paint.set(p, _activeFile);
+}
+
+function _afterPaint() {
+  _selectedPages = new Set(_paint.keys());
+  _refreshThumbSelections();
+  _updateSelCount();
+  _updateRangeInput();
+}
+
+function _renderPalette() {
+  const box = document.getElementById('extPaletteFiles');
+  if (!box) return;
+  box.innerHTML = '';
+  for (let f = 0; f < _fileCount; f++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `ext-palette-file ext-part-${f % 6}`;
+    btn.textContent = t('ext_part_n', { n: f + 1 });
+    btn.setAttribute('aria-pressed', String(f === _activeFile));
+    btn.addEventListener('click', () => { _activeFile = f; _renderPalette(); });
+    box.appendChild(btn);
+  }
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'ext-palette-add';
+  add.textContent = t('ext_file_new');
+  add.addEventListener('click', () => { _activeFile = _fileCount++; _renderPalette(); });
+  box.appendChild(add);
+}
+
+// Scissors ↔ paint keep the same files: the parts become painted files, and
+// painted files become parts in page order (a file in two places, two parts).
+function _setPartTool(tool) {
+  if (tool === _partTool) return;
+  if (tool === 'paint') {
+    _paint = new Map();
+    _groups().forEach((g, i) => g.forEach(p => _paint.set(p, i)));
+    _fileCount = Math.max(1, new Set(_paint.values()).size);
+    _activeFile = 0;
+  } else {
+    const pages = [..._paint.keys()].sort((a, b) => a - b);
+    _selectedPages = new Set(pages);
+    _cuts = new Set(pages.filter((p, i) => i < pages.length - 1 && _paint.get(pages[i + 1]) !== _paint.get(p)));
+  }
+  _partTool = tool;
+  _container?.querySelectorAll('.ext-part-tool').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
+  const every = document.getElementById('extEvery'), palette = document.getElementById('extPalette');
+  if (every) every.hidden = tool !== 'cut';
+  if (palette) palette.hidden = tool !== 'paint';
+  const inp = document.getElementById('extRangeInput');
+  if (inp) inp.readOnly = tool === 'paint';   // painted files aren't typed
+  const apply = document.getElementById('extRangeApply');
+  if (apply) apply.hidden = tool === 'paint';
+  _renderPalette();
+  _refreshThumbSelections();
+  _updateSelCount();
+  _updateRangeInput();
+}
+
+// Switching into or out of 'parts': every page selected to begin with, the
+// thumbnails drawn again with (or without) their scissors.
+function _enterParts() {
+  if (_mode === 'parts' && !_selectedPages.size) {
+    _selectedPages = new Set(Array.from({ length: _pageCount }, (_, i) => i + 1));
+  }
+  const partsBox = document.getElementById('extParts');
+  if (partsBox) partsBox.hidden = _mode !== 'parts';
+  // odd/even/halves pick pages, not files — out of the way while cutting into files
+  const quick = document.getElementById('extQuickBtns');
+  if (quick) quick.hidden = _mode === 'parts';
+  const inp = document.getElementById('extRangeInput');
+  if (inp) inp.readOnly = _mode === 'parts' && _partTool === 'paint';
+  const apply = document.getElementById('extRangeApply');
+  if (apply) apply.hidden = _mode === 'parts' && _partTool === 'paint';
+  // order within a part is the page order — reversing means nothing there
+  const reverse = document.getElementById('extReverseRow');
+  if (reverse) reverse.hidden = _mode === 'parts';
+  _gotoThumbPage().then(_refreshThumbSelections);
+  _updateSelCount();
+  _updateRangeInput();
+}
+
+function _applyEveryN() {
+  const n = parseInt(document.getElementById('extEveryN')?.value, 10);
+  if (!Number.isFinite(n) || n < 1) return;
+  _selectedPages = new Set(Array.from({ length: _pageCount }, (_, i) => i + 1));
+  _cuts = new Set();
+  for (let p = n; p < _pageCount; p += n) _cuts.add(p);
+  _refreshThumbSelections();
+  _updateSelCount();
+  _updateRangeInput();
+}
+
 function _updateSelCount() {
-  const n    = _selectedPages.size;
-  const text = tp(n, 'ext_selected_one', 'ext_selected_many');
+  const n    = _mode === 'parts' ? _groups().length : _selectedPages.size;
+  const text = _mode === 'parts' ? tp(n, 'ext_parts_one', 'ext_parts_many') : tp(n, 'ext_selected_one', 'ext_selected_many');
   for (const id of ['extSelCount', 'extRangeStatus']) {
     const el = document.getElementById(id);
     if (el) el.textContent = text;
@@ -396,7 +664,12 @@ function _updateSelCount() {
 function _updateRangeInput() {
   _clearPendingRange();
   const inp = document.getElementById('extRangeInput');
-  if (inp) inp.value = pagesToRangeString([..._selectedPages].sort((a, b) => a - b));
+  if (!inp) return;
+  inp.value = _mode === 'parts' && _partTool === 'paint'
+    ? _groups().map(g => pagesToRangeString(g)).join('  |  ')
+    : _mode === 'parts'
+    ? _groups().map(g => (g.length === 1 ? `${g[0]}` : `${g[0]}-${g[g.length - 1]}`)).join(', ')
+    : pagesToRangeString([..._selectedPages].sort((a, b) => a - b));
 }
 
 // ── Presets & range ───────────────────────────────────────────
@@ -483,8 +756,17 @@ function _clearPendingRange() {
 function _applyRange() {
   _clearPendingRange();
   const inp = document.getElementById('extRangeInput');
-  if (!inp) return;
-  _selectedPages = new Set(parseRange(inp.value, _pageCount));
+  if (!inp || inp.readOnly) return;
+  if (_mode === 'parts') {
+    // each comma-separated piece is one file: "1-10, 11-35, 36-"
+    const groups = inp.value.normalize('NFKC').replace(/[、;]/g, ',').split(',')
+      .map(part => parseRange(part.trim().replace(/[-–—~]\s*$/, `-${_pageCount}`), _pageCount))
+      .filter(g => g.length);
+    _selectedPages = new Set(groups.flat());
+    _cuts = new Set(groups.map(g => g[g.length - 1]).filter(p => p < _pageCount));
+  } else {
+    _selectedPages = new Set(parseRange(inp.value, _pageCount));
+  }
   _refreshThumbSelections();
   _updateSelCount();
   _maybeSuggestMode();
@@ -523,6 +805,7 @@ async function _selectNonBlank(btn) {
   const blank = _pageCount - keep.length;
   if (!blank) { showToast(t('ext_noblank_none')); return; }
   if (!keep.length) { showToast(t('ext_noblank_all')); return; }
+  if (_paintPicked(keep)) { showToast(tp(blank, 'ext_noblank_found_one', 'ext_noblank_found_many', { n: blank })); return; }
   _selectedPages = new Set(keep);
   _refreshThumbSelections();
   _updateSelCount();
@@ -540,9 +823,18 @@ function _applyPreset(preset) {
   else if (preset === 'first') pages = all.slice(0, Math.ceil(_pageCount / 2));
   else if (preset === 'last')  pages = all.slice(Math.ceil(_pageCount / 2));
   else return;
+  if (_paintPicked(pages)) return;
   _selectedPages = new Set(pages);
   _refreshThumbSelections();
   _updateSelCount();
   _updateRangeInput();
   _maybeSuggestMode();
+}
+
+// With the brush, a quick pick paints those pages into the file in hand.
+function _paintPicked(pages) {
+  if (_mode !== 'parts' || _partTool !== 'paint') return false;
+  pages.forEach(p => _paintPage(p, false));
+  _afterPaint();
+  return true;
 }

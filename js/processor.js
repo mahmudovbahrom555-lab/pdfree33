@@ -914,7 +914,7 @@ function _ensureSplitWorker() {
   return _splitWorker;
 }
 
-async function _runSplit(filesSnapshot, { pages, mode, removeWatermarks = false } = {}, toolKey = 'split') {
+async function _runSplit(filesSnapshot, { pages, mode, groups, partTool, removeWatermarks = false } = {}, toolKey = 'split') {
   if (!_checkSize(filesSnapshot[0], maxFileMb(toolKey))) { _abortUI(); return; }
   const _sf = filesSnapshot[0];
   const buffer = _sf._decryptedBuffer ? _sf._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await _readSelected(_sf));
@@ -940,7 +940,7 @@ async function _runSplit(filesSnapshot, { pages, mode, removeWatermarks = false 
   // removes the async gap entirely — streamZip is guaranteed ready before the
   // worker even starts producing pages.
   let streamZip = null;
-  if (mode === 'separate') {
+  if (mode === 'separate' || mode === 'groups') {
     await loadJSZip();
     streamZip = new window.JSZip();
   }
@@ -951,7 +951,7 @@ async function _runSplit(filesSnapshot, { pages, mode, removeWatermarks = false 
   //     each 'page' message (separate mode, data.buffer) — each transferred
   //     buffer must be consumed exactly once (Blob constructor, JSZip.file())
   //     and never stored for later reuse.
-  worker.postMessage({ file: buffer, options: { pages, mode, removeWatermarks } }, [buffer]);
+  worker.postMessage({ file: buffer, options: { pages, mode, groups, removeWatermarks } }, [buffer]);
 
   worker.onmessage = async (e) => {
     const data = e.data;
@@ -998,13 +998,14 @@ async function _runSplit(filesSnapshot, { pages, mode, removeWatermarks = false 
             meta  => setProgress(97 + Math.round(meta.percent / 100 * 2), t('prog_compressing'))
           );
           desc     = tp(data.totalPages, 'desc_split_separate', 'desc_split_separate_many', { n: data.totalPages, size: fmtSize(blob.size) });
-          filename = 'split_pages.zip';
+          filename = data.mode === 'groups' ? 'split_parts.zip' : 'split_pages.zip';
           streamZip = null;
         }
         // What the person got: one PDF, or a ZIP of how many files — on a phone
         // a ZIP is harder to find and open (zh report, 2026-11-21); before
         // changing the ZIP, see how often and on which devices it is given.
-        const mode = data.mode === 'single' ? 'pdf' : `zip_${_partsBucket(data.totalPages)}`;
+        // parts by scissors or by the brush — which one people reach for (2026-12-25)
+        const mode = data.mode === 'single' ? 'pdf' : `${data.mode === 'groups' ? `parts-${partTool === 'paint' ? 'paint' : 'cut'}` : 'zip'}_${_partsBucket(data.totalPages)}`;
 
         isProcessing = false;
         setFilesLocked(false);

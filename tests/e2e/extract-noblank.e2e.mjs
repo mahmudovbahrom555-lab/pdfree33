@@ -13,6 +13,9 @@
 import { chromium } from 'playwright';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import fs from 'fs';
+import os from 'os';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE_URL = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
@@ -24,7 +27,7 @@ async function test(name, fn) {
 }
 
 const browser = await chromium.launch();
-console.log(`\nextract — without blank pages E2E (${BASE_URL}):`);
+console.log(`\nextract — without blank pages, split by parts E2E (${BASE_URL}):`);
 try {
   await test('blank and scanned-blank pages left out, a page-number-only page kept → pages 1, 4, 5', async () => {
     const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
@@ -53,6 +56,100 @@ try {
       return out;
     });
     if (texts.length !== 3 || !/Text page one/.test(texts[0]) || !/Text page four/.test(texts[1]) || texts[2].trim() !== '5') throw new Error(JSON.stringify(texts));
+  });
+
+  // Split by parts (2026-12-25): people re-ran Split up to 69 times on one
+  // file, one range per run. Scissors between pages, "pages per file", or the
+  // parts typed — one ZIP, a PDF per part.
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let i = 1; i <= 20; i++) doc.addPage([300, 420]).drawText(`Page ${i}`, { x: 60, y: 200, size: 30, font });
+  const twenty = path.join(os.tmpdir(), `pdfree-twenty-${process.pid}.pdf`);
+  fs.writeFileSync(twenty, await doc.save());
+  const openParts = async () => {
+    const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+    await page.addInitScript(() => {
+      const orig = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = b => { if (b instanceof Blob && /zip/.test(b.type)) window.__zip = b; return orig(b); };
+    });
+    await page.goto(BASE_URL + '/split-pdf/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', twenty);
+    await page.locator('label.ext-mode:has(input[value="parts"])').click({ timeout: 30000 });
+    await page.waitForSelector('.ext-cut-btn');
+    return page;
+  };
+  await test('split by parts: two cuts with the scissors → a ZIP of pages 1-3, 4-7, 8-20', async () => {
+    const page = await openParts();
+    await page.click('.ext-thumb-card[data-page="3"] .ext-cut-btn');
+    await page.click('.ext-thumb-card[data-page="7"] .ext-cut-btn');
+    const range = (await page.inputValue('#extRangeInput')).replace(/\s/g, '');
+    if (range !== '1-3,4-7,8-20') throw new Error(`parts ${range}`);
+    if (await page.locator('#extReverseRow').isVisible()) throw new Error('reverse order offered in parts mode');
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.__zip, null, { timeout: 60000 });
+    const files = await page.evaluate(async () => {
+      await (await import('/js/pdf2jpgUI.js')).loadPdfJs();
+      const zip = await window.JSZip.loadAsync(await window.__zip.arrayBuffer());
+      const out = [];
+      for (const name of Object.keys(zip.files).sort()) {
+        const pdf = await window.pdfjsLib.getDocument({ data: await zip.files[name].async('uint8array') }).promise;
+        const first = (await (await pdf.getPage(1)).getTextContent()).items.map(t => t.str).join(' ');
+        out.push(`${name}:${pdf.numPages}:${first}`);
+      }
+      return out;
+    });
+    const want = ['part_1_pages_1-3.pdf:3:Page 1', 'part_2_pages_4-7.pdf:4:Page 4', 'part_3_pages_8-20.pdf:13:Page 8'];
+    if (JSON.stringify(files) !== JSON.stringify(want)) throw new Error(JSON.stringify(files));
+  });
+  await test('split by parts: "pages per file" 10 → 1-10, 11-20; typed "1-5, 6-" → 1-5, 6-20', async () => {
+    const page = await openParts();
+    await page.fill('#extEveryN', '10');
+    await page.click('#extEveryApply');
+    let range = (await page.inputValue('#extRangeInput')).replace(/\s/g, '');
+    if (range !== '1-10,11-20') throw new Error(`every 10: ${range}`);
+    await page.fill('#extRangeInput', '1-5, 6-');
+    await page.press('#extRangeInput', 'Enter');
+    await page.waitForTimeout(200);
+    range = (await page.inputValue('#extRangeInput')).replace(/\s/g, '');
+    const count = await page.textContent('#extSelCount');
+    if (!/2/.test(count)) throw new Error(`count ${count}`);
+    const cut = await page.getAttribute('.ext-thumb-card[data-page="5"] .ext-cut-btn', 'aria-pressed');
+    if (cut !== 'true') throw new Error('no cut after page 5');
+  });
+  await test('split by parts, paint: pages 1 and 5 into file 1, pages 2-3 into file 2 → two PDFs with those pages', async () => {
+    const page = await openParts();
+    await page.click('.ext-part-tool[data-tool="paint"]');
+    await page.click('#extClearSel');
+    await page.click('.ext-thumb-card[data-page="1"]');
+    await page.click('.ext-thumb-card[data-page="5"]');
+    await page.click('.ext-palette-add');
+    await page.click('.ext-thumb-card[data-page="2"]');
+    await page.click('.ext-thumb-card[data-page="3"]', { modifiers: ['Shift'] });
+    // the keyboard paints too: a page is a button, Enter paints it into the file in hand
+    await page.focus('.ext-thumb-card[data-page="11"]');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');   // and again takes it out
+    const shown = (await page.inputValue('#extRangeInput')).replace(/\s/g, '');
+    if (shown !== '1,5|2-3') throw new Error(`files ${shown}`);
+    if (await page.locator('#extQuickBtns').isVisible()) throw new Error('odd/even buttons shown while cutting into files');
+    const badges = await page.locator('.ext-thumb-card[data-page="5"] .ext-part-badge').textContent();
+    if (!/1/.test(badges)) throw new Error(`page 5 badge ${badges}`);
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.__zip, null, { timeout: 60000 });
+    const files = await page.evaluate(async () => {
+      await (await import('/js/pdf2jpgUI.js')).loadPdfJs();
+      const zip = await window.JSZip.loadAsync(await window.__zip.arrayBuffer());
+      const out = [];
+      for (const name of Object.keys(zip.files).sort()) {
+        const pdf = await window.pdfjsLib.getDocument({ data: await zip.files[name].async('uint8array') }).promise;
+        const texts = [];
+        for (let i = 1; i <= pdf.numPages; i++) texts.push((await (await pdf.getPage(i)).getTextContent()).items.map(t => t.str).join(' '));
+        out.push(`${name}:${texts.join('/')}`);
+      }
+      return out;
+    });
+    const want = ['part_1_pages_1_5.pdf:Page 1/Page 5', 'part_2_pages_2-3.pdf:Page 2/Page 3'];
+    if (JSON.stringify(files) !== JSON.stringify(want)) throw new Error(JSON.stringify(files));
   });
 } finally {
   await browser.close();
