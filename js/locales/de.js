@@ -390,6 +390,7 @@ window.PDFREE_LOCALE = {
   error_msg:           'Fehler: {msg}',
   error_report_hint:   ' — zum Melden tippen',
   repair_offer: "Tippen, um die Datei zu reparieren und es erneut zu versuchen.",
+  toast_close: "Schließen",
   repair_button: "Datei reparieren",
   repair_working: "Datei wird repariert…",
   repair_done: "Repariert — läuft erneut…",
