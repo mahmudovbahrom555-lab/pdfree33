@@ -1580,6 +1580,20 @@ dev 48 — that sheet cells 0.508 → 0.955, one table 11 040 × 26 like the ori
 0 worse (one harness timeout, the file converted the same on rerun); holdout 48 (run once) — 3 better, 0 worse.
 **Status:** `fixed` — checked on pdfree.io 2026-12-25 (#433: the 868-page sheet, one table, cells 0.955).
 
+## C52 — PDF→Excel: a long table breaks where a page is a sparse column short
+
+Round trip (2026-12-25, judge v2 with "pieces": output tables per sheet of the original): a 12-column sheet of 2 026
+rows came back as 13 tables of 7, 8 or 9 columns — a "mort date" column, mostly blank, stood on some pages and not on
+others, and _p2eStitchTables joins pages only with the same number of columns. **Fix:** for tables read by alignment
+(no merged cells), when every column of the narrower page stands on one of the other's (`_p2eColumnMap`: centre 8 pt
+or start/end 2 pt, in order, the nearest match that leaves room for the rest — the first match took an empty sparse
+column for the one beside it), the rows go on with the missing columns empty; a page with more columns widens the
+rows before it. **Confirmed** on independent sources: dev 9 files fewer pieces (data.gov.uk 1, Zenodo 8 creators),
+holdout 12. **Measure** (v2 judge vs C51's build): dev — pieces fewer on 9 (e.g. 6 → 2.5, 9 → 4), recall, numbers and
+whole rows the same or better on every file; holdout (run once) — fewer pieces on 12 (e.g. 6 → 4, 1.67 → 1.0), nothing
+worse. Whole rows don't move yet: the column bands of such sheets still don't join (next: band join after stitching).
+**Status:** `in progress`
+
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
 (6 of 9 fail), repeated title columns (8 of 16), two-row headings (4 of 9), fit-to-width (5 of 12); and a column
