@@ -388,6 +388,30 @@ test('without the starts, a 20 pt move still keeps them apart', () => {
   const out = _p2eStitchTables([textPage(1, yearRows(5, 0), [86, 150, 358]), textPage(2, yearRows(5, 5), [86, 172, 358])]);
   expect(out.length).toBe(2);
 });
+// A sparse column empty on a page (2026-12-25: a "mort date" column of one
+// 12-column sheet, mostly blank — 7, 8 or 9 columns from page to page).
+const sparseRows = (n, from, cols) => Array.from({ length: n }, (_, r) => cols.map(c => `${c}${from + r}`));
+test('a page a sparse column short goes on in the same table, that column empty', () => {
+  const full = textPage(1, sparseRows(5, 0, ['A', 'B', 'C', 'D']), [100, 200, 300, 400], [90, 190, 290, 390], [110, 210, 310, 410]);
+  const short = textPage(2, sparseRows(5, 5, ['A', 'B', 'D']), [100, 200, 400], [90, 190, 390], [110, 210, 410]);
+  const out = _p2eStitchTables([full, short]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows.length).toBe(10);
+  expect(out[0].rows[5]).toEqual(['A5', 'B5', '', 'D5']);
+});
+test('a page with the sparse column after pages without it widens the earlier rows', () => {
+  const short = textPage(1, sparseRows(5, 0, ['A', 'B', 'D']), [100, 200, 400], [90, 190, 390], [110, 210, 410]);
+  const full = textPage(2, sparseRows(5, 5, ['A', 'B', 'C', 'D']), [100, 200, 300, 400], [90, 190, 290, 390], [110, 210, 310, 410]);
+  const out = _p2eStitchTables([short, full]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows[0]).toEqual(['A0', 'B0', '', 'D0']);
+  expect(out[0].rows[5]).toEqual(['A5', 'B5', 'C5', 'D5']);
+});
+test('a page whose columns stand elsewhere is another table', () => {
+  const a = textPage(1, sparseRows(5, 0, ['A', 'B', 'C', 'D']), [100, 200, 300, 400], [90, 190, 290, 390], [110, 210, 310, 410]);
+  const b = textPage(2, sparseRows(5, 5, ['X', 'Y', 'Z']), [150, 250, 350], [140, 240, 340], [160, 260, 360]);
+  expect(_p2eStitchTables([a, b]).length).toBe(2);
+});
 test('down, then over in equal runs: a heading page laid out like the band before still lands in its own band', () => {
   // 868 pages, 4 bands of 217 (2026-12-25): bands 2 and 3 both 10 numeric
   // columns, band 3's heading page laid out like band 2

@@ -5473,6 +5473,33 @@ function _p2eSameColumns(a, b) {
   return x.every((v, i) => Math.abs(v - y[i]) <= (a.colXs ? 4 : 8) || edge('colStarts', i) || edge('colEnds', i));
 }
 
+// Where each column of `small` stands among `big`'s columns — by the same
+// edges as _p2eSameColumns, in order — or null when one of them stands on none.
+// At least three columns.
+function _p2eColumnMap(small, big) {
+  const a = small.colCenters, b = big.colCenters;
+  if (!a || !b || a.length < 3) return null;
+  const gap = (key, i, j) => (small[key]?.length === a.length && big[key]?.length === b.length ? Math.abs(small[key][i] - big[key][j]) : Infinity);
+  // how far column i is from column j, or Infinity when no edge matches
+  const off = (i, j) => {
+    const d = [Math.abs(a[i] - b[j]) <= 8 ? Math.abs(a[i] - b[j]) / 4 : Infinity, gap('colStarts', i, j), gap('colEnds', i, j)]
+      .filter(x => x <= 2);
+    return d.length ? Math.min(...d) : Infinity;
+  };
+  // the nearest matching column, leaving room for the columns still to place
+  // (the first match took a sparse empty column for the one beside it)
+  const into = [];
+  let j = 0;
+  for (let i = 0; i < a.length; i++) {
+    let best = -1;
+    for (let k = j; k <= b.length - (a.length - i); k++) if (off(i, k) < Infinity && (best < 0 || off(i, k) < off(i, best))) best = k;
+    if (best < 0) return null;
+    into.push(best);
+    j = best + 1;
+  }
+  return into;
+}
+
 export function _p2eStitchTables(tables) {
   const out = [];
   let last = null;
@@ -5495,9 +5522,32 @@ export function _p2eStitchTables(tables) {
       !(last.merges ?? []).some(m => m.row === 0 && m.rowSpan > 1) &&
       header.length === lastHeader.length && header.every((text, i) => text === lastHeader[i]);
 
+    // A sparse column empty on one page leaves that page a column short (a
+    // "mort date" column, mostly blank: 7, 8 or 9 columns on pages of one
+    // 12-column sheet, 2026-12-25). When every column of the narrower table
+    // stands on one of the other's, in order, the rows go on, the missing
+    // columns empty. Tables read by alignment only, without merged cells.
+    let spread = null;
+    if (adjacent && !matchesColumns && !header && previous.atBottom && tbl.atTop && !tbl.colXs && !last.colXs
+      && !tbl.merges?.length && !last.merges?.length && oldCols && newCols && oldCols.length !== newCols.length) {
+      const into = newCols.length < oldCols.length ? _p2eColumnMap(tbl, last) : _p2eColumnMap(last, tbl);
+      if (into) spread = { into, widen: newCols.length > oldCols.length };
+    }
+    if (spread?.widen) {   // the earlier pages take the columns this one adds
+      const width = newCols.length, place = (cells, fill) => {
+        const row = Array(width).fill(fill);
+        cells.forEach((cell, c) => { row[spread.into[c]] = cell; });
+        return row;
+      };
+      last.rows = last.rows.map(row => place(row, ''));
+      last.cellStyles = last.cellStyles.map(styles => place(Array.from({ length: oldCols.length }, (_, c) => styles?.[c] ?? {}), {}));
+      Object.assign(last, { colCenters: tbl.colCenters, colStarts: tbl.colStarts, colEnds: tbl.colEnds });
+      lastHeader = lastHeader && place(lastHeader, '');
+    }
+
     // Without a confirmed repeat, the tables must run into the page break
     // and the continuation must begin with data.
-    const continues = repeatedHeader ||
+    const continues = repeatedHeader || !!spread ||
       (matchesColumns && !header && previous.atBottom && tbl.atTop);
     if (!continues) {
       last = { ...tbl, rows: [...tbl.rows], boldRows: new Set(tbl.boldRows) };
@@ -5514,10 +5564,18 @@ export function _p2eStitchTables(tables) {
       for (const merge of tbl.merges ?? []) {
         if (merge.row >= skip) last.merges.push({ ...merge, row: merge.row + offset });
       }
+      const narrow = spread && !spread.widen;   // this page's rows into the wider columns
+      const width = (last.colCenters ?? oldCols).length;
+      const spreadOut = (cells, fill) => {
+        if (!narrow) return cells;
+        const row = Array(width).fill(fill);
+        cells.forEach((cell, c) => { row[spread.into[c]] = cell; });
+        return row;
+      };
       for (let i = skip; i < tbl.rows.length; i++) {
         if (tbl.boldRows.has(i)) last.boldRows.add(last.rows.length);
-        last.rows.push(tbl.rows[i]);
-        last.cellStyles.push(tbl.cellStyles?.[i] ?? []);
+        last.rows.push(spreadOut(tbl.rows[i], ''));
+        last.cellStyles.push(narrow ? spreadOut(tbl.rows[i].map((_, c) => tbl.cellStyles?.[i]?.[c] ?? {}), {}) : tbl.cellStyles?.[i] ?? []);
         last.rowHeights.push(tbl.rowHeights?.[i] ?? null);
       }
     }
