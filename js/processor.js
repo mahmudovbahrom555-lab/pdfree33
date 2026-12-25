@@ -8958,9 +8958,9 @@ function _handleError(tool, message, errorType = null) {
   // offers that — and still the report when there was nothing to repair.
   if (resolvedType === 'pdf_damaged') {
     showToast(
-      t('error_msg', { msg: friendly }) + '  ' + t('repair_offer') + '  ' + t('error_id_label', { id: errorId }),
-      12000,
-      () => _repairAndRetry(tool, { message: friendly, errorId }),
+      t('error_msg', { msg: friendly }) + '  ' + t('error_id_label', { id: errorId }),
+      0, null,
+      { action: { label: t('repair_button'), onClick: () => _repairAndRetry(tool, { message: friendly, errorId }) } },
     );
     return;
   }

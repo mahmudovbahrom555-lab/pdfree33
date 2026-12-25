@@ -390,6 +390,7 @@ window.PDFREE_LOCALE = {
   error_msg:           'Lỗi: {msg}',
   error_report_hint:   ' — chạm để báo cáo',
   repair_offer: "Chạm để sửa tệp và thử lại.",
+  toast_close: "Đóng",
   repair_button: "Sửa tệp",
   repair_working: "Đang sửa tệp…",
   repair_done: "Đã sửa — đang chạy lại…",

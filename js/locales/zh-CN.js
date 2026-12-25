@@ -394,6 +394,7 @@ window.PDFREE_LOCALE = {
   error_msg:            '错误：{msg}',
   error_report_hint:    ' — 点击反馈',
   repair_offer: "点击修复文件并重试。",
+  toast_close: "关闭",
   repair_button: "修复文件",
   repair_working: "正在修复文件…",
   repair_done: "已修复，正在重新运行…",

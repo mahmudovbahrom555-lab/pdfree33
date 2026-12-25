@@ -366,6 +366,7 @@ export const EN = {
   error_msg:            'Error: {msg}',
   error_report_hint:    ' — tap to report',
   repair_offer: "Tap to repair it and try again.",
+  toast_close: "Close",
   repair_button: "Repair the file",
   repair_working: "Repairing the file…",
   repair_done: "Repaired — running again…",
