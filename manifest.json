@@ -2,6 +2,7 @@
   "name": "PDFree — Private PDF Tools",
   "short_name": "PDFree",
   "description": "Private PDF tools: merge, split, compress, watermark, convert. All in your browser. Files never uploaded.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -17,6 +18,12 @@
     { "src": "/icons/icon-128.png", "sizes": "128x128", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "screenshots": [
+    { "src": "/icons/screenshots/wide-home.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "PDFree home: drop a file, pick a tool — files stay on your device" },
+    { "src": "/icons/screenshots/wide-compress.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Compress PDF in the browser, no upload" },
+    { "src": "/icons/screenshots/wide-pdf-to-word.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "PDF to Word, converted on your device" },
+    { "src": "/icons/screenshots/narrow-home.png", "sizes": "540x720", "type": "image/png", "form_factor": "narrow", "label": "PDFree on a phone" }
   ],
   "shortcuts": [
     {
