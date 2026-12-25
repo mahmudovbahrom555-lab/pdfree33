@@ -129,6 +129,12 @@ let _sharedRects = [];  // used when applyAll=true (same on every page)
 let _currentPage = 1;   // 1-based page being shown
 let _pdfDoc = null;     // cached pdf.js document for fast page-switching
 let _renderInProgress = null;  // promise of current render to allow cancel
+// Renders run one at a time, in order, and one superseded while it waited is
+// skipped: two requests that both waited for the same render then drew on the
+// canvas at once — "Cannot use the same canvas during multiple render()
+// operations" (2 sessions in a week, 2026-12-25; fast page/zoom clicks).
+let _renderChain = Promise.resolve();
+let _renderSeq   = 0;
 let _initGen = 0;   // bumped on every initRedactOptions() call — _renderInProgress above only
                      // sequences renders WITHIN one file's session, it does nothing to stop a
                      // stale initRedactOptions() call (a previous file's own pdfjsLib.getDocument()
@@ -610,10 +616,12 @@ async function _renderPage(pageNum) {
   const wrap   = id('rdctCanvasWrap');
   if (!canvas || !wrap) return;
 
-  // Wait for previous render to settle (avoid race conditions on fast clicks)
-  if (_renderInProgress) {
-    try { await _renderInProgress; } catch { /* ignore */ }
-  }
+  const seq = ++_renderSeq;
+  const previous = _renderChain;
+  let release;
+  _renderChain = new Promise(resolve => { release = resolve; });
+  try { await previous; } catch { /* ignore */ }
+  if (seq !== _renderSeq) { release(); return; }   // a newer page/zoom came in meanwhile
 
   _renderInProgress = (async () => {
     const page = await _pdfDoc.getPage(pageNum);
@@ -669,6 +677,7 @@ async function _renderPage(pageNum) {
     await _renderInProgress;
   } finally {
     _renderInProgress = null;
+    release();
   }
 }
 
@@ -1445,6 +1454,9 @@ async function _goToPage(pageNum) {
   if (pageNum < 1 || pageNum > _pageCount) return;
   if (pageNum === _currentPage) return;
   _currentPage = pageNum;
+  // the buttons follow the page asked for at once, not when it is drawn —
+  // fast clicks met a still-disabled button and were lost
+  _updatePageNav();
   await _renderPage(pageNum);
   _updateRectsList();
 }
@@ -1851,6 +1863,7 @@ function _cleanup() {
   _previewLoaded = false;
   _pdfDoc = null;
   _renderInProgress = null;
+  _renderSeq++;   // a render still queued for the old file draws nothing
   _activeRectIdx = -1;
   _zoomLevel = 1;
   _currentTool = 'rect';
