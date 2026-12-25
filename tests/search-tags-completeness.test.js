@@ -134,5 +134,26 @@ for (const lc of locales) {
   }
 }
 
+// ── Search Miss 2026-12-25: a zh user typed Clean Scan's own mode label ──
+// "Enhance（增强，保留彩色）" and got nothing. Each locale's name of that mode
+// (cs_mode_enhance) finds Clean Scan first.
+console.log('\nClean Scan found by its "Enhance" mode label:');
+for (const lc of locales) {
+  const source = readFileSync(path.join(LOCALES_DIR, `${lc}.js`), 'utf8');
+  const label = (source.match(/cs_mode_enhance:\s*['"]([^'"]+)['"]/) || [])[1];
+  if (!label) continue;
+  // Polish "Popraw" (fix) is Quick Edit's word; the scan is named with it
+  const query = lc === 'pl' ? `${label} skan` : label;
+  test(`${lc}: "${query}"`, () => {
+    expect(search(query, buildIndex(TOOLS, lc, localeTagsByLc[lc]))[0]?.key).toBe('cleanScan');
+  });
+}
+test('zh-CN: the query from the Search Miss', () => {
+  expect(search('Enhance（增强，保留彩色）', buildIndex(TOOLS, 'zh-CN', localeTagsByLc['zh-CN']))[0]?.key).toBe('cleanScan');
+});
+test('en: "enhance"', () => {
+  expect(search('enhance', buildIndex(TOOLS, 'en', {}))[0]?.key).toBe('cleanScan');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
