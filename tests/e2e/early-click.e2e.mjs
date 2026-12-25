@@ -632,6 +632,36 @@ await test('Document Scanner: preserve receipt margins when no edges are detecte
   }
 });
 
+// Redact (2026-12-25, 2 sessions in a week): fast page and zoom clicks drew two
+// renders on one canvas at once — "Cannot use the same canvas during multiple
+// render() operations". Renders now queue, a superseded one is skipped.
+await test('Redact: fast page and zoom clicks — no render clash, the last page asked for is shown', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(BASE_URL + '/redact-pdf/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', file);
+    await page.waitForSelector('#rdctCanvas', { timeout: 30000 });
+    await page.waitForFunction(() => document.getElementById('rdctPageCurrent')?.textContent.trim() === '1', null, { timeout: 30000 });
+    // next, back, next — 1→2→1→2, then 2→3→2→3 …: it ends on page 3
+    for (let i = 0; i < 6; i++) {
+      await page.evaluate(() => { for (const id of ['rdctNextPage', 'rdctPrevPage', 'rdctNextPage']) document.getElementById(id)?.click(); });
+      await page.waitForTimeout(20);
+    }
+    await page.evaluate(() => { const z = document.getElementById('rdctZoomSlider'); for (const v of ['2', '1.5', '3', '1']) { z.value = v; z.dispatchEvent(new Event('input')); } });
+    await page.waitForTimeout(2500);
+    const clash = errors.filter(e => /same canvas|multiple render/i.test(e));
+    if (clash.length) throw new Error(clash[0]);
+    const shown = await page.evaluate(() => document.getElementById('rdctPageCurrent')?.textContent.trim());
+    if (shown !== '3') throw new Error(`page ${shown} shown, 3 asked for`);
+  } finally {
+    await context.close();
+  }
+});
+
 await browser.close();
 fs.unlinkSync(file);
 console.log(`\nTests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);
