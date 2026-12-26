@@ -130,6 +130,23 @@ try {
     }
   }
 
+  // A resource file named but not in the package draws nothing on its own:
+  // 3 of 44 public OFD samples (ofdrw's tests) named an absent PublicRes.xml,
+  // drew whole and were refused (2026-12-26). Only what a page uses counts.
+  await test('OFD: a named but absent resource file the pages never use — no notice, the invoice exports', async () => {
+    const { page } = await openTool('/zh/fapiao-hebing-dayin/', ['invoice-1.pdf']);
+    const zip = await JSZip.loadAsync(await readFile(path.join(FIX, 'fapiao.ofd')));
+    const doc = await zip.file('Doc_0/Document.xml').async('string');
+    zip.file('Doc_0/Document.xml', doc.replace('<ofd:PublicRes>PublicRes.xml</ofd:PublicRes>', '<ofd:PublicRes>PublicRes.xml</ofd:PublicRes><ofd:PublicRes>Absent.xml</ofd:PublicRes>'));
+    await page.setInputFiles('#fileInput', { name: 'extra-res.ofd', mimeType: 'application/ofd', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+    await page.waitForSelector('#nupPreview image', { timeout: 15000 });
+    await page.waitForTimeout(800);
+    if (await page.locator('#nupOfdNotice').getByText(/extra-res\.ofd/).count()) throw new Error('refused a file that draws whole');
+    await page.locator('#mergeBtn').click();
+    const sheets = await result(page);
+    if (!sheets.length) throw new Error('no export');
+  });
+
   for (const [name, resource, missing] of [
     ['corrupt image', 'Doc_0/Res/qr.png', false],
     ['missing image', 'Doc_0/Res/qr.png', true],
