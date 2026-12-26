@@ -4477,8 +4477,13 @@ async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
   }
 
   const used = new Set();
+  // where each row stands on its page — kept through the page joins, so the
+  // column bands of a long sheet can be matched row by row afterwards
+  for (const t of tables) {
+    if (!t.rowPos && t.rowBands?.length === t.rows.length) t.rowPos = t.rowBands.map(([top, bottom]) => ({ page: t.page, top, bottom }));
+  }
   const joined = _p2eJoinStrips(_p2eJoinColumnBands(tables), spares, used);
-  return { tables: _p2eWithGroupRows(_p2eJoinBandsByKey(_p2eStitchTables(joined))), textRows: textRows.filter(row => !used.has(row.page)),
+  return { tables: _p2eWithGroupRows(_p2eJoinBandsByKey(_p2eJoinStitchedBands(_p2eStitchTables(joined)))), textRows: textRows.filter(row => !used.has(row.page)),
     totalPages: pdfDoc.numPages, skippedPages, imagePages };
 }
 
@@ -5384,6 +5389,68 @@ export function _p2eJoinStrips(tables, spares = [], used = new Set()) {
   return result.sort((a, b) => Math.min(...(a.sourcePages ?? [a.page])) - Math.min(...(b.sourcePages ?? [b.page])) || b.top - a.top);
 }
 
+// The column bands of a long sheet, each joined down its pages first
+// (2026-12-26: 811 × 7 then 811 × 9, 137 × 10 then 137 × 2 — one sheet in
+// two tables, every row split). Tables in a row join side by side when they
+// have the same rows, each row standing at the same height (top or bottom,
+// 1.5 pt) on a page the same number of pages on, and other columns — the same
+// columns would be one table going on, not a band.
+export function _p2eJoinStitchedBands(tables) {
+  const placed = t => t.rows.length >= 3 && t.rowPos?.length === t.rows.length;
+  // equal heights prove little on a short table of even rows: any two sheets
+  // printed from the top of a page stand alike (11 × 5 and 11 × 6 summaries,
+  // 2026-12-26) — 20 rows, more than a page, or rows of uneven height do
+  const telling = t => {
+    const heights = t.rowPos.map(p => p.top - p.bottom);
+    return t.rows.length >= 20 || new Set(t.rowPos.map(p => p.page)).size > 1 || Math.max(...heights) - Math.min(...heights) > 3;
+  };
+  const fits = (group, next) => {
+    const prev = group[group.length - 1];
+    if (!placed(prev) || !placed(next) || next.rows.length !== group[0].rows.length || !telling(prev) || _p2eSameColumns(prev, next)) return false;
+    // sheets of one template stand the same way, page after page (P, F1, F2 …
+    // 28 × 10 each, 2026-12-26 — joined into one 77-column table): the same
+    // heading row, or the same first column all down, is another sheet (or a
+    // print-titles column, which _p2eJoinBandsByKey joins by its key). Checked
+    // against every band already joined: sheet A's left and right bands, then
+    // sheet B's left band, stand the same way too.
+    const text = c => String(c ?? '').replace(/\s+/g, ' ').trim();
+    const heading = t => t.rows[0].map(text).filter(Boolean).join('\u0001');   // an empty cell more or less is the same heading
+    if (group.some(t => heading(t) && heading(t) === heading(next))) return false;
+    if (group.some(t => t.rows.every((row, r) => text(row[0]) === text(next.rows[r][0])))) return false;
+    const shift = next.rowPos[0].page - prev.rowPos[0].page;
+    if (shift < 1) return false;
+    return next.rowPos.every((q, r) => {
+      const p = prev.rowPos[r];
+      return q.page - p.page === shift && (Math.abs(q.top - p.top) <= 1.5 || Math.abs(q.bottom - p.bottom) <= 1.5);
+    });
+  };
+  const width = t => Math.max(0, ...t.rows.map(r => r.length));
+  const out = [];
+  for (let i = 0; i < tables.length;) {
+    const group = [tables[i]];
+    while (i + group.length < tables.length && fits(group, tables[i + group.length])) group.push(tables[i + group.length]);
+    i += group.length;
+    if (group.length === 1) { out.push(group[0]); continue; }
+    const first = group[0], last = group[group.length - 1];
+    const widths = group.map(width);
+    const offsets = widths.map((_, g) => widths.slice(0, g).reduce((a, b) => a + b, 0));
+    const pad = (cells, w, fill) => Array.from({ length: w }, (_, c) => cells?.[c] ?? fill);
+    out.push({
+      ...first,
+      rows: first.rows.map((_, r) => group.flatMap((t, g) => pad(t.rows[r], widths[g], ''))),
+      cellStyles: first.rows.map((_, r) => group.flatMap((t, g) => pad(t.cellStyles?.[r], widths[g], {}))),
+      merges: group.flatMap((t, g) => (t.merges ?? []).map(m => ({ ...m, from: m.from + offsets[g], to: m.to + offsets[g] }))),
+      columnWidths: group.every(t => t.columnWidths) ? group.flatMap(t => t.columnWidths) : undefined,
+      groupRow: group.some(t => t.groupRow) ? group.flatMap((t, g) => pad(t.groupRow, widths[g], '')) : undefined,
+      colXs: undefined, colCenters: Array.from({ length: offsets[offsets.length - 1] + widths[widths.length - 1] }, (_, c) => c),
+      colStarts: undefined, colEnds: undefined,
+      sourcePages: group.flatMap(t => t.sourcePages ?? [t.page]),
+      page: last.page, clearBelow: last.clearBelow, atBottom: last.atBottom, linesBelow: last.linesBelow,
+    });
+  }
+  return out;
+}
+
 // Bands of a wide sheet whose first column is repeated on every band (print
 // titles) — the ID column — are joined by that key when the row-for-row band
 // join couldn't (2026-11-26: one band had lost a row, 172 vs 173, and the
@@ -5557,6 +5624,7 @@ export function _p2eStitchTables(tables) {
       (matchesColumns && !header && previous.atBottom && tbl.atTop);
     if (!continues) {
       last = { ...tbl, rows: [...tbl.rows], boldRows: new Set(tbl.boldRows) };
+      last.rowPos = tbl.rowPos?.length === tbl.rows.length ? [...tbl.rowPos] : null;
       last.cellStyles = [...(tbl.cellStyles ?? tbl.rows.map(() => []))];
       last.rowHeights = [...(tbl.rowHeights ?? tbl.rows.map(() => null))];
       last.sourcePages = [...sourcePages];
@@ -5578,6 +5646,8 @@ export function _p2eStitchTables(tables) {
         cells.forEach((cell, c) => { row[spread.into[c]] = cell; });
         return row;
       };
+      if (last.rowPos && tbl.rowPos?.length === tbl.rows.length) last.rowPos.push(...tbl.rowPos.slice(skip));
+      else last.rowPos = null;
       for (let i = skip; i < tbl.rows.length; i++) {
         if (tbl.boldRows.has(i)) last.boldRows.add(last.rows.length);
         last.rows.push(spreadOut(tbl.rows[i], ''));
