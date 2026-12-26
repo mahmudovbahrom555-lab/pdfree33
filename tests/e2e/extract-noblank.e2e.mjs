@@ -208,6 +208,24 @@ try {
       if (!(read > 0 && read < size / 2)) throw new Error(`thumbnails read ${read} of ${size} bytes`);
     } finally { fs.rmSync(file, { force: true }); }
   });
+  // Rotate's thumbnails and Merge's page strip read the same way (pdfRange.js)
+  for (const [tool, open, ready] of [
+    ['Rotate', null, () => document.querySelectorAll('#rotGrid .rot-thumb img').length >= 4],
+    ['Merge', '[data-merge-rotation="pages"]', () => document.querySelectorAll('.mpage__img img').length >= 2],
+  ]) {
+    await test(`${tool}: the page previews read only the pieces they draw — not the whole 80 MB file`, async () => {
+      const file = await bigPagesPdf();
+      try {
+        const page = await rangeCountingPage();
+        await page.goto(BASE_URL + (tool === 'Rotate' ? '/rotate-pdf/' : '/merge-pdf/'), { waitUntil: 'load' });
+        await page.setInputFiles('#fileInput', file);
+        if (open) await page.locator(open).first().click({ timeout: 60000 });
+        await page.waitForFunction(ready, null, { timeout: 60000 });
+        const read = await page.evaluate(() => window.__rangeBytes), size = fs.statSync(file).size;
+        if (!(read > 0 && read < size / 2)) throw new Error(`previews read ${read} of ${size} bytes`);
+      } finally { fs.rmSync(file, { force: true }); }
+    });
+  }
 } finally {
   await browser.close();
 }

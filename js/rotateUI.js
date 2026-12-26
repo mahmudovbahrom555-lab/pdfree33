@@ -40,6 +40,7 @@ import { id, esc } from './utils.js';
 import { showToast }       from './ui.js';
 import { loadingRow, infoBanner } from './uiComponents.js';
 import { loadPdfJs } from './pdf2jpgUI.js';  // reuse CDN loader with retry logic
+import { getDocumentFromFile } from './pdfRange.js';
 import { loadPdfLib } from './lazyLibs.js';
 import { wmRemoveHtml, bindWmRemove, resetWmRemove } from './watermarkRemoveUI.js';
 import { t, tp } from './i18n.js';
@@ -136,7 +137,7 @@ export async function initRotateOptions(file) {
     // render lazily as cards scroll into view — see _setupLazyThumbs().
     _useThumbs = true;
     try {
-      await _initPdfJsDoc(buf);
+      await _initPdfJsDoc(file);
     } catch (thumbErr) {
       _useThumbs = false;
       _pdfJsDoc  = null;
@@ -173,16 +174,13 @@ export function hideRotateOptions() {
 // ── Thumbnail rendering (lazy — mirrors pdf2jpgUI.js's _buildThumbs/
 //    _enqueue/_drain pattern) ─────────────────────────────────────
 
-// Loads the pdf.js document reference only — no page rendering yet.
-// Pass raw bytes directly — no blob URL, no network fetch. disableWorker:true
-// runs pdf.js in the main thread, which eliminates the Worker-context
-// blob-URL access error on localhost and file:// origins.
-async function _initPdfJsDoc(buf) {
+// Loads the pdf.js document reference only — no page rendering yet. The file
+// is read in pieces (pdfRange.js), no blob URL, no network fetch.
+// disableWorker:true runs pdf.js in the main thread, which eliminates the
+// Worker-context blob-URL access error on localhost and file:// origins.
+async function _initPdfJsDoc(file) {
   await loadPdfJs(); // shared with pdf2jpgUI — no double CDN hit if already loaded
-  _pdfJsDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-    data:          new Uint8Array(buf.slice(0)),
-    disableWorker: true,
-  }).promise;
+  _pdfJsDoc = await getDocumentFromFile(file, { isEvalSupported: false, disableWorker: true }).promise;
 }
 
 // (Re)observes every card that doesn't have a rendered thumbnail yet.
