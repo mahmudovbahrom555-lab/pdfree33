@@ -16,6 +16,7 @@ import { fileURLToPath } from 'url';
 import fs from 'fs';
 import os from 'os';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
+import crypto from 'crypto';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE_URL = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
@@ -150,6 +151,39 @@ try {
     });
     const want = ['part_1_pages_1_5.pdf:Page 1/Page 5', 'part_2_pages_2-3.pdf:Page 2/Page 3'];
     if (JSON.stringify(files) !== JSON.stringify(want)) throw new Error(JSON.stringify(files));
+  });
+  // The preview reads the file in pieces, only those its pages need — a copy
+  // of the whole file sat in pdf.js all along (a 484 MB PDF: the tab 1 074 →
+  // 377 MB after adding it, 2026-12-26). 40 pages of 2 MB each; 16 thumbnails.
+  await test('the page previews read only the pieces they draw — not the whole 80 MB file', async () => {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    for (let n = 1; n <= 40; n++) {
+      const pg = doc.addPage([300, 400]);
+      pg.drawText(`Page ${n}`, { x: 40, y: 340, size: 24, font });
+      const filler = doc.context.stream(`% ${crypto.randomBytes(1536 * 1024).toString('base64')}\n`);
+      pg.node.addContentStream(doc.context.register(filler));
+    }
+    const file = path.join(os.tmpdir(), `pdfree-ranges-${process.pid}.pdf`);
+    fs.writeFileSync(file, await doc.save({ useObjectStreams: false }));
+    try {
+      const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+      await page.addInitScript(() => {
+        window.__rangeBytes = 0;
+        const hook = setInterval(() => {
+          const T = window.pdfjsLib?.PDFDataRangeTransport;
+          if (!T) return;
+          clearInterval(hook);
+          const on = T.prototype.onDataRange;
+          T.prototype.onDataRange = function (begin, chunk) { window.__rangeBytes += chunk?.byteLength || 0; return on.call(this, begin, chunk); };
+        }, 5);
+      });
+      await page.goto(BASE_URL + '/split-pdf/', { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', file);
+      await page.waitForFunction(() => { const c = [...document.querySelectorAll('#extThumbsGrid .ext-thumb-card')]; return c.length === 16 && c.every(x => x.querySelector('canvas')); }, null, { timeout: 60000 });
+      const read = await page.evaluate(() => window.__rangeBytes), size = fs.statSync(file).size;
+      if (!(read > 0 && read < size / 2)) throw new Error(`previews read ${read} of ${size} bytes`);
+    } finally { fs.rmSync(file, { force: true }); }
   });
 } finally {
   await browser.close();
