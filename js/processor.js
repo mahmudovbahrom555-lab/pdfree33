@@ -436,7 +436,12 @@ export async function doProcess(currentTool, extraParams = {}) {
   if (compressAbort || excelRun) showCancelBtn();
   if (!imageRun) await _warmPdfLib();
   if (signal?.aborted || excelRun?.signal.aborted || imageRun?.signal.aborted) return;
-  startLongOpHint(12000);
+  // A file over 50 MB to compress: what the wait is, from the first second —
+  // most who left did it in 5–12 s, before the 12-second hint, at 0–10 %
+  // (53 of 85 first-minute leaves, 30 days to 2026-12-26). Durations measured:
+  // median 50 s, a quarter over 2¼ min (824 successes).
+  const bigCompress = !!compressAbort && selectedFiles.reduce((sum, f) => sum + (f.size || 0), 0) > 50 * 1024 * 1024;
+  startLongOpHint(bigCompress ? 0 : 12000, bigCompress ? 'big_compress_wait' : 'still_working');
   showCancelBtn();
 
   // ── Batch dispatch ──────────────────────────────────────────────

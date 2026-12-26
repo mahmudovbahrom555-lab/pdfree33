@@ -396,6 +396,7 @@ window.PDFREE_LOCALE = {
   repair_nothing: "Rien n’a pu être réparé dans ce fichier. Touchez pour le signaler.",
   error_id_label:      "ID d'erreur : {id}",
   still_working:       'En cours… Les documents volumineux peuvent prendre quelques minutes.',
+  big_compress_wait: "Gros fichier : environ une minute en général, parfois quelques minutes. Ça continue même si vous changez d’onglet.",
 
   // rotateUI
   rot_loading:            'Chargement du PDF…',

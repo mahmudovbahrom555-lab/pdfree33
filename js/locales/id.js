@@ -397,6 +397,7 @@ window.PDFREE_LOCALE = {
   repair_nothing: "Tidak ada yang bisa diperbaiki di file ini. Ketuk untuk melaporkan.",
   error_id_label:      'ID Error: {id}',
   still_working:       'Masih memproses… Dokumen besar dapat memerlukan beberapa menit.',
+  big_compress_wait: "File besar: biasanya sekitar satu menit, kadang beberapa menit. Tetap berjalan meski Anda pindah tab.",
 
   // rotateUI
   rot_loading:            'Memuat PDF…',

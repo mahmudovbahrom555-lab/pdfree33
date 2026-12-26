@@ -397,6 +397,7 @@ window.PDFREE_LOCALE = {
   repair_nothing: "Không sửa được gì trong tệp này. Chạm để báo lỗi.",
   error_id_label:      'Mã lỗi: {id}',
   still_working:       'Vẫn đang xử lý… Tài liệu lớn có thể mất vài phút.',
+  big_compress_wait: "Tệp lớn: thường khoảng một phút, đôi khi vài phút. Vẫn tiếp tục nếu bạn chuyển sang tab khác.",
 
   // rotateUI
   rot_loading:            'Đang tải PDF…',

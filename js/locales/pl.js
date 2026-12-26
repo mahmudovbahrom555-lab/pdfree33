@@ -396,6 +396,7 @@ window.PDFREE_LOCALE = {
   repair_nothing: "W tym pliku nie udało się niczego naprawić. Dotknij, aby zgłosić problem.",
   error_id_label:      'ID błędu: {id}',
   still_working:  'Przetwarzanie... Duże dokumenty mogą potrwać kilka minut.',
+  big_compress_wait: "Duży plik: zwykle około minuty, czasem kilka minut. Działa dalej, nawet gdy przełączysz kartę.",
 
   // rotateUI
   rot_loading:            'Wczytywanie PDF…',

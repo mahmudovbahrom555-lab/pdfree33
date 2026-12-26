@@ -398,6 +398,7 @@ window.PDFREE_LOCALE = {
   repair_nothing: "이 파일에서 복구할 수 있는 부분이 없습니다. 눌러서 신고하세요.",
   error_id_label:      '오류 ID: {id}',
   still_working:  '처리 중… 대용량 문서는 몇 분이 걸릴 수 있습니다.',
+  big_compress_wait: "큰 파일: 보통 1분 정도, 때로는 몇 분 걸립니다. 다른 탭으로 전환해도 계속 진행됩니다.",
 
   // rotateUI
   rot_loading:            'PDF 불러오는 중…',
