@@ -1594,6 +1594,23 @@ whole rows the same or better on every file; holdout (run once) — fewer pieces
 worse. Whole rows don't move yet: the column bands of such sheets still don't join (next: band join after stitching).
 **Status:** `in progress`
 
+## C53 — PDF→Excel: a wide sheet's column bands stay separate tables, every row split
+
+Round trip (2026-12-26, judge v2): a sheet too wide for the page prints its columns in bands — columns A–E down all
+its pages, then F–I down the next ones. Each band joined down its pages (C51/C52) but the bands stayed side by side
+as separate tables: 811 × 7 then 811 × 9, 38 × 5 then 38 × 4 — one sheet in two, every row cut in half.
+**Fix:** each row keeps where it stood on its page through the page joins; tables in a row join side by side
+(`_p2eJoinStitchedBands`) when they have the same rows, each row at the same height (top or bottom, 1.5 pt) the
+same number of pages on, and other columns. Not joined: the same heading row or the same first column as a band
+already in the join (sheets of one template: A-left, A-right, B-left… first chained 7 sheets into 77 columns), and
+short tables of even rows on one page (two 11-row summaries from the page top stand alike by chance) — the rows must
+be ≥ 20, over more than a page, or of uneven height. **Confirmed** on independent sources: dev 14 files (data.gov.uk 5,
+Zenodo 9 creators), holdout 8. **Measure** (v2 judge vs C52's build): dev — fewer pieces on 14 (e.g. 5.73 → 2.73,
+2.33 → 1.0), rows whole 0.298 → 0.340 (0.088 → 1.0, 0.063 → 0.889, 0.039 → 0.143), recall and numbers the same or
+better on every file; holdout (run once) — fewer pieces on 8 (7 → 5, 0.75 → 0.5 where a 38 × 9 sheet came back whole
+instead of 5 + 4 columns), nothing worse. Pieces below 1 checked by hand on each file: no sheets merged.
+**Status:** `in progress`
+
 ## Candidates (PDF→Excel printed spreadsheets, not yet fixed)
 Over-represented among the holdout workbooks still on several sheets (dev, 2026-11-26): wrapped multi-line cells
 (6 of 9 fail), repeated title columns (8 of 16), two-row headings (4 of 9), fit-to-width (5 of 12); and a column

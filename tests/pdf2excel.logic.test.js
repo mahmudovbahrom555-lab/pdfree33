@@ -17,7 +17,7 @@ global.document = {
 global.window    = globalThis;
 global.Worker    = class { postMessage() {} terminate() {} addEventListener() {} };
 
-const { _p2eHasUnrepresentedImage, _p2eCellValue, _p2eDecimalMark, _p2eTableMark, _p2eExtractPage, _p2eStitchTables, _p2eJoinColumnBands, _p2eJoinStrips, _p2eSmallPrintScale, _p2eJoinBandsByKey, _p2eWithGroupRows, _p2eBuildWorkbook } = await import('../js/processor.js');
+const { _p2eHasUnrepresentedImage, _p2eCellValue, _p2eDecimalMark, _p2eTableMark, _p2eExtractPage, _p2eStitchTables, _p2eJoinColumnBands, _p2eJoinStrips, _p2eSmallPrintScale, _p2eJoinBandsByKey, _p2eWithGroupRows, _p2eBuildWorkbook, _p2eJoinStitchedBands } = await import('../js/processor.js');
 const { detectTables, groupItemsIntoLines } = await import('../js/pdf2wordTables.js');
 
 const { initPdf2ExcelOptions, hidePdf2ExcelOptions, renderP2eConfidence } = await import('../js/pdf2excelUI.js');
@@ -425,6 +425,48 @@ test('down, then over in equal runs: a heading page laid out like the band befor
   expect(out.length).toBe(1);
   expect(out[0].rows.length).toBe(5 * K);
   expect(out[0].rows[0]).toEqual(['2017', 'BPR NAME 0', 'Provinsi Jawa Timur', '9.01', '5.001', '9.02', '5.002']);
+});
+
+// ── Column bands joined after their pages (2026-12-26) ──
+// 811 × 7 then 811 × 9: one sheet, each band joined down its own pages, the
+// bands never side by side.
+console.log('\n_p2eJoinStitchedBands — bands of a long sheet side by side:');
+const bandTable = (pages, cols, n, centers, dy = 0) => ({
+  rows: Array.from({ length: n }, (_, r) => cols.map(c => `${c}${r}`)),
+  rowPos: Array.from({ length: n }, (_, r) => ({ page: pages[Math.floor(r / 10)], top: 780 - 14 * (r % 10) + dy, bottom: 770 - 14 * (r % 10) + dy })),
+  colCenters: centers, page: pages[pages.length - 1], sourcePages: pages, boldRows: new Set(), merges: [],
+});
+test('two bands of 20 rows, pages 1-2 and 3-4, rows at the same heights → one table of 5 columns', () => {
+  const out = _p2eJoinStitchedBands([bandTable([1, 2], ['ID', 'A', 'B'], 20, [60, 160, 260]), bandTable([3, 4], ['C', 'D'], 20, [80, 220])]);
+  expect(out.length).toBe(1);
+  expect(out[0].rows[13]).toEqual(['ID13', 'A13', 'B13', 'C13', 'D13']);
+});
+test('the same columns on the next pages are one table going on, not a band — left apart here', () => {
+  const out = _p2eJoinStitchedBands([bandTable([1, 2], ['ID', 'A'], 20, [60, 160]), bandTable([3, 4], ['ID', 'A'], 20, [60, 160])]);
+  expect(out.length).toBe(2);
+});
+test('sheets of one template on their own pages (same heading, same row labels) stay apart', () => {
+  const sheet = (pages, vals) => ({ ...bandTable(pages, ['N', 'Ct', 'DNA'], 20, [60, 160, 260]),
+    rows: Array.from({ length: 20 }, (_, r) => (r === 0 ? ['Sample N', 'Ct', 'DNA'] : [String(r), `${vals}${r}`, `${vals}x${r}`])) });
+  const out = _p2eJoinStitchedBands([sheet([1, 2], 'a'), { ...sheet([3, 4], 'b'), colCenters: [62, 175, 240] }]);
+  expect(out.length).toBe(2);
+});
+test('two template sheets, each in a left and a right band (A-left, A-right, B-left, B-right) → two tables, not one of 14 columns', () => {
+  const band = (pages, head, centers, v) => ({ ...bandTable(pages, head, 20, centers),
+    rows: Array.from({ length: 20 }, (_, r) => (r === 0 ? head : head.map((_, c) => `${v}${c}-${r}`))) });
+  const left = (p, v) => band(p, ['Sample', 'Ct', 'Ct2', 'Corr'], [60, 160, 260, 360], v);
+  const right = (p, v) => band(p, ['log', 'copy', 'per'], [80, 200, 320], v);
+  const out = _p2eJoinStitchedBands([left([1, 2], 'a'), right([3, 4], 'b'), left([5, 6], 'c'), right([7, 8], 'd')]);
+  expect(out.length).toBe(2);
+  expect(out[0].rows[0]).toEqual(['Sample', 'Ct', 'Ct2', 'Corr', 'log', 'copy', 'per']);
+});
+test('two short summaries of even rows, one page each, stand alike by chance → left apart', () => {
+  const out = _p2eJoinStitchedBands([bandTable([7, 7], ['SumSq', 'DF', 'F'], 11, [60, 160, 260]), bandTable([8, 8], ['Group1', 'Group2'], 11, [80, 220])]);
+  expect(out.length).toBe(2);
+});
+test('rows at other heights are no band of the same sheet', () => {
+  const out = _p2eJoinStitchedBands([bandTable([1, 2], ['ID', 'A', 'B'], 20, [60, 160, 260]), bandTable([3, 4], ['C', 'D'], 20, [80, 220], 7)]);
+  expect(out.length).toBe(2);
 });
 
 // ── _p2eExtractPage: ruled grids first ────────────────────
