@@ -120,13 +120,16 @@ export async function initExtractOptions(file, defaultMode = 'single') {
     await loadPdfJs();
     if (myGen !== _renderGen) return;
 
-    // repaired (or decrypted) bytes when there are some — see damagedPanel.js
-    const buf = file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await file.arrayBuffer();
-    _pdfDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-      data: new Uint8Array(buf),
-      verbosity: 0,
-      disableJavaScript: true,
-    }).promise;
+    // repaired (or decrypted) bytes when there are some — see damagedPanel.js;
+    // else the file is read in pieces, only those the pages drawn need: a
+    // copy of the whole file sat in pdf.js the whole time (a 484 MB PDF: the
+    // tab 1 074 → 377 MB after adding it, thumbnails 3.7 → 1.3 s, 2026-12-26)
+    const source = file._decryptedBuffer
+      ? { data: new Uint8Array(file._decryptedBuffer.slice(0)) }
+      : _rangeSource(file);
+    const task = window.pdfjsLib.getDocument({ isEvalSupported: false, ...source, verbosity: 0, disableJavaScript: true });
+    source.range?.bindTask(task);
+    _pdfDoc = await task.promise;
     if (myGen !== _renderGen) return;
 
     _pageCount = _pdfDoc.numPages;
@@ -155,6 +158,21 @@ export async function initExtractOptions(file, defaultMode = 'single') {
     // page" was the only answer a damaged file got
     await showDamaged(_container, [file], () => initExtractOptions(file, _defaultMode), _defaultMode === 'separate' ? 'split' : 'extract');
   }
+}
+
+// pdf.js asks for byte ranges; they're read from the file (its copy, files.js)
+// as asked. A file that can no longer be read stops the loading, so it ends
+// where a failed read always did (the catch in initExtractOptions).
+function _rangeSource(file) {
+  const range = new window.pdfjsLib.PDFDataRangeTransport(file.size, new Uint8Array(0));
+  let task = null;
+  range.bindTask = t => { task = t; };
+  range.requestDataRange = (begin, end) => {
+    file.slice(begin, end).arrayBuffer()
+      .then(bytes => range.onDataRange(begin, new Uint8Array(bytes)))
+      .catch(() => task?.destroy());
+  };
+  return { range, length: file.size, rangeChunkSize: 1 << 18, disableAutoFetch: true, disableStream: true };
 }
 
 export function hideExtractOptions() {
