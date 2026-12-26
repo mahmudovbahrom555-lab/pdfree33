@@ -283,7 +283,10 @@ window.PDFREE_LOCALE = {
   warn_page_fail:       '⚠️ Pagina {page} mislukt: {msg}',
   warn_pages_failed_many: '⚠️ {n} pagina\'s konden niet worden geëxporteerd: {pages}',
   already_protected:    'ℹ️ Bestand was al beveiligd — wachtwoord bijgewerkt',
-  warn_file_too_large:  '⚠️ Bestand is {size} — de browser verwerkt PDF\'s in RAM, limiet: {max} MB. Tip: splits de PDF eerst en verwerk elk deel afzonderlijk.',
+  warn_file_too_large:  '⚠️ Bestand is {size} — de browser verwerkt PDF\'s in RAM, limiet: {max} MB.',
+  too_large_tip_split: 'Tip: splits de PDF eerst en verwerk elk deel afzonderlijk.',
+  too_large_tip_computer: 'Op een computer, in Chrome of Edge met 8 GB geheugen of meer, is de limiet {max} MB.',
+  file_over_limit: 'Boven de limiet van {max} MB op dit apparaat',
   warn_total_too_large: '⚠️ Totale grootte: {size} — browserlimiet: {max} MB. Verwijder enkele bestanden om door te gaan.',
 
   // splitUI

@@ -284,7 +284,10 @@ window.PDFREE_LOCALE = {
   warn_page_fail:      '⚠️ Halaman {page} gagal: {msg}',
   warn_pages_failed_many: '⚠️ {n} halaman gagal diekspor: {pages}',
   already_protected:   'ℹ️ File sudah dilindungi — kata sandi diperbarui',
-  warn_file_too_large:  '⚠️ File berukuran {size} — browser memproses PDF di memori, batas: {max} MB. Tips: pisahkan PDF terlebih dahulu, lalu proses setiap bagian.',
+  warn_file_too_large:  '⚠️ File berukuran {size} — browser memproses PDF di memori, batas: {max} MB.',
+  too_large_tip_split: 'Tips: pisahkan PDF terlebih dahulu, lalu proses setiap bagian.',
+  too_large_tip_computer: 'Di komputer, di Chrome atau Edge dengan memori 8 GB atau lebih, batasnya {max} MB.',
+  file_over_limit: 'Melebihi batas {max} MB di perangkat ini',
   warn_total_too_large: '⚠️ Total ukuran adalah {size} — batas browser: {max} MB. Hapus beberapa file.',
 
   // splitUI

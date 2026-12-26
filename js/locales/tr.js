@@ -283,7 +283,10 @@ window.PDFREE_LOCALE = {
   warn_page_fail:       '⚠️ Sayfa {page} başarısız: {msg}',
   warn_pages_failed_many: '⚠️ {n} sayfa dışa aktarılamadı: {pages}',
   already_protected:    'ℹ️ Dosya zaten korumalıydı — parola güncellendi',
-  warn_file_too_large:  '⚠️ Dosya {size} — tarayıcı PDF\'leri RAM\'de işler, limit: {max} MB. İpucu: PDF\'yi önce bölün ve her parçayı ayrı ayrı işleyin.',
+  warn_file_too_large:  '⚠️ Dosya {size} — tarayıcı PDF\'leri RAM\'de işler, limit: {max} MB.',
+  too_large_tip_split: 'İpucu: PDF\'yi önce bölün ve her parçayı ayrı ayrı işleyin.',
+  too_large_tip_computer: 'Bilgisayarda, 8 GB veya daha fazla belleğe sahip Chrome ya da Edge\'de limit {max} MB.',
+  file_over_limit: 'Bu cihazdaki {max} MB limitinin üzerinde',
   warn_total_too_large: '⚠️ Toplam boyut: {size} — tarayıcı limiti: {max} MB. Devam etmek için bazı dosyaları kaldırın.',
 
   // splitUI

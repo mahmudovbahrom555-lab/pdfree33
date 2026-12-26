@@ -3,7 +3,7 @@
 // Run: node tests/fileLimits.test.js
 
 import { strict as assert } from 'assert';
-import { maxFileMb, imageLanes } from '../js/fileLimits.js';
+import { maxFileMb, imageLanes, tooLargeTip } from '../js/fileLimits.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -99,6 +99,26 @@ test('a desktop: 4 with 8+ cores and 8 GB; 2 with 4+ cores when memory is not sa
   assert.equal(imageLanes({ hardwareConcurrency: 4 }), 2);
   assert.equal(imageLanes({ hardwareConcurrency: 8, deviceMemory: 4 }), 1);
   assert.equal(imageLanes({ hardwareConcurrency: 16, deviceMemory: 2 }), 1);
+});
+
+console.log('\nfileLimits.js — tooLargeTip:');
+const MiB = 1048576;
+test('inside Split there is no "split it first" (8 of 18 stuck sessions were in Split, 2026-12-26)', () => {
+  assert.notEqual(tooLargeTip('split', 250 * MiB, safari)?.key, 'too_large_tip_split');
+  assert.notEqual(tooLargeTip('split', 250 * MiB, desktop8)?.key, 'too_large_tip_split');
+});
+test('split first only when Split takes the file on this device', () => {
+  assert.equal(tooLargeTip('pdf2word', 180 * MiB, safari)?.key, 'too_large_tip_split');      // Split 200 here
+  assert.equal(tooLargeTip('pdf2word', 400 * MiB, desktop8)?.key, 'too_large_tip_split');   // Split 500 here
+  assert.notEqual(tooLargeTip('organize', 250 * MiB, safari)?.key, 'too_large_tip_split');   // Split 200 < 250
+  assert.notEqual(tooLargeTip('extract', 210 * MiB, safari)?.key, 'too_large_tip_split');    // same limit as Split
+});
+test('a computer, when the tool has a larger limit there and the file fits it', () => {
+  assert.deepEqual(tooLargeTip('split', 300 * MiB, android8), { key: 'too_large_tip_computer', max: 500 });
+  assert.deepEqual(tooLargeTip('compress', 250 * MiB, safari), { key: 'too_large_tip_computer', max: 500 });
+  assert.equal(tooLargeTip('split', 300 * MiB, desktop8), null);             // already the larger tier
+  assert.equal(tooLargeTip('split', 700 * MiB, android8), null);             // over 500 too: no false hope
+  assert.equal(tooLargeTip('organize', 250 * MiB, safari), null);            // no larger tier measured
 });
 
 console.log(`\n${'─'.repeat(40)}`);

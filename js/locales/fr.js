@@ -283,7 +283,10 @@ window.PDFREE_LOCALE = {
   warn_page_fail:      '⚠️ Page {page} échouée : {msg}',
   warn_pages_failed_many: '⚠️ {n} pages n\'ont pas pu être exportées : {pages}',
   already_protected:   'ℹ️ Le fichier était déjà protégé — mot de passe mis à jour',
-  warn_file_too_large:  '⚠️ Le fichier fait {size} — le navigateur traite les PDF en mémoire vive, limite : {max} Mo. Astuce : divisez le PDF d\'abord, puis traitez chaque partie.',
+  warn_file_too_large:  '⚠️ Le fichier fait {size} — le navigateur traite les PDF en mémoire vive, limite : {max} Mo.',
+  too_large_tip_split: 'Astuce : divisez le PDF d\'abord, puis traitez chaque partie.',
+  too_large_tip_computer: 'Sur un ordinateur, dans Chrome ou Edge avec 8 Go de mémoire ou plus, la limite est de {max} Mo.',
+  file_over_limit: 'Au-delà de la limite de {max} Mo sur cet appareil',
   warn_total_too_large: '⚠️ Taille totale : {size} — limite navigateur : {max} Mo. Supprimez des fichiers pour continuer.',
 
   // splitUI
