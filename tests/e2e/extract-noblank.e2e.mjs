@@ -212,20 +212,33 @@ try {
   for (const [tool, open, ready] of [
     ['Rotate', null, () => document.querySelectorAll('#rotGrid .rot-thumb img').length >= 4],
     ['Merge', '[data-merge-rotation="pages"]', () => document.querySelectorAll('.mpage__img img').length >= 2],
+    ['PDF to JPG', null, () => document.querySelectorAll('.p2j-thumb-canvas').length >= 4],
   ]) {
     await test(`${tool}: the page previews read only the pieces they draw — not the whole 80 MB file`, async () => {
       const file = await bigPagesPdf();
       try {
         const page = await rangeCountingPage();
-        await page.goto(BASE_URL + (tool === 'Rotate' ? '/rotate-pdf/' : '/merge-pdf/'), { waitUntil: 'load' });
+        await page.goto(BASE_URL + { Rotate: '/rotate-pdf/', Merge: '/merge-pdf/', 'PDF to JPG': '/pdf2jpg/' }[tool], { waitUntil: 'load' });
         await page.setInputFiles('#fileInput', file);
         if (open) await page.locator(open).first().click({ timeout: 60000 });
+        if (tool === 'PDF to JPG') await page.locator('.p2j-thumb-ph').first().scrollIntoViewIfNeeded({ timeout: 60000 });   // drawn as they come into view
         await page.waitForFunction(ready, null, { timeout: 60000 });
         const read = await page.evaluate(() => window.__rangeBytes), size = fs.statSync(file).size;
         if (!(read > 0 && read < size / 2)) throw new Error(`previews read ${read} of ${size} bytes`);
       } finally { fs.rmSync(file, { force: true }); }
     });
   }
+  // a file that may be encrypted keeps the whole-file way (qpdf for owner-only
+  // locks, preprocessPdfBuffer) — and still shows its pages
+  await test('PDF to JPG: an owner-locked PDF still goes in whole, and its thumbnails show', async () => {
+    const page = await rangeCountingPage();
+    await page.goto(BASE_URL + '/pdf2jpg/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', path.join(__dirname, '..', 'fixtures', 'unlock', 'owner-locked-link-encrypted.pdf'));
+    await page.locator('.p2j-thumb-ph').first().scrollIntoViewIfNeeded({ timeout: 60000 });
+    await page.waitForFunction(() => document.querySelectorAll('.p2j-thumb-canvas').length >= 1, null, { timeout: 60000 });
+    const read = await page.evaluate(() => window.__rangeBytes);
+    if (read !== 0) throw new Error(`an encrypted file was read in pieces (${read} bytes)`);
+  });
 } finally {
   await browser.close();
 }
