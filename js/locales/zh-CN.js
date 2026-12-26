@@ -394,12 +394,14 @@ window.PDFREE_LOCALE = {
   error_msg:            '错误：{msg}',
   error_report_hint:    ' — 点击反馈',
   repair_offer: "点击修复文件并重试。",
+  toast_close: "关闭",
   repair_button: "修复文件",
   repair_working: "正在修复文件…",
   repair_done: "已修复，正在重新运行…",
   repair_nothing: "此文件中没有可修复的内容。点击报告问题。",
   error_id_label:      '错误 ID：{id}',
   still_working:        '仍在处理中…大文档可能需要几分钟时间。',
+  big_compress_wait: "文件较大：通常约 1 分钟，有时需要几分钟。切换到其他标签页也会继续处理。",
 
   // ── rotateUI.js ────────────────────────────────────────────────
   rot_loading:           '正在加载 PDF…',

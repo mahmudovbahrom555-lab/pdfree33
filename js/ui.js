@@ -20,14 +20,33 @@ let _toastTimer = null;
  * @param {Function} [onClick] — when given, the toast becomes clickable
  *   (pointer-events auto, dotted underline) and dismisses on click.
  */
-export function showToast(message, duration = 3000, onClick = null) {
+export function showToast(message, duration = 3000, onClick = null, { action = null } = {}) {
   const el = id('toast');
   if (!el) return;
   el.textContent = message;
   el.classList.add('show');
-  el.classList.toggle('toast--clickable', !!onClick);
-  el.onclick = onClick ? () => { el.classList.remove('show'); onClick(); } : null;
+  el.classList.toggle('toast--clickable', !!onClick && !action);
+  el.classList.toggle('toast--action', !!action);
+  el.onclick = onClick && !action ? () => { el.classList.remove('show'); onClick(); } : null;
   clearTimeout(_toastTimer);
+  // An action is a real button and the message stays until it is used or
+  // closed: "Tap to repair it" at the end of a 12-second message was tapped
+  // by no one in two weeks, site-wide (2026-12-26).
+  if (action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => { el.classList.remove('show'); action.onClick(); });
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'toast-close';
+    close.textContent = '×';
+    close.setAttribute('aria-label', t('toast_close'));
+    close.addEventListener('click', () => el.classList.remove('show'));
+    el.append(' ', btn, close);
+    return;
+  }
   _toastTimer = setTimeout(() => el.classList.remove('show'), duration);
 }
 
@@ -101,13 +120,13 @@ function _resetButtonFill() {
 
 let _slowTimer = null;
 
-/** Starts a timer; after delayMs shows "Still working…" below the progress bar */
-export function startLongOpHint(delayMs = 12000) {
+/** Starts a timer; after delayMs shows "Still working…" (or `key`) below the progress bar */
+export function startLongOpHint(delayMs = 12000, key = 'still_working') {
   clearLongOpHint();
   _slowTimer = setTimeout(() => {
     const el = id('slowHint');
     if (!el) return;
-    el.textContent = t('still_working');
+    el.textContent = t(key);
     el.style.display = 'block';
   }, delayMs);
 }

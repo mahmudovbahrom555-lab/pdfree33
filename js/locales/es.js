@@ -389,12 +389,14 @@ window.PDFREE_LOCALE = {
   error_msg:           'Error: {msg}',
   error_report_hint:   ' — toca para informar',
   repair_offer: "Toca para repararlo e intentarlo de nuevo.",
+  toast_close: "Cerrar",
   repair_button: "Reparar el archivo",
   repair_working: "Reparando el archivo…",
   repair_done: "Reparado: lo ejecutamos de nuevo…",
   repair_nothing: "No se pudo reparar nada en este archivo. Toca para informar.",
   error_id_label:      'ID de error: {id}',
   still_working:       'Trabajando… Los documentos grandes pueden tardar unos minutos.',
+  big_compress_wait: "Archivo grande: suele tardar un minuto, a veces unos minutos. Sigue aunque cambies de pestaña.",
 
   // rotateUI
   rot_loading:            'Cargando PDF…',

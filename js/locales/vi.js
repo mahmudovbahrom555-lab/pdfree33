@@ -390,12 +390,14 @@ window.PDFREE_LOCALE = {
   error_msg:           'Lỗi: {msg}',
   error_report_hint:   ' — chạm để báo cáo',
   repair_offer: "Chạm để sửa tệp và thử lại.",
+  toast_close: "Đóng",
   repair_button: "Sửa tệp",
   repair_working: "Đang sửa tệp…",
   repair_done: "Đã sửa — đang chạy lại…",
   repair_nothing: "Không sửa được gì trong tệp này. Chạm để báo lỗi.",
   error_id_label:      'Mã lỗi: {id}',
   still_working:       'Vẫn đang xử lý… Tài liệu lớn có thể mất vài phút.',
+  big_compress_wait: "Tệp lớn: thường khoảng một phút, đôi khi vài phút. Vẫn tiếp tục nếu bạn chuyển sang tab khác.",
 
   // rotateUI
   rot_loading:            'Đang tải PDF…',

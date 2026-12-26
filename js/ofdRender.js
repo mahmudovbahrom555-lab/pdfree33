@@ -248,7 +248,11 @@ class Ofd {
 
   async readRes(path) {
     const res = await this.xml(path);
-    if (!res) { this.warnings.push('element'); return; }
+    // A resource file named but not in the package is no loss until a page
+    // uses what it held — a missing image or composite says so where it's
+    // drawn. 3 of 44 public samples (ofdrw tests) named an absent
+    // PublicRes.xml and drew whole, yet were refused (2026-12-26).
+    if (!res) return;
     const base = res.getAttribute('BaseLoc');
     const dir = base ? resolvePath(path, base) + '/' : path;
     for (const f of kids(kid(res, 'Fonts'), 'Font')) {

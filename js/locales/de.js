@@ -390,12 +390,14 @@ window.PDFREE_LOCALE = {
   error_msg:           'Fehler: {msg}',
   error_report_hint:   ' — zum Melden tippen',
   repair_offer: "Tippen, um die Datei zu reparieren und es erneut zu versuchen.",
+  toast_close: "Schließen",
   repair_button: "Datei reparieren",
   repair_working: "Datei wird repariert…",
   repair_done: "Repariert — läuft erneut…",
   repair_nothing: "An dieser Datei ließ sich nichts reparieren. Tippen, um es zu melden.",
   error_id_label:      'Fehler-ID: {id}',
   still_working:       'Wird noch verarbeitet… Große Dokumente können einige Minuten dauern.',
+  big_compress_wait: "Große Datei: meist etwa eine Minute, manchmal ein paar Minuten. Es läuft weiter, auch wenn du den Tab wechselst.",
 
   // rotateUI
   rot_loading:            'PDF wird geladen…',

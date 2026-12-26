@@ -7327,3 +7327,12 @@ body:not(.has-files) #heroChipsLabel { display: none !important; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .ext-part-0.ext-thumb-card--sel { border-color: #4fb27a; } :root:not([data-theme="light"]) .ext-part-1.ext-thumb-card--sel { border-color: #6b9bff; } :root:not([data-theme="light"]) .ext-part-2.ext-thumb-card--sel { border-color: #e08a3c; } :root:not([data-theme="light"]) .ext-part-3.ext-thumb-card--sel { border-color: #a98bff; } :root:not([data-theme="light"]) .ext-part-4.ext-thumb-card--sel { border-color: #f06aa6; } :root:not([data-theme="light"]) .ext-part-5.ext-thumb-card--sel { border-color: #36b5d1; }
 }
+/* a message with a button (repair a damaged file): it stays, and sits above
+   the sticky Start button so it never covers it */
+.toast.toast--action { bottom: calc(96px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-right: 44px; }
+.toast.toast--action.show { pointer-events: auto; }
+.toast-action { min-height: 36px; padding: 6px 14px; border: 0; border-radius: 8px; background: var(--green); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.toast-close { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; border: 0; background: transparent; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+@media (max-width: 700px) {
+  .toast.toast--action { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}

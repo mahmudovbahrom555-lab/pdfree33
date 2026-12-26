@@ -389,12 +389,14 @@ window.PDFREE_LOCALE = {
   error_msg:      'Fout: {msg}',
   error_report_hint: ' — tik om te melden',
   repair_offer: "Tik om het te repareren en opnieuw te proberen.",
+  toast_close: "Sluiten",
   repair_button: "Bestand repareren",
   repair_working: "Bestand wordt gerepareerd…",
   repair_done: "Gerepareerd — opnieuw bezig…",
   repair_nothing: "Er viel niets te repareren in dit bestand. Tik om het te melden.",
   error_id_label:      'Fout-ID: {id}',
   still_working:  'Bezig… Grote documenten kunnen een paar minuten duren.',
+  big_compress_wait: "Groot bestand: meestal ongeveer een minuut, soms een paar minuten. Het gaat door als je naar een ander tabblad gaat.",
 
   // rotateUI
   rot_loading:            'PDF laden…',

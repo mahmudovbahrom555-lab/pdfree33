@@ -389,12 +389,14 @@ window.PDFREE_LOCALE = {
   error_msg:      'Hata: {msg}',
   error_report_hint: ' — bildirmek için dokun',
   repair_offer: "Onarıp yeniden denemek için dokunun.",
+  toast_close: "Kapat",
   repair_button: "Dosyayı onar",
   repair_working: "Dosya onarılıyor…",
   repair_done: "Onarıldı — yeniden çalıştırılıyor…",
   repair_nothing: "Bu dosyada onarılabilecek bir şey yok. Bildirmek için dokunun.",
   error_id_label:      'Hata Kimliği: {id}',
   still_working:  'İşleniyor… Büyük belgeler birkaç dakika sürebilir.',
+  big_compress_wait: "Büyük dosya: genellikle bir dakika kadar, bazen birkaç dakika sürer. Başka bir sekmeye geçseniz de devam eder.",
 
   // rotateUI
   rot_loading:            'PDF yükleniyor…',
