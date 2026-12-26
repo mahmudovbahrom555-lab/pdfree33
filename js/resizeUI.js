@@ -21,6 +21,7 @@ import { showToast }        from './ui.js';
 import { wasRejectedAsNotPdf } from './files.js';
 import { loadingRow, infoBanner, presetRememberCard } from './uiComponents.js';
 import { loadPdfJs }        from './pdf2jpgUI.js'; // reuse CDN loader with retry logic
+import { getDocumentFromFile } from './pdfRange.js';
 import { loadPdfLib }       from './lazyLibs.js';
 import { loadPreset, clearPreset } from './presets.js';
 import { t, tp }            from './i18n.js';
@@ -145,10 +146,8 @@ export async function initResizeOptions(file) {
     try {
       await loadPdfJs();
       if (gen !== _initGen) return;
-      _pdfJsDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-        data: new Uint8Array(buf.slice(0)),
-        disableWorker: true,
-      }).promise;
+      // the file read in pieces (pdfRange.js), not a second copy of it all
+      _pdfJsDoc = await getDocumentFromFile(file, { isEvalSupported: false, disableWorker: true }).promise;
       if (gen !== _initGen) return;
       await _renderThumb();
       if (gen !== _initGen) return;

@@ -208,17 +208,25 @@ try {
       if (!(read > 0 && read < size / 2)) throw new Error(`thumbnails read ${read} of ${size} bytes`);
     } finally { fs.rmSync(file, { force: true }); }
   });
-  // Rotate's thumbnails and Merge's page strip read the same way (pdfRange.js)
+  // the other previews read the same way (pdfRange.js)
   for (const [tool, open, ready] of [
     ['Rotate', null, () => document.querySelectorAll('#rotGrid .rot-thumb img').length >= 4],
     ['Merge', '[data-merge-rotation="pages"]', () => document.querySelectorAll('.mpage__img img').length >= 2],
     ['PDF to JPG', null, () => document.querySelectorAll('.p2j-thumb-canvas').length >= 4],
+    ['PDF to Word', null, () => !!document.querySelector('#pdf2wordOptions .compress-info__meta')],
+    ['Watermark', null, () => {
+      const c = document.getElementById('wmPreview'); if (!c || !c.width) return false;
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4 * 97) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); }
+      return hi - lo > 40;   // the page is drawn
+    }],
+    ['Resize', null, () => !!document.querySelector('#resizeOptions img[src^="blob:"]')],
   ]) {
     await test(`${tool}: the page previews read only the pieces they draw — not the whole 80 MB file`, async () => {
       const file = await bigPagesPdf();
       try {
         const page = await rangeCountingPage();
-        await page.goto(BASE_URL + { Rotate: '/rotate-pdf/', Merge: '/merge-pdf/', 'PDF to JPG': '/pdf2jpg/' }[tool], { waitUntil: 'load' });
+        await page.goto(BASE_URL + { Rotate: '/rotate-pdf/', Merge: '/merge-pdf/', 'PDF to JPG': '/pdf2jpg/', 'PDF to Word': '/pdf-to-word/', Watermark: '/watermark-pdf/', Resize: '/resize-pdf-for-printing/' }[tool], { waitUntil: 'load' });
         await page.setInputFiles('#fileInput', file);
         if (open) await page.locator(open).first().click({ timeout: 60000 });
         if (tool === 'PDF to JPG') await page.locator('.p2j-thumb-ph').first().scrollIntoViewIfNeeded({ timeout: 60000 });   // drawn as they come into view

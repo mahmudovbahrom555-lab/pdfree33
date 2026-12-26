@@ -16,6 +16,7 @@
 import { id }       from './utils.js';
 import { chipGroup, sliderRow, group, presetRememberCard } from './uiComponents.js';
 import { loadPdfJs } from './pdf2jpgUI.js';
+import { getDocumentFromFile } from './pdfRange.js';
 import './watermarkGeometry.js';
 import { showToast } from './ui.js';
 import { replaceFile } from './files.js';
@@ -691,9 +692,12 @@ function _clearPreview() {
 async function _openPreview(file, preview) {
   try {
     await loadPdfJs();
-    const bytes = file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await file.arrayBuffer();
     if (preview !== _preview) return;
-    preview.loading = window.pdfjsLib.getDocument({ isEvalSupported: false, disableJavaScript: true, data: new Uint8Array(bytes) });
+    // the file read in pieces (pdfRange.js); repaired/decrypted bytes whole
+    const opts = { isEvalSupported: false, disableJavaScript: true };
+    preview.loading = file._decryptedBuffer
+      ? window.pdfjsLib.getDocument({ ...opts, data: new Uint8Array(file._decryptedBuffer.slice(0)) })
+      : getDocumentFromFile(file, opts);
     preview.doc = await preview.loading.promise;
     if (preview !== _preview) return;
     await _showPreviewPage(_fromPage);
