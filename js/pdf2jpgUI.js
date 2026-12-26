@@ -11,6 +11,7 @@ import { loadPreset, clearPreset } from './presets.js';
 import './atPolyfill.js';
 import { showDamaged }       from './damagedPanel.js';
 import { loadPdfJs as _ensurePdfJs } from './pdfjsLoader.js';
+import { getDocumentFromFile } from './pdfRange.js';
 
 // ── State ──────────────────────────────────────────────────────
 let _pageCount     = 0;
@@ -88,18 +89,23 @@ export async function initPdf2JpgOptions(file) {
     await _ensurePdfJs();
     _setMsg(t('p2j_reading_file'));
 
-    const rawBuf = file._decryptedBuffer
+    // A file the add-time check found not encrypted is read in pieces
+    // (pdfRange.js) — a copy of the whole file sat in pdf.js while the page
+    // was open. Anything else as before, whole: repaired or decrypted bytes,
+    // or the file through preprocessPdfBuffer (qpdf for owner-only locks).
+    // The preview only: the conversion opens the file on its own (processor.js).
+    await file._encryptionCheck?.catch(() => {});
+    const inPieces = !file._decryptedBuffer && file._pdfMeta?.mayBeEncrypted === false;
+    const opts = { isEvalSupported: false, useSystemFonts: false, verbosity: 0, disableJavaScript: true };
+    const rawBuf = inPieces ? null : file._decryptedBuffer
       ? file._decryptedBuffer.slice(0)
       : await preprocessPdfBuffer(await file.arrayBuffer());
 
     _setMsg(t('p2j_parsing_pdf'));
     _pdfDoc?.destroy();
-    _pdfDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-      data:              new Uint8Array(rawBuf),
-      useSystemFonts:    false,
-      verbosity:         0,
-      disableJavaScript: true,
-    }).promise;
+    _pdfDoc = await (inPieces
+      ? getDocumentFromFile(file, opts)
+      : window.pdfjsLib.getDocument({ ...opts, data: new Uint8Array(rawBuf) })).promise;
 
     _pageCount     = _pdfDoc.numPages;
     _selectedPages = Array.from({ length: _pageCount }, (_, i) => i + 1);
