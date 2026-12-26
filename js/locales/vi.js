@@ -284,7 +284,10 @@ window.PDFREE_LOCALE = {
   warn_page_fail:      '⚠️ Trang {page} thất bại: {msg}',
   warn_pages_failed_many: '⚠️ {n} trang xuất không thành công: {pages}',
   already_protected:   'ℹ️ File đã được bảo vệ — mật khẩu đã được cập nhật',
-  warn_file_too_large:  '⚠️ File có kích thước {size} — trình duyệt xử lý PDF trong bộ nhớ, giới hạn: {max} MB. Mẹo: hãy tách PDF trước, sau đó xử lý từng phần.',
+  warn_file_too_large:  '⚠️ File có kích thước {size} — trình duyệt xử lý PDF trong bộ nhớ, giới hạn: {max} MB.',
+  too_large_tip_split: 'Mẹo: hãy tách PDF trước, sau đó xử lý từng phần.',
+  too_large_tip_computer: 'Trên máy tính, trong Chrome hoặc Edge có bộ nhớ từ 8 GB, giới hạn là {max} MB.',
+  file_over_limit: 'Vượt giới hạn {max} MB trên thiết bị này',
   warn_total_too_large: '⚠️ Tổng kích thước là {size} — giới hạn trình duyệt: {max} MB. Xóa một số file.',
 
   // splitUI

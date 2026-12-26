@@ -45,6 +45,24 @@ async function test(name, fn) {
 }
 
 const dir = mkdtempSync(path.join(tmpdir(), 'pdfree-unreadable-'));
+// a real PDF of `mb` MB: one page, its content stream all spaces
+function bigPdf(name, mb) {
+  const file = path.join(dir, name), N = mb * 1048576, fd = openSync(file, 'w');
+  const head = '%PDF-1.4\n', objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R>>'];
+  let at = 0; const offs = []; const put = t => { writeSync(fd, t); at += Buffer.byteLength(t); };
+  put(head);
+  objs.forEach((o, i) => { offs.push(at); put(`${i + 1} 0 obj ${o} endobj\n`); });
+  offs.push(at); put(`4 0 obj <</Length ${N}>> stream\n`);
+  const chunk = Buffer.alloc(8 * 1048576, 0x20);
+  for (let k = 0; k < N / chunk.length; k++) { writeSync(fd, chunk); at += chunk.length; }
+  put('\nendstream endobj\n');
+  const xref = at;
+  put(`xref\n0 5\n0000000000 65535 f \n${offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer <</Size 5/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
+  closeSync(fd);
+  return file;
+}
+
 const browser = await chromium.launch();
 try {
   // Each added file is copied when it is added (files.js _keepCopy), so a file
@@ -114,20 +132,7 @@ try {
     if (/reading 'size'|Error ID/.test(toast) || errors.length) throw new Error(`toast: ${toast} | errors: ${errors}`);
   });
   await test('a file past the copy budget, then unreadable: the error says why (copy=over_budget)', async () => {
-    // a real PDF of 160 MB: one page, its content stream 160 MB of spaces
-    const big = path.join(dir, 'big.pdf'), N = 160 * 1048576, fd = openSync(big, 'w');
-    const head = '%PDF-1.4\n', objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R>>'];
-    let at = 0; const offs = []; const put = t => { writeSync(fd, t); at += Buffer.byteLength(t); };
-    put(head);
-    objs.forEach((o, i) => { offs.push(at); put(`${i + 1} 0 obj ${o} endobj\n`); });
-    offs.push(at); put(`4 0 obj <</Length ${N}>> stream\n`);
-    const chunk = Buffer.alloc(8 * 1048576, 0x20);
-    for (let k = 0; k < N / chunk.length; k++) { writeSync(fd, chunk); at += chunk.length; }
-    put('\nendstream endobj\n');
-    const xref = at;
-    put(`xref\n0 5\n0000000000 65535 f \n${offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer <</Size 5/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
-    closeSync(fd);
+    const big = bigPdf('big.pdf', 160);
     const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
     const events = [];
     await page.route('**/api/analytics', r => { events.push(JSON.parse(r.request().postData() || '{}')); r.fulfill({ status: 204 }); });
@@ -245,6 +250,33 @@ try {
       await page.click('#mergeBtn');
     });
     await page.context().close();
+  });
+  // Over the limit is said when the file is added, on its row and in a message
+  // with what can be done — it was said only after Start, for 8 s, and 17 of
+  // 18 sessions pressing Start again and again with no result had such a file
+  // (2026-12-20..26). Inside Split there is no "use Split PDF first".
+  await test('a file over the limit: marked on its row and told at once, no Start; Split never says "split first"', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 2 }));   // the base limits
+    const at = async (tool, file) => {
+      const page = await ctx.newPage();
+      await page.goto(`${BASE_URL}/${tool}/`, { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', file);
+      await page.waitForSelector('.file-item-name', { timeout: 30000 });
+      await page.waitForTimeout(500);
+      const got = await page.evaluate(() => ({ row: document.querySelector('.file-item-unreadable')?.innerText || '',
+        toast: document.querySelector('#toast.show')?.innerText || '' }));
+      await page.close();
+      return got;
+    };
+    const split = await at('split-pdf', bigPdf('split210.pdf', 210));
+    if (!split.row.includes('200')) throw new Error(`Split row: ${split.row}`);
+    if (!split.toast.includes('200') || /Split PDF first/.test(split.toast) || !/computer.*500 MB/.test(split.toast)) throw new Error(`Split toast: ${split.toast}`);
+    const compress = await at('compress-pdf', bigPdf('compress180.pdf', 180));
+    if (!compress.row.includes('150') || !/Split PDF first/.test(compress.toast)) throw new Error(`Compress: ${JSON.stringify(compress)}`);
+    const fits = await at('split-pdf', path.join(GT, 'en-web.pdf'));
+    if (fits.row || /limit/.test(fits.toast)) throw new Error(`a small file was marked: ${JSON.stringify(fits)}`);
+    await ctx.close();
   });
 } finally {
   await browser.close();

@@ -286,7 +286,10 @@ window.PDFREE_LOCALE = {
   warn_page_fail:      '⚠️ ページ{page}の処理に失敗しました: {msg}',
   warn_pages_failed_many: '⚠️ {n}ページの書き出しに失敗しました: {pages}',
   already_protected:   'ℹ️ ファイルはすでに保護されていました — パスワードを更新しました',
-  warn_file_too_large:  '⚠️ ファイルサイズは{size}です — ブラウザはPDFをメモリ上で処理するため、このツールの上限は{max}MBです。ヒント: 先にPDFを分割してから、それぞれを処理してください。',
+  warn_file_too_large:  '⚠️ ファイルサイズは{size}です — ブラウザはPDFをメモリ上で処理するため、このツールの上限は{max}MBです。',
+  too_large_tip_split: 'ヒント: 先にPDFを分割してから、それぞれを処理してください。',
+  too_large_tip_computer: 'パソコンのChromeまたはEdge（メモリ8GB以上）では、上限は{max}MBです。',
+  file_over_limit: 'この端末の上限{max}MBを超えています',
   warn_total_too_large: '⚠️ 合計サイズは{size}です — ブラウザの上限は{max}MBです。続けるにはファイルを減らしてください。',
 
   // splitUI

@@ -290,7 +290,10 @@ window.PDFREE_LOCALE = {
   warn_page_fail:      '⚠️ 第 {page} 页失败：{msg}',
   warn_pages_failed_many: '⚠️ {n} 页导出失败：{pages}',
   already_protected:   'ℹ️ 文件已设有密码保护 — 密码已更新',
-  warn_file_too_large:  '⚠️ 文件大小为 {size} — 浏览器在内存中处理 PDF，此工具限制为 {max} MB。提示：可先使用"拆分 PDF"，再分别处理各部分。',
+  warn_file_too_large:  '⚠️ 文件大小为 {size} — 浏览器在内存中处理 PDF，此工具限制为 {max} MB。',
+  too_large_tip_split: '提示：可先使用"拆分 PDF"，再分别处理各部分。',
+  too_large_tip_computer: '在电脑上使用 Chrome 或 Edge（内存 8 GB 及以上）时，上限为 {max} MB。',
+  file_over_limit: '超出此设备上的 {max} MB 上限',
   warn_total_too_large: '⚠️ 总大小为 {size} — 浏览器限制为 {max} MB。请移除部分文件后再继续。',
 
   // ── splitUI.js ─────────────────────────────────────────────────

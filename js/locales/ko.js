@@ -285,7 +285,10 @@ window.PDFREE_LOCALE = {
   warn_page_fail:       '⚠️ {page}페이지 실패: {msg}',
   warn_pages_failed_many: '⚠️ {n}개 페이지를 내보내지 못했습니다: {pages}',
   already_protected:    'ℹ️ 파일이 이미 보호되어 있었습니다 — 비밀번호가 업데이트되었습니다',
-  warn_file_too_large:  '⚠️ 파일 크기 {size} — 브라우저는 PDF를 RAM에서 처리합니다. 한도: {max} MB. 팁: 먼저 PDF를 분할한 후 각 부분을 처리하세요.',
+  warn_file_too_large:  '⚠️ 파일 크기 {size} — 브라우저는 PDF를 RAM에서 처리합니다. 한도: {max} MB.',
+  too_large_tip_split: '팁: 먼저 PDF를 분할한 후 각 부분을 처리하세요.',
+  too_large_tip_computer: '컴퓨터의 Chrome 또는 Edge(메모리 8GB 이상)에서는 한도가 {max} MB입니다.',
+  file_over_limit: '이 기기의 한도 {max} MB 초과',
   warn_total_too_large: '⚠️ 총 크기: {size} — 브라우저 한도: {max} MB. 파일을 일부 제거하여 계속하세요.',
 
   // splitUI

@@ -10,7 +10,7 @@ import { fmtSize, formatTargetBytes, throwIfAborted, isMergeImage, startWatchdog
 import { t, tp } from './i18n.js';
 import { setProgress, hideProgress, setButtonProcessing, setButtonReady,
          showCancelBtn, hideCancelBtn, showToast, startLongOpHint, clearLongOpHint } from './ui.js';
-import { selectedFiles, setFilesLocked, renderList, markUnreadable, removeFile } from './files.js';
+import { selectedFiles, setFilesLocked, renderList, markUnreadable, removeFile, tooLargeMessage } from './files.js';
 import { trackToolError, trackBatchStart, trackBatchSuccess, trackRepair, trackFileUnreadable, trackToolNotice, trackTooLarge } from './analytics.js';
 import { TOOLS } from './config.js';
 import { maxFileMb, isLargeDevice, imageLanes, MAX_IMAGE_CONVERT_PIXELS } from './fileLimits.js';
@@ -746,7 +746,7 @@ const MB = 1024 * 1024;
 function _checkSize(file, maxMb) {
   if (file.size > maxMb * MB) {
     trackTooLarge(_currentTool, file.size, maxMb);
-    showToast(t('warn_file_too_large', { size: fmtSize(file.size), max: maxMb }), 8000);
+    showToast(tooLargeMessage(_currentTool, file.size, maxMb), 12000);
     return false;
   }
   return true;
@@ -756,7 +756,7 @@ function _checkTotalSize(files, maxMb) {
   const total = files.reduce((s, f) => s + f.size, 0);
   if (total > maxMb * MB) {
     trackTooLarge(_currentTool, total, maxMb);
-    showToast(t('warn_total_too_large', { size: fmtSize(total), max: maxMb }), 8000);
+    showToast(tooLargeMessage(_currentTool, total, maxMb, { total: true }), 12000);
     return false;
   }
   return true;

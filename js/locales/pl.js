@@ -283,7 +283,10 @@ window.PDFREE_LOCALE = {
   warn_page_fail:       '⚠️ Strona {page} nie powiodła się: {msg}',
   warn_pages_failed_many: '⚠️ {n} stron nie udało się wyeksportować: {pages}',
   already_protected:    'ℹ️ Plik był już chroniony — hasło zaktualizowane',
-  warn_file_too_large:  '⚠️ Plik ma {size} — przeglądarka przetwarza PDF w RAM, limit: {max} MB. Wskazówka: najpierw podziel PDF i przetwarzaj każdą część osobno.',
+  warn_file_too_large:  '⚠️ Plik ma {size} — przeglądarka przetwarza PDF w RAM, limit: {max} MB.',
+  too_large_tip_split: 'Wskazówka: najpierw podziel PDF i przetwarzaj każdą część osobno.',
+  too_large_tip_computer: 'Na komputerze, w Chrome lub Edge z co najmniej 8 GB pamięci, limit wynosi {max} MB.',
+  file_over_limit: 'Ponad limit {max} MB na tym urządzeniu',
   warn_total_too_large: '⚠️ Łączny rozmiar: {size} — limit przeglądarki: {max} MB. Usuń kilka plików, aby kontynuować.',
 
   // splitUI

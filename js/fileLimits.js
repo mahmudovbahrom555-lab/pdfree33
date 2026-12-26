@@ -81,3 +81,13 @@ export function maxFileMb(tool, nav = globalThis.navigator) {
   return (isLargeDevice(nav) && LARGE[tool]) || BASE[tool] || DEFAULT_MB;
 }
 
+// What can be done with a file over a tool's limit here (2026-12-26): split it
+// first only when Split itself takes the file on this device — "use Split PDF
+// first" was said inside Split too, where 8 of 18 stuck sessions were; else a
+// computer, when the tool's limit is higher there and the file fits it.
+export function tooLargeTip(tool, bytes, nav = globalThis.navigator) {
+  if (tool !== 'split' && bytes <= maxFileMb('split', nav) * 1048576) return { key: 'too_large_tip_split' };
+  if (!isLargeDevice(nav) && LARGE[tool] && bytes <= LARGE[tool] * 1048576) return { key: 'too_large_tip_computer', max: LARGE[tool] };
+  return null;
+}
+

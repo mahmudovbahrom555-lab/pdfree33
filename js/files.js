@@ -12,6 +12,7 @@ import { t, tp } from './i18n.js';
 import { decryptOwnerOnly } from './decryptPdf.js';
 import { detectSignature } from './signedPdf.js';
 import { trackToolNotice, trackFileRejected } from './analytics.js';
+import { maxFileMb, tooLargeTip } from './fileLimits.js';
 import { bindDragReorder } from './dragReorder.js';
 import { getWmRemove } from './watermarkRemoveUI.js';
 import { getMergeOrder } from './mergeOrderUI.js';
@@ -246,6 +247,34 @@ export function addFiles(files) {
 
   renderList();
   _afterAdd(added);
+  _sayTooLarge(added);
+}
+
+// the tools whose limit is for all their files together (processor.js _checkTotalSize)
+const _TOTAL_LIMIT_TOOLS = new Set(['merge', 'nup']);
+const _overLimit = f => !!_currentTool && !_TOTAL_LIMIT_TOOLS.has(_currentTool) && f.size > maxFileMb(_currentTool) * 1048576;
+
+/** The message for a file (or files together) over a tool's limit here, with
+ *  what can be done about it — the same at add time and at Start. */
+export function tooLargeMessage(tool, bytes, maxMb, { total = false } = {}) {
+  const msg = t(total ? 'warn_total_too_large' : 'warn_file_too_large', { size: fmtSize(bytes), max: maxMb });
+  const tip = total ? null : tooLargeTip(tool, bytes);
+  return tip ? `${msg} ${t(tip.key, { max: tip.max })}` : msg;
+}
+
+// Said when the file is added, and kept on its row — it was said only after
+// Start, for 8 s, and 17 of 18 sessions that pressed Start again and again
+// with no result had a file over the limit (2026-12-20..26).
+function _sayTooLarge(added) {
+  if (!added.length || !_currentTool) return;
+  const max = maxFileMb(_currentTool);
+  if (_TOTAL_LIMIT_TOOLS.has(_currentTool)) {
+    const total = selectedFiles.reduce((sum, f) => sum + f.size, 0);
+    if (total > max * 1048576) showToast(tooLargeMessage(_currentTool, total, max, { total: true }), 12000);
+    return;
+  }
+  const big = added.find(_overLimit);
+  if (big) showToast(tooLargeMessage(_currentTool, big.size, max), 12000);
 }
 
 // What every newly added file goes through: its copy, then the preflight.
@@ -595,6 +624,7 @@ export function renderList(keepSuccess = false) {
         ${f._unreadable ? `<span class="file-item-unreadable">⚠ ${esc(t('file_unreadable_badge'))}
           <button type="button" class="file-item-reselect" data-reselect="${i}" ${_locked ? 'disabled' : ''}>${esc(t('file_choose_again'))}</button>
         </span>` : ''}
+        ${_overLimit(f) ? `<span class="file-item-unreadable">⚠ ${esc(t('file_over_limit', { max: maxFileMb(_currentTool) }))}</span>` : ''}
         ${f._signed ? `<span class="file-item-signed" title="${esc(t('sig_badge_tip'))}">✍ ${esc(t('sig_badge'))}</span>` : ''}
         ${locked ? `<span class="file-item-enc-warn" title="${esc(lockTip)}">
           🔒 ${meta.aesVersion || 'AES'}-encrypted — editing blocked.

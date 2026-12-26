@@ -262,7 +262,10 @@ export const EN = {
   warn_page_fail:      '⚠️ Page {page} failed: {msg}',
   warn_pages_failed_many: '⚠️ {n} pages failed to export: {pages}',
   already_protected:   'ℹ️ File was already protected — password updated',
-  warn_file_too_large:  '⚠️ File is {size} — browser processes PDFs in RAM, limit is {max} MB for this tool. Tip: use Split PDF first, then process each part.',
+  warn_file_too_large:  '⚠️ File is {size} — browser processes PDFs in RAM, limit is {max} MB for this tool.',
+  too_large_tip_split: 'Tip: use Split PDF first, then process each part.',
+  too_large_tip_computer: 'On a computer, in Chrome or Edge with 8 GB of memory or more, the limit is {max} MB.',
+  file_over_limit: 'Over this tool\'s {max} MB limit on this device',
   warn_total_too_large: '⚠️ Total size is {size} — browser limit is {max} MB. Remove some files to continue.',
 
   // ── splitUI.js ─────────────────────────────────────────────────
