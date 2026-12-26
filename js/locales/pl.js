@@ -389,6 +389,7 @@ window.PDFREE_LOCALE = {
   error_msg:      'Błąd: {msg}',
   error_report_hint: ' — dotknij, aby zgłosić',
   repair_offer: "Dotknij, aby naprawić plik i spróbować ponownie.",
+  toast_close: "Zamknij",
   repair_button: "Napraw plik",
   repair_working: "Naprawianie pliku…",
   repair_done: "Naprawiono — uruchamiamy ponownie…",

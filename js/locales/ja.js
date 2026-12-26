@@ -392,6 +392,7 @@ window.PDFREE_LOCALE = {
   error_msg:           'エラー: {msg}',
   error_report_hint:   '（タップして報告）',
   repair_offer: "タップして修復し、もう一度試します。",
+  toast_close: "閉じる",
   repair_button: "ファイルを修復",
   repair_working: "ファイルを修復しています…",
   repair_done: "修復しました — もう一度実行します…",

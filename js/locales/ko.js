@@ -391,6 +391,7 @@ window.PDFREE_LOCALE = {
   error_msg:      '오류: {msg}',
   error_report_hint: ' — 신고하려면 탭하세요',
   repair_offer: "눌러서 파일을 복구하고 다시 시도하세요.",
+  toast_close: "닫기",
   repair_button: "파일 복구",
   repair_working: "파일 복구 중…",
   repair_done: "복구했습니다 — 다시 실행 중…",

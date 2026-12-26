@@ -389,6 +389,7 @@ window.PDFREE_LOCALE = {
   error_msg:      'Fout: {msg}',
   error_report_hint: ' — tik om te melden',
   repair_offer: "Tik om het te repareren en opnieuw te proberen.",
+  toast_close: "Sluiten",
   repair_button: "Bestand repareren",
   repair_working: "Bestand wordt gerepareerd…",
   repair_done: "Gerepareerd — opnieuw bezig…",

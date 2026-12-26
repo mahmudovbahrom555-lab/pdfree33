@@ -58,10 +58,19 @@ async function resultText(page) {
 // process → the damaged-file error offering a repair → tap it
 async function failThenRepair(page) {
   await page.click('#mergeBtn');
-  await page.waitForFunction(() => /repair/i.test(document.querySelector('#toast')?.innerText || ''), null, { timeout: 60000 });
+  // a real button that stays (2026-12-26: the old "tap the message" offer was tapped by no one)
+  await page.waitForSelector('#toast.show .toast-action', { timeout: 60000 });
   const offer = await toast(page);
   if (/Bad encoding|catalog|traverse|kids object/i.test(offer)) throw new Error(`raw engine text shown: ${offer}`);
-  await page.click('#toast');
+  await page.waitForTimeout(13000);   // longer than the old 12 s message
+  if (!(await page.locator('#toast.show .toast-action').isVisible())) throw new Error('the repair offer went away by itself');
+  // it never covers the Start button
+  const covered = await page.evaluate(() => {
+    const b = document.getElementById('mergeBtn').getBoundingClientRect();
+    return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('#toast') !== null;
+  });
+  if (covered) throw new Error('the repair offer covers the Start button');
+  await page.click('#toast .toast-action');
 }
 
 console.log(`\nrepair E2E (${BASE_URL}):`);
@@ -106,6 +115,19 @@ try {
     if (!(await page.evaluate(() => document.querySelector('#mergeBtn').disabled))) throw new Error('process button left on');
     await page.click('#splitOptions [role="alert"] button');
     await page.waitForFunction(() => /repair/i.test(document.querySelector('#toast')?.innerText || ''), null, { timeout: 30000 });
+  });
+
+  // N-up (2026-12-25: 11 failures of a damaged file from 2 people, no repair tapped)
+  await test('Pages per sheet, a catalog that is not the page tree: repair button → a result', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { const o = URL.createObjectURL.bind(URL); URL.createObjectURL = x => { if (x instanceof Blob && /pdf/.test(x.type)) window.__out = x; return o(x); }; });
+    await page.goto(BASE_URL + '/pages-per-sheet/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', path.join(FIX, 'bad-catalog.pdf'));
+    await page.waitForTimeout(1500);
+    await failThenRepair(page);
+    await page.waitForFunction(() => window.__out, null, { timeout: 60000 });
+    await ctx.close();
   });
 
   await test('bytes before %PDF- (a saved HTTP response): accepted, not "not a valid PDF"', async () => {

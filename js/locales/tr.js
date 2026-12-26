@@ -389,6 +389,7 @@ window.PDFREE_LOCALE = {
   error_msg:      'Hata: {msg}',
   error_report_hint: ' — bildirmek için dokun',
   repair_offer: "Onarıp yeniden denemek için dokunun.",
+  toast_close: "Kapat",
   repair_button: "Dosyayı onar",
   repair_working: "Dosya onarılıyor…",
   repair_done: "Onarıldı — yeniden çalıştırılıyor…",
