@@ -399,6 +399,7 @@ window.PDFREE_LOCALE = {
   repair_nothing: "このファイルには修復できる箇所がありませんでした。タップして報告できます。",
   error_id_label:      'エラーID: {id}',
   still_working:       'まだ処理中です… 大きな文書は数分かかる場合があります。',
+  big_compress_wait: "大きなファイル：通常は1分ほど、数分かかることもあります。別のタブに切り替えても処理は続きます。",
 
   // rotateUI
   rot_loading:            'PDFを読み込み中…',

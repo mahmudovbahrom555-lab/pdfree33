@@ -120,13 +120,13 @@ function _resetButtonFill() {
 
 let _slowTimer = null;
 
-/** Starts a timer; after delayMs shows "Still working…" below the progress bar */
-export function startLongOpHint(delayMs = 12000) {
+/** Starts a timer; after delayMs shows "Still working…" (or `key`) below the progress bar */
+export function startLongOpHint(delayMs = 12000, key = 'still_working') {
   clearLongOpHint();
   _slowTimer = setTimeout(() => {
     const el = id('slowHint');
     if (!el) return;
-    el.textContent = t('still_working');
+    el.textContent = t(key);
     el.style.display = 'block';
   }, delayMs);
 }
