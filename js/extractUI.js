@@ -424,6 +424,11 @@ async function _renderThumb(pageNum, card, gen) {
     canvas.width  = Math.round(vp.width);
     canvas.height = Math.round(vp.height);
     await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    // the page's pictures, decoded at full size for this small drawing, go —
+    // the drawing is kept in _thumbsCache and the page is never drawn again
+    // (an 81 MB scan: 16 thumbnails held 1.3 GB in the tab, 0.8 GB with this;
+    // the thumbnails as fast, 2026-12-26)
+    page.cleanup();
     if (gen !== _renderGen) return;
     _thumbsCache.set(pageNum, canvas);
     _insertCanvas(card, canvas);
@@ -796,6 +801,7 @@ async function _selectNonBlank(btn) {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      page.cleanup();   // every page is drawn once here; its pictures needn't stay (see _renderThumb)
       if (gen !== _renderGen) return;
       if (!isBlankPage(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)) keep.push(p);
     }
