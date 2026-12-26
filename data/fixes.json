@@ -9,6 +9,51 @@
  },
  "items": [
   {
+   "id": "C53",
+   "tool": "pdf-to-excel",
+   "status": "fixed",
+   "date": "2026-12-26",
+   "verified": "2026-12-26, a public water-level sheet printed in two column bands through pdfree.io",
+   "title": "A wide sheet came back as two tables, every row cut in half",
+   "summary": "A sheet too wide for the page prints its first columns down all its pages, then the rest on the next ones. PDF to Excel joined each band down its pages but left the bands side by side as separate tables. Each row now keeps where it stood on its page, and bands whose rows stand at the same heights join into one table: a 38-row sheet comes back as its 9 columns instead of 5 and 4. Sheets made from one template, and short tables that only happen to line up, are left apart."
+  },
+  {
+   "id": "C52",
+   "tool": "pdf-to-excel",
+   "status": "fixed",
+   "date": "2026-12-25",
+   "verified": "2026-12-25, a 12-column sheet of 2 026 rows through pdfree.io: 13 tables before, 5 after",
+   "title": "A long table broke wherever a mostly empty column was missing from a page",
+   "summary": "A column that is blank on most rows doesn't print on every page, and PDF to Excel only joined pages with the same number of columns, so a 2 026-row sheet came back as 13 tables. A page now goes on with the missing column empty when its other columns all line up: 5 tables, the rest of the gap being the sheet's column bands (joined since C53)."
+  },
+  {
+   "id": "BIG-WAIT",
+   "tool": "compress",
+   "status": "fixed",
+   "date": "2026-12-26",
+   "verified": "2026-12-26, a 55 MB PDF through pdfree.io: the note is up at 1.5 seconds; a small file shows none",
+   "title": "Big files gave no word on how long the wait would be",
+   "summary": "Most people who left compressing a file over 50 MB did it in the first 5 to 12 seconds, before \"Still working\" appeared at 12. For files over 50 MB the note now shows at once, with the wait as measured: usually about a minute, sometimes a few, and it keeps going in another tab."
+  },
+  {
+   "id": "OFD-RES",
+   "tool": "all",
+   "status": "fixed",
+   "date": "2026-12-26",
+   "verified": "2026-12-26, an OFD invoice naming a resource file it doesn't carry, exported through pdfree.io",
+   "title": "Pages per Sheet refused some OFD invoices as incomplete though every page drew",
+   "summary": "An OFD file can name a resource file that isn't in the package. 3 of 44 public samples did, drew every page whole, and were still refused. A missing file now counts only when a page uses what it held."
+  },
+  {
+   "id": "REPAIR-BTN",
+   "tool": "all",
+   "status": "fixed",
+   "date": "2026-12-25",
+   "verified": "2026-12-25, a damaged PDF on pdfree.io: the Repair button shows and stays",
+   "title": "The offer to repair a damaged file was easy to miss",
+   "summary": "When a file couldn't be read, the way to repair it was to tap the message itself, and in two weeks no one did. It is now a real Repair button on the message, and the message stays until you close it."
+  },
+  {
    "id": "C51",
    "tool": "pdf-to-excel",
    "status": "fixed",
