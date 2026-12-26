@@ -238,7 +238,7 @@ export async function initOrganizeOptions(file) {
     // worker error) degrades to numbered cards; page COUNT never forces it.
     _useThumbs = true;
     try {
-      await _initPdfJsDoc(buf);
+      await _initPdfJsDoc(file);
     } catch (thumbErr) {
       _useThumbs = false;
       _pdfJsDoc  = null;
@@ -281,12 +281,25 @@ export function hideOrganizeOptions() {
 //    ORIGINAL page index instead of position so a cached thumbnail
 //    survives a drag-reorder without re-decoding) ──────────────
 
-async function _initPdfJsDoc(buf) {
+// The thumbnails read the file in pieces, only those the pages drawn need — a
+// second copy of the whole file sat in pdf.js while the page was open (a 484 MB
+// PDF: the tab's peak 3.1 → 1.6 GB, thumbnails as fast, 2026-12-26; the same
+// as Split's, extractUI.js). A file that can no longer be read stops the
+// loading, which ends where a failed read always did (numbered cards).
+async function _initPdfJsDoc(file) {
   await loadPdfJs();
-  _pdfJsDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-    data:          new Uint8Array(buf.slice(0)),
+  const range = new window.pdfjsLib.PDFDataRangeTransport(file.size, new Uint8Array(0));
+  let task = null;
+  range.requestDataRange = (begin, end) => {
+    file.slice(begin, end).arrayBuffer()
+      .then(bytes => range.onDataRange(begin, new Uint8Array(bytes)))
+      .catch(() => task?.destroy());
+  };
+  task = window.pdfjsLib.getDocument({ isEvalSupported: false,
+    range, length: file.size, rangeChunkSize: 1 << 18, disableAutoFetch: true, disableStream: true,
     disableWorker: true,
-  }).promise;
+  });
+  _pdfJsDoc = await task.promise;
 }
 
 function _setupLazyThumbs() {
