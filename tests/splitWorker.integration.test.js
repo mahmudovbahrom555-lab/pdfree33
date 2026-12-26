@@ -161,7 +161,7 @@ console.log('\nsplitWorker.js — handleSplit (dedicated worker, forked for the 
 // ── Single mode — ported unchanged from worker.integration.test.js ─────
 
 await test('single mode: extracts subset of pages (unchanged from the shared-worker version)', async () => {
-  await handleSplit(normal3(), { pages: [1, 3], mode: 'single' });
+  await handleSplit({ file: normal3() }, { pages: [1, 3], mode: 'single' });
   const done = lastDone();
   expect(done.mode).toBe('single');
   expect(done.totalPages).toBe(2);
@@ -171,14 +171,14 @@ await test('single mode: extracts subset of pages (unchanged from the shared-wor
 
 await test('split throws on no valid pages', async () => {
   let threw = false;
-  try { await handleSplit(normal1(), { pages: [99], mode: 'single' }); }
+  try { await handleSplit({ file: normal1() }, { pages: [99], mode: 'single' }); }
   catch { threw = true; }
   expect(threw).toBeTruthy();
 });
 
 await test('single mode: extracting a SUBSET of a bookmarked PDF keeps ONLY the surviving pages\' bookmarks', async () => {
   const { PDFDocument } = PDFLib;
-  await handleSplit(bookmarked3(), { pages: [1, 2], mode: 'single' }); // page 3 removed
+  await handleSplit({ file: bookmarked3() }, { pages: [1, 2], mode: 'single' }); // page 3 removed
   const done = lastDone();
   const out  = await PDFDocument.load(done.result);
   expect(out.getPageCount()).toBe(2);
@@ -197,7 +197,7 @@ await test('single mode: extracting a SUBSET of a bookmarked PDF keeps ONLY the 
 
 await test('single mode: pages=[3,1,2] (full reorder, nothing removed) outputs in that exact order', async () => {
   const { PDFDocument } = PDFLib;
-  await handleSplit(bookmarked3(), { pages: [3, 1, 2], mode: 'single' });
+  await handleSplit({ file: bookmarked3() }, { pages: [3, 1, 2], mode: 'single' });
   const done = lastDone();
   const out  = await PDFDocument.load(done.result);
   expect(out.getPageCount()).toBe(3);
@@ -216,7 +216,7 @@ await test('single mode: pages=[3,1,2] (full reorder, nothing removed) outputs i
 // with no result field at all.
 
 await test('separate mode: streams one \'page\' message per page, not a batched result array', async () => {
-  await handleSplit(normal3(), { pages: [1, 2], mode: 'separate' });
+  await handleSplit({ file: normal3() }, { pages: [1, 2], mode: 'separate' });
   const pages = pageMsgs();
   expect(pages.length).toBe(2);
   expect(pages[0].name).toBe('page_1.pdf');
@@ -232,7 +232,7 @@ await test('separate mode: streams one \'page\' message per page, not a batched 
 });
 
 await test('separate mode: \'page\' messages arrive in ascending index order', async () => {
-  await handleSplit(normal3(), { pages: [1, 2, 3], mode: 'separate' });
+  await handleSplit({ file: normal3() }, { pages: [1, 2, 3], mode: 'separate' });
   const pages = pageMsgs();
   expect(pages.length).toBe(3);
   expect(pages.map(p => p.index).join(',')).toBe('0,1,2');
@@ -247,9 +247,9 @@ await test('the file is parsed once, not once per page (separate and single mode
   }
   global.PDFLib = { ...PDFLib, PDFDocument: CountingDocument };
   try {
-    await handleSplit(normal3(), { pages: [1, 2, 3], mode: 'separate' });
+    await handleSplit({ file: normal3() }, { pages: [1, 2, 3], mode: 'separate' });
     expect(loads).toBe(1);
-    await handleSplit(normal3(), { pages: [3, 1], mode: 'single' });
+    await handleSplit({ file: normal3() }, { pages: [3, 1], mode: 'single' });
     expect(loads).toBe(2);
   } finally {
     global.PDFLib = PDFLib;
@@ -261,7 +261,7 @@ await test('the file is parsed once, not once per page (separate and single mode
 
 await test('separate mode: each per-page split of a bookmarked PDF keeps ONLY that page\'s own bookmark', async () => {
   const { PDFDocument } = PDFLib;
-  await handleSplit(bookmarked3(), { pages: [1, 2, 3], mode: 'separate' });
+  await handleSplit({ file: bookmarked3() }, { pages: [1, 2, 3], mode: 'separate' });
   const pages = pageMsgs();
   expect(pages.length).toBe(3);
   for (let i = 0; i < pages.length; i++) {
@@ -285,7 +285,7 @@ await test('AES-encrypted PDF still throws pdf-aes-encrypted in separate mode (s
   const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 
   let threw = null;
-  try { await handleSplit(buf, { pages: [1], mode: 'separate' }); }
+  try { await handleSplit({ file: buf }, { pages: [1], mode: 'separate' }); }
   catch (e) { threw = e; }
   expect(threw !== null).toBeTruthy();
   expect(threw.message).toBe('pdf-aes-encrypted');
@@ -327,13 +327,13 @@ async function _buildNamedDest3Page() {
 const _namedDest3 = await _buildNamedDest3Page();
 
 await test('separate mode: named-destination bookmarks (hyperref) no longer crash the split', async () => {
-  await handleSplit(clone(_namedDest3), { pages: [1, 2, 3], mode: 'separate' });
+  await handleSplit({ file: clone(_namedDest3) }, { pages: [1, 2, 3], mode: 'separate' });
   expect(pageMsgs().length).toBe(3);
 });
 
 await test('single mode (extract): named-destination bookmarks are dropped, the explicit one kept', async () => {
   const { PDFDocument } = PDFLib;
-  await handleSplit(clone(_namedDest3), { pages: [2], mode: 'single' });
+  await handleSplit({ file: clone(_namedDest3) }, { pages: [2], mode: 'single' });
   const out = await PDFDocument.load(lastDone().result);
   expect(out.getPageCount()).toBe(1);
   const entries = _collectOutlineEntries(out);
@@ -381,7 +381,7 @@ async function _imagesIn(buffer) {
 }
 
 await test('separate mode: each one-page file holds only its own page\'s image, not the whole source', async () => {
-  await handleSplit(clone(_imagePerPage3), { pages: [1, 2, 3], mode: 'separate' });
+  await handleSplit({ file: clone(_imagePerPage3) }, { pages: [1, 2, 3], mode: 'separate' });
   for (const msg of pageMsgs()) {
     const { images, pages } = await _imagesIn(msg.buffer);
     expect(pages).toBe(1);
@@ -391,14 +391,14 @@ await test('separate mode: each one-page file holds only its own page\'s image, 
 });
 
 await test('single mode (extract): the pages left out are not in the file (named dests and tags pointed at them)', async () => {
-  await handleSplit(clone(_imagePerPage3), { pages: [2], mode: 'single' });
+  await handleSplit({ file: clone(_imagePerPage3) }, { pages: [2], mode: 'single' });
   const { images, pages } = await _imagesIn(lastDone().result);
   expect(pages).toBe(1);
   expect(images).toBe(1);
 });
 
 await test('single mode (extract): keeping every page keeps every image', async () => {
-  await handleSplit(clone(_imagePerPage3), { pages: [1, 2, 3], mode: 'single' });
+  await handleSplit({ file: clone(_imagePerPage3) }, { pages: [1, 2, 3], mode: 'single' });
   const { images, pages } = await _imagesIn(lastDone().result);
   expect(pages).toBe(3);
   expect(images).toBe(3);
@@ -446,7 +446,7 @@ await test('SPLIT-37EA: the test file reproduces the failure without the fix', a
 });
 
 await test('SPLIT-37EA: single mode with wrong /Count entries — the chosen pages, in order, inherited Rotate and MediaBox kept', async () => {
-  await handleSplit(clone(_badCount6), { pages: [2, 5, 6], mode: 'single' });
+  await handleSplit({ file: clone(_badCount6) }, { pages: [2, 5, 6], mode: 'single' });
   const out = await PDFLib.PDFDocument.load(lastDone().result);
   expect(out.getPageCount()).toBe(3);
   expect((await pageIds(lastDone().result)).join()).toBe('2,5,6');
@@ -459,7 +459,7 @@ await test('SPLIT-37EA: single mode with wrong /Count entries — the chosen pag
 
 await test('SPLIT-37EA: separate mode with wrong /Count entries — one file a page, each its own page', async () => {
   messages.length = 0;
-  await handleSplit(clone(_badCount6), { pages: [1, 4, 5, 6], mode: 'separate' });
+  await handleSplit({ file: clone(_badCount6) }, { pages: [1, 4, 5, 6], mode: 'separate' });
   const pms = pageMsgs();
   expect(pms.length).toBe(4);
   const got = [];

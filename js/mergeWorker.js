@@ -350,6 +350,7 @@ async function handleAlternate(files, names, removeWatermarks = false, reverseOt
     self.postMessage({ type: 'progress', value: Math.round(10 + (i / files.length) * 50), label: `Loading file ${i + 1} of ${files.length}…` });
     try {
       const pdf = await PDFDocument.load(files[i], { ignoreEncryption: true });
+      files[i] = null;   // see the sequential loop below
       if (pdf.context.trailerInfo?.Encrypt) throw new Error('pdf-aes-encrypted');
       if (removeWatermarks) _removeWatermarks(pdf);
       _flattenPageTreeResources(pdf);
@@ -419,6 +420,9 @@ async function handleMerge(files, names, removeWatermarks = false, createBookmar
     let pdf;
     try {
       pdf = await PDFDocument.load(files[i], { ignoreEncryption: true });
+      // each file's bytes go once it is loaded — pdf-lib copied every stream
+      // it read; kept, all the inputs stayed to the end of the merge (2026-12-26)
+      files[i] = null;
       if (pdf.context.trailerInfo?.Encrypt) throw new Error('pdf-aes-encrypted');
       if (removeWatermarks) _removeWatermarks(pdf);
       _flattenPageTreeResources(pdf);

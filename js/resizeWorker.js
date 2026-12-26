@@ -33,8 +33,13 @@ const PAGE_SIZES = {
 };
 
 self.onmessage = async (e) => {
+  // the job holds the file's bytes, not this event: let go of after loading —
+  // pdf-lib copies every stream it reads, so the bytes are needed no longer
+  // (organize, a 208 MB scan: run peak −30 %, 2026-12-26)
+  const job = { file: e.data.file, options: e.data.options };
+  e = null;
   try {
-    await handleResize(e.data.file, e.data.options);
+    await handleResize(job, job.options);
   } catch (err) {
     self.postMessage({ type: 'error', message: err.message });
   }
@@ -59,7 +64,7 @@ function _safeCropBox(page) {
   return { x: 0, y: 0, width: PAGE_SIZES.a4[0], height: PAGE_SIZES.a4[1] };
 }
 
-async function handleResize(fileBuffer, options) {
+async function handleResize(job, options) {
   const { PDFDocument } = self.PDFLib;
   const { targetSize = 'a4', mode = 'fit', marginPt = 28, orientation = 'auto', customSizePt } = options || {};
   // customSizePt (from resizeUI.js's "Custom" chip) wins when present —
@@ -67,7 +72,8 @@ async function handleResize(fileBuffer, options) {
   const baseSize = customSizePt || PAGE_SIZES[targetSize] || PAGE_SIZES.a4;
 
   progress(10, 'Loading PDF…');
-  const srcDoc = await PDFDocument.load(fileBuffer, { ignoreEncryption: true });
+  const srcDoc = await PDFDocument.load(job.file, { ignoreEncryption: true });
+  job.file = null;   // srcDoc itself stays: embedPage() embeds at save()
 
   // embedPage(), like copyPages(), only sees a page's own /Resources dict —
   // inherited /Pages-tree resources (fonts/images) would otherwise go

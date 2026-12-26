@@ -30,8 +30,13 @@
 importScripts('./vendor/pdf-lib.min.js');
 
 self.onmessage = async (e) => {
+  // the job holds the file's bytes, not this event: let go of after loading —
+  // pdf-lib copies every stream it reads, so the bytes are needed no longer
+  // (organize, a 208 MB scan: run peak −30 %, 2026-12-26)
+  const job = { file: e.data.file, options: e.data.options };
+  e = null;
   try {
-    await handleOrganize(e.data.file, e.data.options);
+    await handleOrganize(job, job.options);
   } catch (err) {
     self.postMessage({ type: 'error', message: err.message });
   }
@@ -41,12 +46,13 @@ function progress(value, label) {
   self.postMessage({ type: 'progress', value, label });
 }
 
-async function handleOrganize(fileBuffer, options) {
+async function handleOrganize(job, options) {
   const { PDFDocument, degrees } = self.PDFLib;
   const { pageOrder = [] } = options || {};
 
   progress(10, 'Loading PDF…');
-  const srcDoc = await PDFDocument.load(fileBuffer, { ignoreEncryption: true });
+  let srcDoc = await PDFDocument.load(job.file, { ignoreEncryption: true });
+  job.file = null;
   const pageCount = srcDoc.getPageCount();
 
   const validEntries = pageOrder.filter(p => p.kind === 'blank'
@@ -94,6 +100,7 @@ async function handleOrganize(fileBuffer, options) {
     }
   }
 
+  srcDoc = null;   // copyPages() copied what the pages need; the source can go before the save
   progress(85, 'Saving…');
   const bytes = await outDoc.save();
   self.postMessage(

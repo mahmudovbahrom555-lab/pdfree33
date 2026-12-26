@@ -134,7 +134,7 @@ await test('every output page matches target paper regardless of source size', a
   addContentPage(doc, [PAGE_SIZES.a4[1], PAGE_SIZES.a4[0]]);               // page 3: A4 landscape
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'portrait' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'portrait' });
   const done = lastDone();
   expect(done.pageCount).toBe(3);
 
@@ -153,7 +153,7 @@ await test('auto orientation: landscape source page gets a landscape target fram
   addContentPage(doc, [PAGE_SIZES.letter[1], PAGE_SIZES.letter[0]]); // landscape source
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'auto' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'auto' });
   const out = await PDFDocument.load(lastDone().result);
   const { width, height } = out.getPages()[0].getSize();
   expect(width).toBeGreaterThan(height); // landscape output
@@ -164,7 +164,7 @@ await test('auto orientation: portrait source page gets a portrait target frame'
   addContentPage(doc, PAGE_SIZES.letter); // portrait source
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'auto' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'auto' });
   const out = await PDFDocument.load(lastDone().result);
   const { width, height } = out.getPages()[0].getSize();
   expect(height).toBeGreaterThan(width); // portrait output
@@ -184,7 +184,7 @@ await test('fit mode never enlarges past 100% when source already fits', async (
   page.drawText('x', { x: 5, y: 5, size: 10 });
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'portrait' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'portrait' });
   const out = await PDFDocument.load(lastDone().result);
   expect(out.getPageCount()).toBe(1);
   // Can't directly read the drawn content's scale from pdf-lib's page API,
@@ -204,7 +204,7 @@ await test('fill mode with mismatched aspect ratio (Letter→A4) clips — outpu
   addContentPage(doc, PAGE_SIZES.letter);
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a4', mode: 'fill', marginPt: 0, orientation: 'portrait' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fill', marginPt: 0, orientation: 'portrait' });
   const out = await PDFDocument.load(lastDone().result);
   const { width, height } = out.getPages()[0].getSize();
   expect(width).toBeCloseTo(PAGE_SIZES.a4[0]);
@@ -224,7 +224,7 @@ await test('actual mode: A3 source into A4 target does not throw (overflow is va
   addContentPage(doc, PAGE_SIZES.a3);
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a4', mode: 'actual', marginPt: 14, orientation: 'portrait' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'actual', marginPt: 14, orientation: 'portrait' });
   const done = lastDone();
   expect(done).toBeTruthy();
   const out = await PDFDocument.load(done.result);
@@ -241,7 +241,7 @@ await test('emits progress messages and a final done message', async () => {
   addContentPage(doc, PAGE_SIZES.a4);
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 14, orientation: 'auto' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 14, orientation: 'auto' });
   const progressMsgs = messages.filter(m => m.type === 'progress');
   expect(progressMsgs.length).toBeGreaterThan(0);
   expect(progressMsgs.every(m => m.value >= 0 && m.value <= 100)).toBeTruthy();
@@ -264,7 +264,7 @@ await test('emits progress messages and a final done message', async () => {
 await test('a PDF that round-trips to a single auto-added blank page does not throw (no genuine 0-page case is constructible via pdf-lib save/reload)', async () => {
   const doc = await PDFDocument.create();
   const buf = await toBuffer(doc);
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 14, orientation: 'auto' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 14, orientation: 'auto' });
   expect(lastDone().pageCount).toBe(1);
 });
 
@@ -304,7 +304,7 @@ await test('font referenced only via inherited /Pages resources survives resize'
   pageRes.delete(PDFName.of('Font'));
 
   const buf = await toBuffer(doc);
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 14, orientation: 'auto' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 14, orientation: 'auto' });
   const done = lastDone();
   expect(done).toBeTruthy();
 
@@ -346,7 +346,7 @@ await test('image referenced only via inherited /Pages resources survives resize
   pageRes.delete(PDFName.of('XObject'));
 
   const buf = await toBuffer(doc);
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 14, orientation: 'auto' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 14, orientation: 'auto' });
   const done = lastDone();
   expect(done).toBeTruthy();
 
@@ -380,7 +380,7 @@ await test('mixed page resources: two pages with different own fonts stay isolat
   p2.drawText('Page two — Times', { x: 50, y: 700, size: 18, font: times });
 
   const buf = await toBuffer(doc);
-  await handleResize(buf, { targetSize: 'letter', mode: 'fit', marginPt: 14, orientation: 'auto' });
+  await handleResize({ file: buf }, { targetSize: 'letter', mode: 'fit', marginPt: 14, orientation: 'auto' });
   const done = lastDone();
   expect(done.pageCount).toBe(2);
 
@@ -429,7 +429,7 @@ await test('CropBox-sized source onto a matching target: ACTUAL drawn scale is 1
   addBleedPage(doc, PAGE_SIZES.a4, 20); // MediaBox = A4 + 20pt bleed, CropBox = exact A4
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'portrait' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'portrait' });
   const out = await PDFDocument.load(lastDone().result);
   const outPage = out.getPages()[0];
   expect(outPage.getSize().width).toBeCloseTo(PAGE_SIZES.a4[0]);
@@ -483,7 +483,7 @@ await test('customSizePt overrides targetSize preset entirely', async () => {
   // pair's own order — isolates "does customSizePt override targetSize"
   // from portrait/landscape reordering (covered by its own test below).
   const customPt = [300, 200]; // arbitrary, not close to any PAGE_SIZES entry
-  await handleResize(buf, {
+  await handleResize({ file: buf }, {
     targetSize: 'a4', // must be ignored — customSizePt wins
     mode: 'fit', marginPt: 0, orientation: 'landscape', customSizePt: customPt,
   });
@@ -501,7 +501,7 @@ await test('customSizePt + orientation auto: normalizes portrait/landscape same 
   // customSizePt given as [wide, narrow] (landscape order) — auto
   // orientation must still normalize the FRAME to match the portrait
   // source, exactly like _resolveTargetSize already does for presets.
-  await handleResize(buf, {
+  await handleResize({ file: buf }, {
     mode: 'fit', marginPt: 0, orientation: 'auto', customSizePt: [300, 200],
   });
   const out = await PDFDocument.load(lastDone().result);
@@ -514,7 +514,7 @@ await test('no customSizePt: falls back to the targetSize preset as before', asy
   addContentPage(doc, PAGE_SIZES.a4);
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a5', mode: 'fit', marginPt: 0, orientation: 'portrait' });
+  await handleResize({ file: buf }, { targetSize: 'a5', mode: 'fit', marginPt: 0, orientation: 'portrait' });
   const out = await PDFDocument.load(lastDone().result);
   const { width, height } = out.getPages()[0].getSize();
   expect(width).toBeCloseTo(PAGE_SIZES.a5[0]);
@@ -527,7 +527,7 @@ await test('new A0/A1/A2/A6 presets each resolve to their correct ISO 216 target
     addContentPage(doc, PAGE_SIZES.a4);
     const buf = await toBuffer(doc);
 
-    await handleResize(buf, { targetSize: size, mode: 'fit', marginPt: 0, orientation: 'portrait' });
+    await handleResize({ file: buf }, { targetSize: size, mode: 'fit', marginPt: 0, orientation: 'portrait' });
     const out = await PDFDocument.load(lastDone().result);
     const { width, height } = out.getPages()[0].getSize();
     expect(width).toBeCloseTo(PAGE_SIZES[size][0]);
@@ -548,7 +548,7 @@ await test('a genuinely blank page (Merge\'s "Insert Blank Pages" style — addP
   addContentPage(doc, PAGE_SIZES.a4);
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'letter', mode: 'fit', marginPt: 0, orientation: 'portrait' });
+  await handleResize({ file: buf }, { targetSize: 'letter', mode: 'fit', marginPt: 0, orientation: 'portrait' });
   const out = await PDFDocument.load(lastDone().result);
   expect(out.getPageCount()).toBe(3);
   // the blank page still gets resized to the target size, just with nothing drawn on it
@@ -575,7 +575,7 @@ await test('a page with a malformed CropBox (wrong element count) does not throw
   page.node.set(PDFName.of('CropBox'), doc.context.obj([0, 0, 100]));
   const buf = await toBuffer(doc);
 
-  await handleResize(buf, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'portrait' });
+  await handleResize({ file: buf }, { targetSize: 'a4', mode: 'fit', marginPt: 0, orientation: 'portrait' });
   const out = await PDFDocument.load(lastDone().result);
   expect(out.getPageCount()).toBe(1);
   const { width, height } = out.getPages()[0].getSize();
