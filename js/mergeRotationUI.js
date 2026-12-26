@@ -4,6 +4,7 @@
 import { esc } from './utils.js';
 import { t } from './i18n.js';
 import { openMergePagePreview, closeMergePagePreview } from './mergePagePreview.js';
+import { getDocumentFromFile } from './pdfRange.js';
 
 const MAX_RENDERS = 3;
 const states = new Map();
@@ -233,9 +234,12 @@ function documentFor(file, state) {
     const loading = (async () => {
       const { loadPdfJs } = await import('./pdfjsLoader.js');
       await loadPdfJs();
-      const buffer = file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await file.arrayBuffer();
       if (state.revision !== revision) return null;
-      state.task = window.pdfjsLib.getDocument({ isEvalSupported: false, data: new Uint8Array(buffer), disableWorker: true });
+      // the file read in pieces (pdfRange.js); repaired/decrypted bytes whole
+      const opts = { isEvalSupported: false, disableWorker: true };
+      state.task = file._decryptedBuffer
+        ? window.pdfjsLib.getDocument({ ...opts, data: new Uint8Array(file._decryptedBuffer.slice(0)) })
+        : getDocumentFromFile(file, opts);
       return state.task.promise;
     })();
     state.loading = loading;
