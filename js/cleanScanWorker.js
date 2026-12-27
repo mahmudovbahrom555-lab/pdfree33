@@ -1407,6 +1407,12 @@ async function handleAssemble(pages, pageSizes) {
       : await outDoc.embedPng(new Uint8Array(p.bytes));
     const page = outDoc.addPage([size.width, size.height]);
     page.drawImage(img, { x: 0, y: 0, width: size.width, height: size.height });
+    // embedded now, not all together at save(): pdf-lib holds a PNG page's
+    // pixels unpacked (an A3 scan ~35 MB) until it is embedded, so every page
+    // was unpacked at once before saving — an 81 MB scan's peak 1.9 → 1.6 GB,
+    // the same bytes out (2026-12-27; a phone ran out of memory here)
+    await img.embed();
+    p.bytes = null;
   }
 
   progress(97, 'Saving…');
