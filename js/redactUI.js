@@ -31,6 +31,7 @@ import { id, esc }                  from './utils.js';
 import { showToast }                from './ui.js';
 import { loadingRow, infoBanner } from './uiComponents.js';
 import { loadPdfJs }                from './pdf2jpgUI.js';
+import { getDocumentFromFile } from './pdfRange.js';
 import { t, tp }                    from './i18n.js';
 import { detectEntitiesBatch }      from './redactNer.js';
 
@@ -326,12 +327,8 @@ export async function initRedactOptions(file) {
     // Previously pdfree 12 used pdf-lib + pdf.js = 2 full copies in RAM (OOM on mobile).
     await loadPdfJs();
     if (gen !== _initGen) return;
-    const buf = await file.arrayBuffer();
-    if (gen !== _initGen) return;
-    const newDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-      data: new Uint8Array(buf),
-      disableWorker: true,
-    }).promise;
+    // the file read in pieces (pdfRange.js), not a copy of it all
+    const newDoc = await getDocumentFromFile(file, { isEvalSupported: false, disableWorker: true }).promise;
     if (gen !== _initGen) return;
     _pdfDoc = newDoc;
 

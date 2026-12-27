@@ -20,6 +20,7 @@ import { id, esc }                   from './utils.js';
 import { showToast, setButtonDisabled, setButtonReady } from './ui.js';
 import { loadingRow, infoBanner }    from './uiComponents.js';
 import { loadPdfJs }                 from './pdf2jpgUI.js';
+import { getDocumentFromFile } from './pdfRange.js';
 import { TOOLS, getLocalizedTool }   from './config.js';
 import { t, tp }                     from './i18n.js';
 import { contentBBox, reconcileGlobalCrop, padBBox, composeWithAspect, DEVICE_PRESETS,
@@ -74,10 +75,8 @@ export async function initEreaderOptions(file) {
 
   try {
     await loadPdfJs();
-    const buf = await file.arrayBuffer();
-    _pdfJsDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-      data: new Uint8Array(buf), disableWorker: true,
-    }).promise;
+    // the file read in pieces (pdfRange.js), not a copy of it all
+    _pdfJsDoc = await getDocumentFromFile(file, { isEvalSupported: false, disableWorker: true }).promise;
 
     _pageCount = _pdfJsDoc.numPages;
     if (_pageCount === 0) { showToast(t('no_pages_pdf')); _hide(container); return; }
