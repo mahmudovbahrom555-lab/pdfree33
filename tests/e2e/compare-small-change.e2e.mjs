@@ -7,14 +7,8 @@ import { chromium } from 'playwright';
 const baseURL = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
 
 async function invoice(total, { insert = false, offset = 0, blank = false } = {}) {
-  const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
   const pages = ['Invoice cover', ...(insert ? ['New appendix'] : []), `Invoice total: ${total}`];
-  for (const text of pages) {
-    const page = doc.addPage([595, 842]);
-    if (!blank) page.drawText(text, { x: 70 + offset, y: 760, size: 12, font });
-  }
-  return Buffer.from(await doc.save());
+  return createPdf(pages, { offset, blank });
 }
 
 const browser = await chromium.launch();
@@ -52,6 +46,41 @@ try {
   assert.match(await compare(inserted, original), /2 identical.*1 only in original\.pdf/s);
   console.log('Compare PDF aligns the unchanged pages after a middle insertion or deletion.');
 
+  const insertedAndEdited = await invoice(101, { insert: true });
+  for (const textOnly of [false, true]) {
+    assert.match(await compare(original, insertedAndEdited, textOnly), /1 identical.*1 changed.*1 only in revised\.pdf/s);
+    assert.match(await page.locator('[data-page="2"]').innerText(), /Only in revised\.pdf/);
+    assert.match(await page.locator('[data-page="3"]').innerText(), /original\.pdf · Page 2 → revised\.pdf · Page 3/);
+    if (textOnly) {
+      assert.deepEqual(await page.locator('[data-page="3"] mark').allTextContents(), ['0', '1']);
+    } else {
+      assert.match(await page.locator('[data-page="3"]').innerText(), /< 0\.1% changed/);
+    }
+
+    assert.match(await compare(insertedAndEdited, original, textOnly), /1 identical.*1 changed.*1 only in original\.pdf/s);
+    assert.match(await page.locator('[data-page="2"]').innerText(), /Only in original\.pdf/);
+    assert.match(await page.locator('[data-page="3"]').innerText(), /original\.pdf · Page 3 → revised\.pdf · Page 2/);
+    if (textOnly) {
+      assert.deepEqual(await page.locator('[data-page="3"] mark').allTextContents(), ['1', '0']);
+    }
+  }
+  console.log('Compare PDF keeps the one-digit edit paired next to an insertion or deletion in both modes.');
+
+  const forms = await createPdf([
+    'Cover', 'Invoice 27182. North Clinic. Total 100.', 'Invoice 31415. West Clinic. Total 200.', 'Terms',
+  ]);
+  const revisedForms = await createPdf([
+    'Cover', 'Invoice 16180. East Clinic. Total 300.', 'Invoice 27182. North Clinic. Total 101.',
+    'Invoice 31415. West Clinic. Total 201.', 'Terms',
+  ]);
+  for (const textOnly of [false, true]) {
+    assert.match(await compare(forms, revisedForms, textOnly), /2 identical.*2 changed.*1 only in revised\.pdf/s);
+    assert.match(await page.locator('[data-page="2"]').innerText(), /Only in revised\.pdf/);
+    assert.match(await page.locator('[data-page="3"]').innerText(), /original\.pdf · Page 2 → revised\.pdf · Page 3/);
+    assert.match(await page.locator('[data-page="4"]').innerText(), /original\.pdf · Page 3 → revised\.pdf · Page 4/);
+  }
+  console.log('Compare PDF pairs both edited invoices with their own revisions when a lookalike invoice was inserted.');
+
   const shifted = await invoice(100, { offset: 12 });
   assert.match(await compare(original, shifted), /2 changed/);
   assert.match(await compare(original, shifted, true), /2 identical/);
@@ -82,4 +111,14 @@ try {
   console.log('Chinese Compare localizes its controls, results, and error message.');
 } finally {
   await browser.close();
+}
+
+async function createPdf(pages, { offset = 0, blank = false } = {}) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (const text of pages) {
+    const page = doc.addPage([595, 842]);
+    if (!blank) page.drawText(text, { x: 70 + offset, y: 760, size: 12, font });
+  }
+  return Buffer.from(await doc.save());
 }

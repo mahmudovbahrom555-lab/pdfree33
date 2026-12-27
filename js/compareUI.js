@@ -4,7 +4,7 @@
 import { loadPdfJs }  from './pdf2jpgUI.js';
 import { showToast, showCancelBtn, hideCancelBtn } from './ui.js';
 import { trackToolStart, trackToolSuccess, trackToolError } from './analytics.js';
-import { alignPages } from './comparePages.js';
+import { alignPages, refinePageAlignment } from './comparePages.js';
 import { t, tp } from './i18n.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -241,6 +241,11 @@ async function _compareDocuments(doc1, doc2, textOnly) {
   const pairs = alignPages(left, right);
   _initResultsContainer(textOnly);
 
+  await refinePageAlignment(pairs, left, right,
+    page => textOnly ? left[page - 1] : _readAlignmentText(doc1, page),
+    page => textOnly ? right[page - 1] : _readAlignmentText(doc2, page),
+  );
+
   for (const [index, [leftPage, rightPage]] of pairs.entries()) {
     if (_cancelled) break;
     const i = index + 1;
@@ -388,6 +393,11 @@ async function _extractPageText(doc, pageNum) {
   const { items } = await page.getTextContent();
   return items.map(item => (item.str ?? '') + (item.hasEOL ? ' ' : ''))
     .join('').normalize('NFC').replace(/\s+/g, ' ').trim();
+}
+
+function _readAlignmentText(doc, pageNum) {
+  // Visual Compare remains usable when a page has no readable text layer.
+  return _cancelled ? '' : _extractPageText(doc, pageNum).catch(() => '');
 }
 
 async function _pageSignature(doc, pageNum) {
