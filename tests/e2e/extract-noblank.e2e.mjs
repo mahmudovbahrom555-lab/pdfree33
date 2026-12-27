@@ -233,12 +233,18 @@ try {
       return !!window.__busy;
     }],
     ['Clean Scan', null, () => !!document.getElementById('csZoom')],
+    // ready once the panel's own loading line has come and gone
+    ['Form Fields', null, () => { const c = document.getElementById('formFieldsOptions'); if (!c) return false; const busy = !!c.querySelector('.compress-loading') || c.textContent.includes('⏳'); if (busy) window.__busy = true; return !!window.__busy && !busy && c.children.length > 0; }],
+    ['Fill', null, () => { const c = document.getElementById('fillOptions'); if (!c) return false; const busy = !!c.querySelector('.compress-loading') || c.textContent.includes('⏳'); if (busy) window.__busy = true; return !!window.__busy && !busy && c.children.length > 0; }],
+    ['eReader', null, () => { const c = document.getElementById('ereaderOptions'); if (!c) return false; const busy = !!c.querySelector('.compress-loading') || c.textContent.includes('⏳'); if (busy) window.__busy = true; return !!window.__busy && !busy && c.children.length > 0; }],
+    ['Redact', null, () => { const c = document.getElementById('redactOptions'); if (!c) return false; const busy = !!c.querySelector('.compress-loading') || c.textContent.includes('⏳'); if (busy) window.__busy = true; return !!window.__busy && !busy && c.children.length > 0; }],
+    ['Split Manga', null, () => { const c = document.getElementById('mangaSplitOptions'); if (!c) return false; const busy = !!c.querySelector('.compress-loading') || c.textContent.includes('⏳'); if (busy) window.__busy = true; return !!window.__busy && !busy && c.children.length > 0; }],
   ]) {
     await test(`${tool}: the page previews read only the pieces they draw — not the whole 80 MB file`, async () => {
       const file = await bigPagesPdf();
       try {
         const page = await rangeCountingPage();
-        await page.goto(BASE_URL + { Rotate: '/rotate-pdf/', Merge: '/merge-pdf/', 'PDF to JPG': '/pdf2jpg/', 'PDF to Word': '/pdf-to-word/', Watermark: '/watermark-pdf/', Resize: '/resize-pdf-for-printing/', 'PDF to Excel': '/pdf-to-excel/', 'PDF to PowerPoint': '/pdf-to-powerpoint/', 'PDF to Markdown': '/pdf-to-markdown/', 'Pages per Sheet': '/pages-per-sheet/', OCR: '/ocr-pdf/', 'Clean Scan': '/clean-scan/' }[tool], { waitUntil: 'load' });
+        await page.goto(BASE_URL + { Rotate: '/rotate-pdf/', Merge: '/merge-pdf/', 'PDF to JPG': '/pdf2jpg/', 'PDF to Word': '/pdf-to-word/', Watermark: '/watermark-pdf/', Resize: '/resize-pdf-for-printing/', 'PDF to Excel': '/pdf-to-excel/', 'PDF to PowerPoint': '/pdf-to-powerpoint/', 'PDF to Markdown': '/pdf-to-markdown/', 'Pages per Sheet': '/pages-per-sheet/', OCR: '/ocr-pdf/', 'Clean Scan': '/clean-scan/', 'Form Fields': '/add-form-fields/', Fill: '/fill/', eReader: '/optimize-pdf-for-ereader/', Redact: '/redact-pdf/', 'Split Manga': '/split-manga-pages/' }[tool], { waitUntil: 'load' });
         await page.setInputFiles('#fileInput', file);
         if (open) await page.locator(open).first().click({ timeout: 60000 });
         await page.waitForFunction(ready, null, { timeout: 60000 });

@@ -23,6 +23,7 @@ import { id, esc } from './utils.js';
 import { showToast } from './ui.js';
 import { loadingRow, infoBanner, checkbox } from './uiComponents.js';
 import { loadPdfJs } from './pdf2jpgUI.js';  // reuse CDN loader with retry logic
+import { getDocumentFromFile } from './pdfRange.js';
 import { loadPdfLib } from './lazyLibs.js';
 import { t, tp } from './i18n.js';
 import { trackMangaSurveyAnswer } from './analytics.js';
@@ -97,7 +98,7 @@ export async function initMangaSplitOptions(file) {
 
     _useThumbs = true;
     try {
-      await _initPdfJsDoc(buf);
+      await _initPdfJsDoc(file);
     } catch (thumbErr) {
       _useThumbs = false;
       _pdfJsDoc  = null;
@@ -129,12 +130,10 @@ export function hideMangaSplitOptions() {
 
 // ── Thumbnail rendering (lazy — mirrors rotateUI.js's pattern) ─────────
 
-async function _initPdfJsDoc(buf) {
+// the file read in pieces (pdfRange.js), not a second copy of it all
+async function _initPdfJsDoc(file) {
   await loadPdfJs();
-  _pdfJsDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-    data:          new Uint8Array(buf.slice(0)),
-    disableWorker: true,
-  }).promise;
+  _pdfJsDoc = await getDocumentFromFile(file, { isEvalSupported: false, disableWorker: true }).promise;
 }
 
 function _setupLazyThumbs() {

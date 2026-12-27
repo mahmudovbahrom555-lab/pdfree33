@@ -22,6 +22,7 @@
 
 import { id }                from './utils.js';
 import { loadPdfJs }         from './pdf2jpgUI.js';
+import { getDocumentFromFile } from './pdfRange.js';
 import { setButtonDisabled } from './ui.js';
 import { t, tp }             from './i18n.js';
 import { bindDragReorder }   from './dragReorder.js';
@@ -156,9 +157,9 @@ async function _extractAndRender(file, container) {
     if (myGen !== _generation) return; // superseded by newer upload
     if (!window.pdfjsLib) throw new Error(t('fill_pdfjs_unavailable'));
 
-    const rawBuf = await file.arrayBuffer();
-    const pdfDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-      data: new Uint8Array(rawBuf), useSystemFonts: false,
+    // every page's annotations are read, not its contents: the file in
+    // pieces (pdfRange.js), not a copy of it all
+    const pdfDoc = await getDocumentFromFile(file, { isEvalSupported: false, useSystemFonts: false,
       verbosity: 0, disableJavaScript: true,
     }).promise;
 
