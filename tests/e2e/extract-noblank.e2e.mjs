@@ -224,12 +224,13 @@ try {
     ['PDF to Excel', null, () => !!document.querySelector('#pdf2excelOptions .compress-info__meta')],
     ['PDF to PowerPoint', null, () => !!document.querySelector('#pdf2pptOptions .compress-info__meta')],
     ['PDF to Markdown', null, () => !!document.querySelector('#pdf2mdOptions .compress-info__meta')],
+    ['Pages per Sheet', null, () => !!document.querySelector('#nupSheets image[href^="data:"]')],
   ]) {
     await test(`${tool}: the page previews read only the pieces they draw — not the whole 80 MB file`, async () => {
       const file = await bigPagesPdf();
       try {
         const page = await rangeCountingPage();
-        await page.goto(BASE_URL + { Rotate: '/rotate-pdf/', Merge: '/merge-pdf/', 'PDF to JPG': '/pdf2jpg/', 'PDF to Word': '/pdf-to-word/', Watermark: '/watermark-pdf/', Resize: '/resize-pdf-for-printing/', 'PDF to Excel': '/pdf-to-excel/', 'PDF to PowerPoint': '/pdf-to-powerpoint/', 'PDF to Markdown': '/pdf-to-markdown/' }[tool], { waitUntil: 'load' });
+        await page.goto(BASE_URL + { Rotate: '/rotate-pdf/', Merge: '/merge-pdf/', 'PDF to JPG': '/pdf2jpg/', 'PDF to Word': '/pdf-to-word/', Watermark: '/watermark-pdf/', Resize: '/resize-pdf-for-printing/', 'PDF to Excel': '/pdf-to-excel/', 'PDF to PowerPoint': '/pdf-to-powerpoint/', 'PDF to Markdown': '/pdf-to-markdown/', 'Pages per Sheet': '/pages-per-sheet/' }[tool], { waitUntil: 'load' });
         await page.setInputFiles('#fileInput', file);
         if (open) await page.locator(open).first().click({ timeout: 60000 });
         if (tool === 'PDF to JPG') await page.locator('.p2j-thumb-ph').first().scrollIntoViewIfNeeded({ timeout: 60000 });   // drawn as they come into view
