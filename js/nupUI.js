@@ -23,6 +23,7 @@ import { wasRejectedAsNotPdf } from './files.js';
 import { chipGroup, checkbox, group, loadingRow, infoBanner } from './uiComponents.js';
 import { loadPdfLib }       from './lazyLibs.js';
 import { loadPdfJs }        from './pdf2jpgUI.js';
+import { getDocumentFromFile } from './pdfRange.js';
 import { preprocessPdfBuffer } from './decryptPdf.js';
 import { t }                from './i18n.js';
 import { getLang }          from './config.js';
@@ -130,7 +131,14 @@ export async function initNupOptions(files) {
       // Use decrypted bytes for owner-password PDFs.
       const buf = converted ? converted.pdf.slice(0)
         : file._decryptedBuffer ? file._decryptedBuffer.slice(0) : await preprocessPdfBuffer(await file.arrayBuffer());
-      bufs.push(buf.slice(0));   // pdf-lib keeps its own; pdf.js may detach what it is given
+      // A PDF the add-time check found not encrypted is kept as the file
+      // itself, its previews read in pieces (pdfRange.js) — a copy of every
+      // file's bytes stayed here while the page was open (2026-12-27). Anything
+      // else keeps a copy of its bytes, as before.
+      if (!converted && !file._decryptedBuffer) await file._encryptionCheck?.catch(() => {});
+      if (gen !== _gen) return;
+      const inPieces = !converted && !file._decryptedBuffer && file._pdfMeta?.mayBeEncrypted === false;
+      bufs.push(inPieces ? file : buf.slice(0));   // pdf-lib keeps its own; pdf.js may detach what it is given
       const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
       if (gen !== _gen) return;
       doc.getPages().forEach((page, index) => {
@@ -162,6 +170,15 @@ export async function initNupOptions(files) {
   } finally {
     if (bufs !== _bufs) bufs.forEach(buf => buf?.close?.());
   }
+}
+
+// A file's pdf.js document for the previews: the file read in pieces, or a
+// copy of its bytes (pdf.js may detach what it is given)
+function _previewDoc(i) {
+  const opts = { isEvalSupported: false, disableJavaScript: true, verbosity: 0 };
+  const src = _bufs[i];
+  return src instanceof Blob ? getDocumentFromFile(src, opts)
+    : window.pdfjsLib.getDocument({ ...opts, data: new Uint8Array(src.slice(0)) });
 }
 
 // Split Manga's "next step" opens this tool as a booklet, bound the way the
@@ -362,7 +379,7 @@ async function _drawThumbs(pages) {
           if (_bufs[file]) thumbnail = _bitmapUrl(_bufs[file], THUMBNAIL_PIXELS);
         } else {
           if (!docs.has(file)) {
-            docs.set(file, window.pdfjsLib.getDocument({ data: new Uint8Array(_bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }));
+            docs.set(file, _previewDoc(file));
           }
           const page = await (await docs.get(file).promise).getPage(index + 1);
           const base = page.getViewport({ scale: 1 });
@@ -436,7 +453,7 @@ async function _measureCrops() {
         if (gen !== _gen) return;
         const { file, index } = _refs[i];
         if (!docs.has(file)) {
-          docs.set(file, window.pdfjsLib.getDocument({ data: new Uint8Array(_bufs[file].slice(0)), isEvalSupported: false, disableJavaScript: true, verbosity: 0 }));
+          docs.set(file, _previewDoc(file));
         }
         if (gen !== _gen) return;
         try {
