@@ -3,6 +3,7 @@
 
 import { id } from './utils.js';
 import { loadPdfJs } from './pdf2jpgUI.js';
+import { getDocumentFromFile } from './pdfRange.js';
 import { preprocessPdfBuffer } from './decryptPdf.js';
 import { chipGroup, group } from './uiComponents.js';
 import { t, tp } from './i18n.js';
@@ -41,15 +42,18 @@ export async function initPdf2PptOptions(file) {
 
   try {
     await loadPdfJs();
-    const rawBuf = file._decryptedBuffer
+    // a file the add-time check found not encrypted is read in pieces
+    // (pdfRange.js; this panel reads the page count and a page or two);
+    // anything else whole, as before — see pdf2jpgUI.js
+    await file._encryptionCheck?.catch(() => {});
+    const inPieces = !file._decryptedBuffer && file._pdfMeta?.mayBeEncrypted === false;
+    const opts = { isEvalSupported: false, useSystemFonts: false, verbosity: 0, disableJavaScript: true };
+    const rawBuf = inPieces ? null : file._decryptedBuffer
       ? file._decryptedBuffer.slice(0)
       : await preprocessPdfBuffer(await file.arrayBuffer());
-    const doc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-      data:              new Uint8Array(rawBuf),
-      useSystemFonts:    false,
-      verbosity:         0,
-      disableJavaScript: true,
-    }).promise;
+    const doc = await (inPieces
+      ? getDocumentFromFile(file, opts)
+      : window.pdfjsLib.getDocument({ ...opts, data: new Uint8Array(rawBuf) })).promise;
 
     _pageCount = doc.numPages;
 

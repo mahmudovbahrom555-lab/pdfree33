@@ -4,6 +4,7 @@
 import { previewExcelStyle } from './pdf2excelStyles.js';
 import { id } from './utils.js';
 import { loadPdfJs } from './pdf2jpgUI.js';
+import { getDocumentFromFile } from './pdfRange.js';
 import { preprocessPdfBuffer } from './decryptPdf.js';
 import { loadingRow } from './uiComponents.js';
 import { detectTables, groupItemsIntoLines } from './pdf2wordTables.js';
@@ -59,16 +60,19 @@ export async function initPdf2ExcelOptions(file) {
   try {
     await loadPdfJs();
     if (gen !== _scanGen) return;
-    const rawBuf = file._decryptedBuffer
+    // a file the add-time check found not encrypted is read in pieces
+    // (pdfRange.js; this panel reads the page count and a page or two);
+    // anything else whole, as before — see pdf2jpgUI.js
+    await file._encryptionCheck?.catch(() => {});
+    const inPieces = !file._decryptedBuffer && file._pdfMeta?.mayBeEncrypted === false;
+    const opts = { isEvalSupported: false, useSystemFonts: false, verbosity: 0, disableJavaScript: true };
+    const rawBuf = inPieces ? null : file._decryptedBuffer
       ? file._decryptedBuffer.slice(0)
       : await preprocessPdfBuffer(await file.arrayBuffer());
     if (gen !== _scanGen) return;
-    const task = window.pdfjsLib.getDocument({ isEvalSupported: false,
-      data:              new Uint8Array(rawBuf),
-      useSystemFonts:    false,
-      verbosity:         0,
-      disableJavaScript: true,
-    });
+    const task = (inPieces
+      ? getDocumentFromFile(file, opts)
+      : window.pdfjsLib.getDocument({ ...opts, data: new Uint8Array(rawBuf) }));
     _scanTask = task;
     const doc = await task.promise;
     if (gen !== _scanGen) return;
