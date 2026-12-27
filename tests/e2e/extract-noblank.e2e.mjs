@@ -212,7 +212,9 @@ try {
   for (const [tool, open, ready] of [
     ['Rotate', null, () => document.querySelectorAll('#rotGrid .rot-thumb img').length >= 4],
     ['Merge', '[data-merge-rotation="pages"]', () => document.querySelectorAll('.mpage__img img').length >= 2],
-    ['PDF to JPG', null, () => document.querySelectorAll('.p2j-thumb-canvas').length >= 4],
+    // drawn as they come into view; the panel can draw itself again meanwhile
+    // (the encryption check ends), so the placeholder is looked up each time
+    ['PDF to JPG', null, () => { document.querySelector('.p2j-thumb-ph')?.scrollIntoView(); return document.querySelectorAll('.p2j-thumb-canvas').length >= 4; }],
     ['PDF to Word', null, () => !!document.querySelector('#pdf2wordOptions .compress-info__meta')],
     ['Watermark', null, () => {
       const c = document.getElementById('wmPreview'); if (!c || !c.width) return false;
@@ -239,7 +241,6 @@ try {
         await page.goto(BASE_URL + { Rotate: '/rotate-pdf/', Merge: '/merge-pdf/', 'PDF to JPG': '/pdf2jpg/', 'PDF to Word': '/pdf-to-word/', Watermark: '/watermark-pdf/', Resize: '/resize-pdf-for-printing/', 'PDF to Excel': '/pdf-to-excel/', 'PDF to PowerPoint': '/pdf-to-powerpoint/', 'PDF to Markdown': '/pdf-to-markdown/', 'Pages per Sheet': '/pages-per-sheet/', OCR: '/ocr-pdf/', 'Clean Scan': '/clean-scan/' }[tool], { waitUntil: 'load' });
         await page.setInputFiles('#fileInput', file);
         if (open) await page.locator(open).first().click({ timeout: 60000 });
-        if (tool === 'PDF to JPG') await page.locator('.p2j-thumb-ph').first().scrollIntoViewIfNeeded({ timeout: 60000 });   // drawn as they come into view
         await page.waitForFunction(ready, null, { timeout: 60000 });
         const read = await page.evaluate(() => window.__rangeBytes), size = fs.statSync(file).size;
         if (!(read > 0 && read < size / 2)) throw new Error(`previews read ${read} of ${size} bytes`);
@@ -252,8 +253,7 @@ try {
     const page = await rangeCountingPage();
     await page.goto(BASE_URL + '/pdf2jpg/', { waitUntil: 'load' });
     await page.setInputFiles('#fileInput', path.join(__dirname, '..', 'fixtures', 'unlock', 'owner-locked-link-encrypted.pdf'));
-    await page.locator('.p2j-thumb-ph').first().scrollIntoViewIfNeeded({ timeout: 60000 });
-    await page.waitForFunction(() => document.querySelectorAll('.p2j-thumb-canvas').length >= 1, null, { timeout: 60000 });
+    await page.waitForFunction(() => { document.querySelector('.p2j-thumb-ph')?.scrollIntoView(); return document.querySelectorAll('.p2j-thumb-canvas').length >= 1; }, null, { timeout: 60000 });
     const read = await page.evaluate(() => window.__rangeBytes);
     if (read !== 0) throw new Error(`an encrypted file was read in pieces (${read} bytes)`);
   });
