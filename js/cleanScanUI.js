@@ -13,6 +13,7 @@ import { id, esc, isMergeImage }     from './utils.js';
 import { showToast, setButtonDisabled, setButtonReady } from './ui.js';
 import { loadingRow, infoBanner, checkbox } from './uiComponents.js';
 import { loadPdfJs }                 from './pdf2jpgUI.js';
+import { getDocumentFromFile } from './pdfRange.js';
 import { TOOLS, getLocalizedTool }   from './config.js';
 import { cleanScanPhotoPdf }         from './processor.js';
 import { t, tp }                     from './i18n.js';
@@ -114,11 +115,11 @@ export async function initCleanScanOptions(file) {
     const photo = isMergeImage(file) ? await cleanScanPhotoPdf(file) : null;
     if (gen !== _initGen) return;
     if (isMergeImage(file) && !photo) throw new Error(t('nup_photo_unreadable', { name: file.name }));
-    const buf = photo ? photo.slice(0) : await file.arrayBuffer();
-    if (gen !== _initGen) return;
-    const newDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-      data: new Uint8Array(buf), disableWorker: true,
-    }).promise;
+    // a PDF is read in pieces (pdfRange.js), not a copy of it all
+    const opts = { isEvalSupported: false, disableWorker: true };
+    const newDoc = await (photo
+      ? window.pdfjsLib.getDocument({ ...opts, data: new Uint8Array(photo.slice(0)) })
+      : getDocumentFromFile(file, opts)).promise;
     if (gen !== _initGen) { void newDoc.destroy().catch(() => {}); return; }
     _pdfJsDoc = newDoc;
 

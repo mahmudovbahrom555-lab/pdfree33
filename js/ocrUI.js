@@ -2,6 +2,7 @@
 // Copyright (C) 2025 PDFree Contributors
 
 import { loadPdfJs } from './pdf2jpgUI.js';
+import { getDocumentFromFile } from './pdfRange.js';
 import { maxFileMb } from './fileLimits.js';
 import { wireShareButton } from './shareButton.js';
 import { loadPdfLib, loadFontkit } from './lazyLibs.js';
@@ -178,12 +179,11 @@ async function _analyse(file, container) {
     await loadPdfJs();
     if (myGen !== _generation) return;
 
-    const buf = await file.arrayBuffer();
     let pdfDoc;
     try {
-      pdfDoc = await window.pdfjsLib.getDocument({ isEvalSupported: false,
-        data: new Uint8Array(buf), verbosity: 0, disableJavaScript: true, ignoreEncryption: true,
-      }).promise;
+      // up to 3 pages are looked at: the file read in pieces (pdfRange.js),
+      // not a copy of it all
+      pdfDoc = await getDocumentFromFile(file, { isEvalSupported: false, verbosity: 0, disableJavaScript: true, ignoreEncryption: true }).promise;
 
       // Sample up to 3 pages per-page to detect hybrid PDFs.
       // A document-level total was wrong: a hybrid with a text page 1 (200 chars)
