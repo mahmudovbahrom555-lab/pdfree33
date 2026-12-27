@@ -11,6 +11,7 @@ import { t, tp } from './i18n.js';
 const RENDER_SCALE   = 1.5;
 const DIFF_THRESHOLD = 15;
 const PAGE_LIMIT     = 50;
+const BYTE_COMPARE_CHUNK_SIZE = 1024 * 1024;
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let _files              = [];
@@ -197,20 +198,25 @@ async function _runCompare() {
   if (_cancelled) return;
 
   _updateProgress(10, t('cmpx_opening'));
+  // Byte-identical visual inputs cannot differ. Share a render so the verdict
+  // never depends on two independent rasterizations of the same bytes.
+  const sameFile = !textOnly && await _sameFileContents(files[0], files[1]);
+  if (_cancelled) return;
   // Sequential so password dialogs never overlap
   const doc1 = await _openPdf(files[0]);
   let doc2;
   try {
     if (_cancelled) return;
-    doc2 = await _openPdf(files[1]);
+    if (!sameFile) doc2 = await _openPdf(files[1]);
     if (_cancelled) return;
-    await _compareDocuments(doc1, doc2, textOnly);
+    await _compareDocuments(doc1, doc2 ?? doc1, textOnly);
   } finally {
     await Promise.allSettled([doc1.destroy(), doc2?.destroy()]);
   }
 }
 
 async function _compareDocuments(doc1, doc2, textOnly) {
+  const sameDocument = doc1 === doc2;
   _n1 = doc1.numPages;
   _n2 = doc2.numPages;
   const rawMax = Math.max(_n1, _n2);
@@ -226,19 +232,24 @@ async function _compareDocuments(doc1, doc2, textOnly) {
   _startTime = Date.now();
   const left = [];
   const right = [];
-  for (let i = 1; i <= maxPages; i++) {
-    if (_cancelled) return;
-    _updateProgress(10 + Math.round(i / maxPages * 15), t('cmpx_matching', { i, n: maxPages }));
+  let pairs;
+  if (sameDocument) {
+    pairs = Array.from({ length: maxPages }, (_, i) => [i + 1, i + 1]);
+  } else {
     const profile = textOnly ? _extractPageText : _pageSignature;
-    const [a, b] = await Promise.all([
-      i <= _n1 ? profile(doc1, i) : null,
-      i <= _n2 ? profile(doc2, i) : null,
-    ]);
-    if (i <= _n1) left.push(a);
-    if (i <= _n2) right.push(b);
+    for (let i = 1; i <= maxPages; i++) {
+      if (_cancelled) return;
+      _updateProgress(10 + Math.round(i / maxPages * 15), t('cmpx_matching', { i, n: maxPages }));
+      const [a, b] = await Promise.all([
+        i <= _n1 ? profile(doc1, i) : null,
+        i <= _n2 ? profile(doc2, i) : null,
+      ]);
+      if (i <= _n1) left.push(a);
+      if (i <= _n2) right.push(b);
+    }
+    pairs = alignPages(left, right);
   }
   if (_cancelled) return;
-  const pairs = alignPages(left, right);
   _initResultsContainer(textOnly);
 
   for (const [index, [leftPage, rightPage]] of pairs.entries()) {
@@ -249,24 +260,23 @@ async function _compareDocuments(doc1, doc2, textOnly) {
     const pct = 25 + Math.round(index / total * 65);
     _updateProgress(pct, t('cmpx_comparing', { i, n: total }));
 
-    // Render both pages in parallel
     const [canvasLeft, canvasRight] = await Promise.all([
       !textOnly && leftPage ? _renderPage(doc1, leftPage) : null,
-      !textOnly && rightPage ? _renderPage(doc2, rightPage) : null,
+      !textOnly && !sameDocument && rightPage ? _renderPage(doc2, rightPage) : null,
     ]);
     if (_cancelled) { _freeCanvas(canvasLeft); _freeCanvas(canvasRight); break; }
 
     let canvasDiff = null;
     let diffPct    = null;
-    if (canvasLeft && canvasRight) {
-      const result = _buildDiff(canvasLeft, canvasRight);
+    if (canvasLeft && (canvasRight || sameDocument)) {
+      const result = _buildDiff(canvasLeft, canvasRight ?? canvasLeft);
       canvasDiff   = result.canvas;
       diffPct      = result.diffPct;
     }
 
     // Blob URLs: JPEG-compressed, no base64 overhead — ~6× less RAM than toDataURL
     const urlLeft  = canvasLeft  ? await _canvasToURL(canvasLeft)  : null;
-    const urlRight = canvasRight ? await _canvasToURL(canvasRight) : null;
+    const urlRight = sameDocument ? urlLeft : (canvasRight ? await _canvasToURL(canvasRight) : null);
     const urlDiff  = canvasDiff  ? await _canvasToURL(canvasDiff)  : (urlLeft ?? urlRight);
 
     // Release GPU textures immediately
@@ -308,6 +318,24 @@ async function _compareDocuments(doc1, doc2, textOnly) {
 }
 
 // ── PDF helpers ───────────────────────────────────────────────────────────────
+
+async function _sameFileContents(a, b) {
+  if (a.size !== b.size) return false;
+  for (let offset = 0; offset < a.size; offset += BYTE_COMPARE_CHUNK_SIZE) {
+    const end = offset + BYTE_COMPARE_CHUNK_SIZE;
+    const [left, right] = await Promise.all([
+      a.slice(offset, end).arrayBuffer(),
+      b.slice(offset, end).arrayBuffer(),
+    ]);
+    if (_cancelled) return false;
+    const leftBytes = new Uint8Array(left);
+    const rightBytes = new Uint8Array(right);
+    for (let i = 0; i < leftBytes.length; i++) {
+      if (leftBytes[i] !== rightBytes[i]) return false;
+    }
+  }
+  return true;
+}
 
 async function _openPdf(file) {
   const buf = await file.arrayBuffer();
@@ -420,13 +448,13 @@ function _buildDiff(canvasA, canvasB) {
   const h = Math.max(canvasA.height, canvasB.height);
 
   const ctxA = _normaliseCanvas(canvasA, w, h);
-  const ctxB = _normaliseCanvas(canvasB, w, h);
+  const ctxB = canvasA === canvasB ? ctxA : _normaliseCanvas(canvasB, w, h);
   const imgA = ctxA.getImageData(0, 0, w, h);
-  const imgB = ctxB.getImageData(0, 0, w, h);
+  const imgB = ctxB === ctxA ? imgA : ctxB.getImageData(0, 0, w, h);
 
   // Free normalised copies now that we have their pixel data
-  ctxA.canvas.width = 0; ctxA.canvas.height = 0;
-  ctxB.canvas.width = 0; ctxB.canvas.height = 0;
+  _freeCanvas(ctxA.canvas);
+  if (ctxB !== ctxA) _freeCanvas(ctxB.canvas);
 
   const dA    = imgA.data;
   const dB    = imgB.data;

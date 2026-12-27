@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { chromium } from 'playwright';
 
@@ -17,9 +18,21 @@ async function invoice(total, { insert = false, offset = 0, blank = false } = {}
   return Buffer.from(await doc.save());
 }
 
+async function scan(status) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const image = await doc.embedJpg(await readFile(new URL('../fixtures/merge_scan_a4_200dpi.jpg', import.meta.url)));
+  for (const text of ['Scanned invoice', `Payment is ${status}`]) {
+    const page = doc.addPage([595, 842]);
+    page.drawImage(image, { x: 40, y: 40, ...image.scaleToFit(515, 720) });
+    page.drawText(text, { x: 70, y: 780, size: 12, font });
+  }
+  return Buffer.from(await doc.save());
+}
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ serviceWorkers: 'block' });
-async function compare(left, right, textOnly = false, route = '/compare-pdf/') {
+async function loadComparison(left, right, textOnly = false, route = '/compare-pdf/') {
   await page.goto(`${baseURL}${route}`, { waitUntil: 'domcontentloaded' });
   await page.locator('#fileInput').setInputFiles([
     { name: 'original.pdf', mimeType: 'application/pdf', buffer: left },
@@ -27,9 +40,18 @@ async function compare(left, right, textOnly = false, route = '/compare-pdf/') {
   ]);
   await page.locator('#compareTextOnly').waitFor();
   if (textOnly) await page.locator('#compareTextOnly').check();
+}
+
+async function runComparison() {
   await page.locator('#mergeBtn').click();
-  await page.waitForFunction(() => document.querySelector('#compareSummary')?.textContent.trim());
+  await page.waitForFunction(() => document.querySelector('#compareSummary')?.textContent.trim() &&
+    !document.querySelector('#mergeBtn').disabled);
   return page.locator('#compareSummary').innerText();
+}
+
+async function compare(left, right, textOnly, route) {
+  await loadComparison(left, right, textOnly, route);
+  return runComparison();
 }
 
 try {
@@ -44,6 +66,57 @@ try {
   await page.locator('#cmpNext').click();
   assert.match(await page.locator('#cmpNavPos').innerText(), /1 \/ 1/);
   console.log('Compare PDF shows a one-digit change in the summary, filter, and navigation.');
+
+  const scannedInvoice = await scan('pending');
+  await loadComparison(scannedInvoice, scannedInvoice);
+  for (let run = 1; run <= 5; run++) {
+    const summary = await runComparison();
+    assert.match(summary, /^2 pages compared\s*·\s*✓ 2 identical$/, `JPEG scan run ${run}`);
+  }
+  console.log('Compare PDF reports identical JPEG scans on five consecutive comparisons.');
+
+  await loadComparison(scannedInvoice, scannedInvoice);
+  await page.evaluate(async () => {
+    // Reproduce a one-pixel raster discrepancy on page 2 of the independently
+    // opened right-hand PDF, after the low-resolution alignment render.
+    const { loadPdfJs } = await import('/js/pdfjsLoader.js');
+    await loadPdfJs();
+    const library = window.pdfjsLib;
+    let opened = 0;
+    function getDocument(options) {
+      const task = library.getDocument(options);
+      if (++opened !== 2) return task;
+      const promise = task.promise.then(async doc => {
+        const pdfPage = await doc.getPage(2);
+        const render = pdfPage.render.bind(pdfPage);
+        pdfPage.render = params => {
+          const renderTask = render(params);
+          if (params.viewport.scale <= 1) return renderTask;
+          const finished = renderTask.promise.then(() => {
+            const pixel = new ImageData(new Uint8ClampedArray([0, 0, 0, 255]), 1, 1);
+            params.canvasContext.putImageData(pixel, 1, 1);
+          });
+          Object.defineProperty(renderTask, 'promise', { value: finished });
+          return renderTask;
+        };
+        return doc;
+      });
+      Object.defineProperty(task, 'promise', { value: promise });
+      return task;
+    }
+    window.pdfjsLib = Object.create(library, { getDocument: { value: getDocument } });
+  });
+  assert.match(await runComparison(), /^2 pages compared\s*·\s*✓ 2 identical$/);
+  console.log('Compare PDF gives identical inputs the same result despite a forced raster discrepancy.');
+
+  const clearedInvoice = await scan('cleared');
+  const equalSize = Math.max(scannedInvoice.length, clearedInvoice.length);
+  const pad = bytes => Buffer.concat([bytes, Buffer.alloc(equalSize - bytes.length, 0x20)]);
+  assert.match(await compare(pad(scannedInvoice), pad(clearedInvoice)), /1 identical.*1 changed/s);
+  await page.locator('#cmpFilterBtn').click();
+  assert.equal(await changed.count(), 1);
+  assert.equal(await changed.getAttribute('data-page'), '2');
+  console.log('Compare PDF finds the page with one changed word over a JPEG scan.');
 
   const inserted = await invoice(100, { insert: true });
   assert.match(await compare(original, inserted), /2 identical.*1 only in revised\.pdf/s);
