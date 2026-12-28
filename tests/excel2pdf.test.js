@@ -2,7 +2,7 @@
 // js/excel2pdfCore.js — Excel → PDF: CSV cells, a cell's text as Excel shows
 // it, and the page plan (2026-12-23)
 import { createRequire } from 'module';
-import { parseCsv, csvDelimiter, cellText, excelSerial, planPages, MIN_TEXT_PT } from '../js/excel2pdfCore.js';
+import { parseCsv, csvDelimiter, cellText, excelSerial, planPages, MIN_TEXT_PT, rangeOf, sheetModels, workbookPrintAreas } from '../js/excel2pdfCore.js';
 
 const require = createRequire(import.meta.url);
 const ssf = require('./fixtures/excel2pdf/ssf-0.11.2.cjs');
@@ -43,6 +43,42 @@ eq('a hyperlink shows its text', cellText({ text: 'pdfree.io', hyperlink: 'https
 eq('an error value', cellText({ error: '#DIV/0!' }, null, ssf), '#DIV/0!');
 eq('a boolean', cellText(true, null, ssf), 'TRUE');
 eq('the 1904 date system', Math.round(excelSerial(new Date(Date.UTC(2024, 2, 1)), true)), 45352 - 1462);
+
+console.log('\nexcel2pdf — worksheet print areas:');
+const nameAttribute = name => ({ getAttribute: () => name });
+const namedArea = (index, textContent) => ({
+  textContent,
+  getAttribute: key => key === 'localSheetId' ? index : '_xlnm.Print_Area',
+});
+const xml = {
+  getElementsByTagNameNS: (_, name) => name === 'sheet'
+    ? [nameAttribute("Quarter, East's copy"), nameAttribute('Other')]
+    : [
+        namedArea('0', "'Quarter, East''s copy'!$B$3:$C$4,'Quarter, East''s copy'!$F$7:$G$8"),
+        namedArea('0', "'Quarter, East''s copy'!$I$2:$I$8"),
+        namedArea('1', '#REF!'),
+      ],
+};
+eq('keeps every area in order, handles quoted names, rejects an invalid area',
+  [...workbookPrintAreas(xml)], [["Quarter, East's copy", ['B3:C4', 'F7:G8', 'I2:I8'].map(rangeOf)], ['Other', []]]);
+eq('whole-row print area', rangeOf('$3:$4'), { left: 0, top: 2, right: 16383, bottom: 3 });
+eq('whole-column print area', rangeOf('$B:$C'), { left: 1, top: 0, right: 2, bottom: 1048575 });
+const printedData = [
+  [3, 2, 'North'], [5, 4, 'خارج الطباعة'], [5, 5, { formula: '1+2' }], [7, 6, 'South'],
+];
+const fakeSheet = {
+  name: 'Quarter, East',
+  pageSetup: { printArea: 'B3:C4&&F7:G8' },
+  eachRow: (_, fn) => printedData.forEach(([row, column, value]) => fn({ eachCell: (_, cell) => cell({ value }, column) }, row)),
+  getRow: () => ({}),
+  getColumn: () => ({}),
+};
+const notes = new Set();
+const sections = sheetModels(fakeSheet, ssf, {}, notes);
+eq('both areas convert locally even with omitted RTL cells and uncached formulas between them',
+  [sections.map(section => section.grid[0][0].text), [...notes]], [['North', 'South'], []]);
+eq('an explicit unreadable print area never falls back to the whole sheet',
+  sheetModels(fakeSheet, ssf, { printAreas: [] }).length, 0);
 
 console.log('\nexcel2pdf — the page plan:');
 const narrow = planPages([80, 80, 80], Array(10).fill(15));

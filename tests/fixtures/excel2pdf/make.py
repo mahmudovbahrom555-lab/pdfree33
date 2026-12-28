@@ -58,3 +58,27 @@ with open(os.path.join(here, 'prices-semicolon.csv'), 'w', encoding='utf-8-sig',
     f.write('Artikel;Preis;Notiz\r\nTee;3,50;"grün; lose"\r\nKaffee;4,20;Bohnen\r\n')
 # an old .xls by name (content doesn't matter: it is refused by name)
 with open(os.path.join(here, 'old.xls'), 'wb') as f: f.write(b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1')
+
+# Two disjoint print areas in one defined name, on a sheet with a comma in its name.
+book = Workbook()
+sheet = book.active
+sheet.title = 'Quarter, East'
+sheet['A1'] = 'Worksheet review'
+sheet['B3'] = 'North sales'
+sheet['C3'] = 'Amount'
+sheet['B4'] = 'North invoice'
+sheet['C4'] = 125.5
+sheet['D5'] = 'OUTSIDE PRINT AREA'
+sheet['F7'] = 'South sales'
+sheet['G7'] = 'Amount'
+sheet['F8'] = 'South invoice'
+sheet['G8'] = 240.0
+for key in ('B3', 'C3', 'F7', 'G7'):
+    sheet[key].font = Font(bold=True)
+    sheet[key].fill = PatternFill('solid', fgColor='D6EAED')
+for key in ('B', 'F'):
+    sheet.column_dimensions[key].width = 28
+for key in ('C4', 'G8'):
+    sheet[key].number_format = '#,##0.00'
+sheet.print_area = ['B3:C4', 'F7:G8']
+book.save(os.path.join(here, 'print-areas.xlsx'))

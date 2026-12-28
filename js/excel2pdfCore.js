@@ -184,25 +184,60 @@ function colour(value) {
   return [r, g, b];
 }
 const edge = side => (side?.style ? { width: /thick/.test(side.style) ? 1.5 : /medium/.test(side.style) ? 1 : 0.5, color: colour(side.color) || [0, 0, 0] } : null);
-// "A1:C3" → { top, left, bottom, right } (0-based)
+const MAX_ROW = 1048576, MAX_COL = 16384;
+const columnIndex = letters => [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+
+// "A1:C3" or a whole row/column range → inclusive, zero-based coordinates.
 export function rangeOf(ref) {
-  const m = /^\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(String(ref || '').trim().split('!').pop());
-  if (!m) return null;
-  const col = letters => [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-  const a = [col(m[1]), +m[2] - 1], b = m[3] ? [col(m[3]), +m[4] - 1] : a;
-  return { left: Math.min(a[0], b[0]), top: Math.min(a[1], b[1]), right: Math.max(a[0], b[0]), bottom: Math.max(a[1], b[1]) };
+  const address = String(ref || '').trim().split('!').pop().replace(/\$/g, '');
+  const cells = /^([A-Z]+)([1-9]\d*)(?::([A-Z]+)([1-9]\d*))?$/.exec(address);
+  const rows = /^([1-9]\d*):([1-9]\d*)$/.exec(address);
+  const cols = /^([A-Z]+):([A-Z]+)$/.exec(address);
+  let a, b;
+  if (cells) {
+    a = [columnIndex(cells[1]), +cells[2] - 1];
+    b = cells[3] ? [columnIndex(cells[3]), +cells[4] - 1] : a;
+  } else if (rows) {
+    a = [0, +rows[1] - 1];
+    b = [MAX_COL - 1, +rows[2] - 1];
+  } else if (cols) {
+    a = [columnIndex(cols[1]), 0];
+    b = [columnIndex(cols[2]), MAX_ROW - 1];
+  } else return null;
+  const [right, bottom] = [Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  if (right >= MAX_COL || bottom >= MAX_ROW) return null;
+  return { left: Math.min(a[0], b[0]), top: Math.min(a[1], b[1]), right, bottom };
 }
+
+// ExcelJS 4.4 keeps only the first range of each Print_Area defined name.
+// Read the original ranges in order, including commas inside quoted names.
+export function workbookPrintAreas(xml) {
+  const sheets = [...xml.getElementsByTagNameNS('*', 'sheet')];
+  const areas = new Map();
+  for (const definition of xml.getElementsByTagNameNS('*', 'definedName')) {
+    const index = definition.getAttribute('localSheetId');
+    if (definition.getAttribute('name') !== '_xlnm.Print_Area' || !/^\d+$/.test(index ?? '')) continue;
+    const name = sheets[Number(index)]?.getAttribute('name');
+    if (!name) continue;
+    const ranges = definition.textContent.match(/(?:'(?:[^']|'')*'|[^,'])+/g) || [];
+    if (!areas.has(name)) areas.set(name, []);
+    areas.get(name).push(...ranges.map(rangeOf).filter(Boolean));
+  }
+  return areas;
+}
+
 const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 // What a sheet leaves out of the PDF is said, never silently: pictures, right-
 // to-left text, formulas with no saved result (left: Set of codes).
-export function sheetModel(ws, ssf, { date1904 = false } = {}, left = new Set()) {
+export function sheetModels(ws, ssf, { date1904 = false, printAreas } = {}, left = new Set()) {
   let lastRow = -1, lastCol = -1;
   const cells = [];
   ws.eachRow({ includeEmpty: false }, (row, r) => {
     row.eachCell({ includeEmpty: false }, (cell, c) => {
       const value = cell.value;
-      if (value && typeof value === 'object' && ('formula' in value || 'sharedFormula' in value) && value.result === undefined) left.add('formula_no_result');
+      const missingFormula = value && typeof value === 'object' &&
+        ('formula' in value || 'sharedFormula' in value) && value.result === undefined;
       const text = cellText(value, cell.numFmt, ssf, { date1904 });
       const fill = cell.fill?.type === 'pattern' && cell.fill.pattern === 'solid' ? colour(cell.fill.fgColor) : null;
       const border = cell.border || {};
@@ -213,17 +248,21 @@ export function sheetModel(ws, ssf, { date1904 = false } = {}, left = new Set())
         valign: cell.alignment?.vertical || 'bottom', wrap: !!cell.alignment?.wrapText,
       };
       const lines = { top: edge(border.top), right: edge(border.right), bottom: edge(border.bottom), left: edge(border.left) };
-      if (!text && !fill && !Object.values(lines).some(Boolean)) return;
-      if (RTL.test(text)) left.add('rtl_unsupported');
-      (cells[r - 1] ||= [])[c - 1] = { text, fill, lines, ...style };
+      if (!text && !fill && !missingFormula && !Object.values(lines).some(Boolean)) return;
+      (cells[r - 1] ||= [])[c - 1] = { text, fill, lines, ...style, missingFormula: !!missingFormula };
       lastRow = Math.max(lastRow, r - 1);
       lastCol = Math.max(lastCol, c - 1);
     });
   });
   if (ws.getImages?.().length) left.add('pictures_skipped');
 
-  // a print area the author set is the range printed
-  const area = rangeOf(ws.pageSetup?.printArea) || { top: 0, left: 0, bottom: lastRow, right: lastCol };
+  const saved = (ws.pageSetup?.printArea || '').split('&&').map(rangeOf).filter(Boolean);
+  const areas = printAreas ?? (saved.length ? saved : [{ top: 0, left: 0, bottom: lastRow, right: lastCol }]);
+  const merges = (ws.model?.merges || []).map(rangeOf).filter(Boolean);
+  return areas.map(area => printAreaModel(ws, area, { cells, lastRow, lastCol, merges }, left));
+}
+
+function printAreaModel(ws, area, { cells, lastRow, lastCol, merges: sheetMerges }, left) {
   const rowIds = [], colIds = [];
   for (let r = area.top; r <= Math.min(area.bottom, lastRow); r++) if (!ws.getRow(r + 1).hidden) rowIds.push(r);
   for (let c = area.left; c <= Math.min(area.right, lastCol); c++) if (!ws.getColumn(c + 1).hidden) colIds.push(c);
@@ -233,8 +272,14 @@ export function sheetModel(ws, ssf, { date1904 = false } = {}, left = new Set())
   // when shown — js/excel2pdfWorker.js grows it the same way
   const autoRows = rowIds.map(r => ws.getRow(r + 1).height === undefined);
   const rowAt = new Map(rowIds.map((r, i) => [r, i])), colAt = new Map(colIds.map((c, i) => [c, i]));
-  const grid = rowIds.map(r => colIds.map(c => cells[r]?.[c] || null));
-  const merges = (ws.model?.merges || []).map(rangeOf).filter(Boolean).flatMap(m => {
+  const grid = rowIds.map(r => colIds.map(c => {
+    const cell = cells[r]?.[c];
+    if (!cell) return null;
+    if (cell.missingFormula) left.add('formula_no_result');
+    if (RTL.test(cell.text)) left.add('rtl_unsupported');
+    return cell;
+  }));
+  const merges = sheetMerges.flatMap(m => {
     const top = rowAt.get(m.top), left = colAt.get(m.left);
     if (top === undefined || left === undefined) return [];
     const bottom = Math.max(...[...rowAt].filter(([r]) => r <= m.bottom).map(([, i]) => i));

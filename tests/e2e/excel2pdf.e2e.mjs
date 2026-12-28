@@ -77,6 +77,17 @@ try {
     assert(!pages.some(p => p.text.includes('NOT PRINTED')), 'the hidden sheet was printed');
   });
 
+  await test('both disjoint print areas export on separate pages without the cells in between', async () => {
+    const { pages } = await convert('print-areas.xlsx');
+    assert(pages.length === 2, `${pages.length} pages`);
+    const [north, south] = pages.map(page => page.text);
+    assert(north.includes('North invoice') && north.includes('125.50'), north);
+    assert(south.includes('South invoice') && south.includes('240.00'), south);
+    assert(!north.includes('South') && !south.includes('North'), `${north} | ${south}`);
+    assert(north.includes('1 / 2') && south.includes('2 / 2'), `${north} | ${south}`);
+    assert(!/Worksheet review|OUTSIDE PRINT AREA/.test(north + south), 'a cell outside the print areas was exported');
+  });
+
   await test('25 columns: one landscape A4 page, every column header on it', async () => {
     const { pages } = await convert('wide.xlsx');
     assert(pages.length === 1, `${pages.length} pages`);

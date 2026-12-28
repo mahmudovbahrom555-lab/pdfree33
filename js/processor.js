@@ -19,7 +19,7 @@ import { getRunner, getWorkerTool } from './toolRegistry.js';
 import { copyText } from './quickEditCopyText.js';
 import { watermarkTextRequest } from './watermarkTextRequest.js';
 import { loadJSZip, loadDocx, loadExcelJs, loadPptxGenJs, loadSsf } from './lazyLibs.js';
-import { parseCsv, csvModel, sheetModel } from './excel2pdfCore.js';
+import { parseCsv, csvModel, sheetModels, workbookPrintAreas } from './excel2pdfCore.js';
 import { repairSplitSurrogates } from './ooxmlRepair.js';
 import { loadPdfJs } from './pdf2jpgUI.js';
 import { preprocessPdfBuffer, decryptWithPassword } from './decryptPdf.js';
@@ -655,11 +655,14 @@ async function _runExcel2Pdf(files, { paper, orientation, fit }, signal) {
         // parts, and said with the result like pictures
         const zip = await window.JSZip.loadAsync(bytes);
         if (Object.keys(zip.files).some(name => /^xl\/charts\/chart\d*\.xml$/.test(name))) left.add('pictures_skipped');
+        const workbookXml = await zip.file('xl/workbook.xml')?.async('string');
+        const printAreas = workbookXml
+          ? workbookPrintAreas(new DOMParser().parseFromString(workbookXml, 'application/xml')) : new Map();
         const book = new window.ExcelJS.Workbook();
         await book.xlsx.load(bytes);
         const date1904 = !!book.properties?.date1904;
         sheets = book.worksheets.filter(ws => !ws.state || ws.state === 'visible')
-          .map(ws => sheetModel(ws, window.SSF, { date1904 }, left));
+          .flatMap(ws => sheetModels(ws, window.SSF, { date1904, printAreas: printAreas.get(ws.name) }, left));
       }
     } catch (err) {
       if (signal?.aborted) return;
