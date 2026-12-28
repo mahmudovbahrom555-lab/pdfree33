@@ -56,6 +56,9 @@ async function convert(files, typeRe) {
     await page.setInputFiles('#fileInput', files);
     await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled, null, { timeout: 60000 });
     await page.waitForTimeout(1500);
+    if (files.length > 1 && await page.locator('#p2eAreaPicker').count()) {
+      throw new Error('The single-file area picker is shown for a batch.');
+    }
     await page.click('#mergeBtn');
     await page.waitForFunction(() => window.__res || window.__error, null, { timeout: 180000 });
     const err = await page.evaluate(() => window.__error);

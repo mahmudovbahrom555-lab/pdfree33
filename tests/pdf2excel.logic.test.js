@@ -19,6 +19,7 @@ global.Worker    = class { postMessage() {} terminate() {} addEventListener() {}
 
 const { _p2eHasUnrepresentedImage, _p2eCellValue, _p2eDecimalMark, _p2eTableMark, _p2eExtractPage, _p2eStitchTables, _p2eJoinColumnBands, _p2eJoinStrips, _p2eSmallPrintScale, _p2eJoinBandsByKey, _p2eWithGroupRows, _p2eBuildWorkbook, _p2eJoinStitchedBands } = await import('../js/processor.js');
 const { detectTables, groupItemsIntoLines } = await import('../js/pdf2wordTables.js');
+const { excelAreaBounds, excelAreaContainsText } = await import('../js/pdf2excelArea.js');
 
 const { initPdf2ExcelOptions, hidePdf2ExcelOptions, renderP2eConfidence } = await import('../js/pdf2excelUI.js');
 
@@ -35,6 +36,19 @@ function expect(actual) {
     toEqual: (e) => { if (JSON.stringify(actual) !== JSON.stringify(e)) throw new Error(`Expected ${JSON.stringify(e)}, got ${JSON.stringify(actual)}`); },
 };
 }
+
+test('area preview accounts for the PDF rotation and crop origin', () => {
+  const viewport = { width: 800, height: 600, convertToPdfPoint: (x, y) => [y + 40, x + 70] };
+  expect(excelAreaBounds(viewport, [0.25, 0.125, 0.5, 0.75])).toEqual([115, 270, 490, 470]);
+});
+
+test('only complete PDF text runs are eligible inside the selected area', () => {
+  const bounds = [20, 10, 100, 60];
+  const word = { transform: [12, 0, 0, 12, 26, 23], width: 25 };
+  expect(excelAreaContainsText(bounds, word)).toBe(true);
+  expect(excelAreaContainsText(bounds, { ...word, width: 90 })).toBe(false);
+  expect(excelAreaContainsText(bounds, { ...word, transform: [0, 12, -12, 0, 80, 55] })).toBe(false);
+});
 
 // ── _p2eCellValue: числа ──────────────────────────────────
 console.log('\n_p2eCellValue — числа:');

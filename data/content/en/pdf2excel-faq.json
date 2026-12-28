@@ -33,6 +33,14 @@
   },
   {
     "@type": "Question",
+    "name": "Can I export just one table from a PDF page?",
+    "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. For a single PDF, open Select table area, choose the page and draw a box around the whole table. Convert to Excel uses the selected area. To convert the entire document again, choose Clear area."
+    }
+  },
+  {
+    "@type": "Question",
     "name": "Can I convert a scanned PDF to Excel?",
     "acceptedAnswer": {
       "@type": "Answer",

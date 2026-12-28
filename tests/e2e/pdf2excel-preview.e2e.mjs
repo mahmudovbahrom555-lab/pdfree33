@@ -15,7 +15,7 @@
 
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, concatTransformationMatrix, degrees, rgb } from 'pdf-lib';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -57,8 +57,8 @@ async function convert(page) {
   return file;
 }
 
-async function open(viewport, input = PDF) {
-  const page = await (await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, ...(viewport ? { viewport } : {}) })).newPage();
+async function open(viewport, input = PDF, hasTouch = false) {
+  const page = await (await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, hasTouch, ...(viewport ? { viewport } : {}) })).newPage();
   if (process.env.PDFREE_EXCELJS_PATH) await page.route('**/exceljs@4.4.0/dist/exceljs.min.js', route => route.fulfill({path:process.env.PDFREE_EXCELJS_PATH,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}));
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(BASE_URL + '/pdf-to-excel/', { waitUntil: 'load' });
@@ -219,6 +219,124 @@ await test('phone 390×844: downloads by itself, preview visible', async () => {
   const { page } = await open({ width: 390, height: 844 });
   const c = await cells(await convert(page));
   if (c.A2 !== 'Paper') throw new Error(`A2=${c.A2}`);
+});
+
+async function documentWithTwoTables(rotated = false) {
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  pdf.addPage([600, 800]).drawText('FIRST PAGE NOTE', { x: 50, y: 700, font, size: 12 });
+  const source = pdf.addPage(rotated ? [800, 600] : [600, 800]);
+  if (rotated) {
+    source.setRotation(degrees(90));
+    source.pushOperators(concatTransformationMatrix(0, 1, -1, 0, 800, 0));
+  }
+  for (const [left, label] of [[40, 'Selected'], [320, 'Outside']]) {
+    const top = 620, width = 96, height = 24;
+    const rows = [['Item', 'Amount'], [`${label} pen`, '12.50'], [`${label} ink`, '7'], [`${label} pad`, '22.75']];
+    rows.forEach((row, r) => row.forEach((text, c) => {
+      source.drawRectangle({ x: left + c * width, y: top - (r + 1) * height, width, height,
+        color: r === 0 ? rgb(.2, .4, .6) : rgb(1, 1, 1), borderColor: rgb(0, 0, 0), borderWidth: .8 });
+      source.drawText(text, { x: left + c * width + 6, y: top - r * height - 16, size: 11,
+        font: r === 0 ? bold : font, color: r === 0 ? rgb(1, 1, 1) : rgb(0, 0, 0) });
+    }));
+  }
+  source.drawText('OUTSIDE AREA NOTE', { x: 45, y: 380, font, size: 12 });
+  return { name: 'two-tables.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
+}
+
+async function areaPreview(page) {
+  await page.locator('#p2eAreaPicker summary').click();
+  const pageNumber = page.locator('#p2eAreaPage');
+  await pageNumber.fill('2');
+  await pageNumber.press('Tab');
+  const preview = page.locator('#p2eAreaPreview canvas[data-page="2"]');
+  await preview.scrollIntoViewIfNeeded();
+  return preview;
+}
+
+async function selectArea(page, preview, corners, touch = false) {
+  await preview.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const bounds = await preview.boundingBox();
+  const [from, to] = corners.map(([x, y]) => ({ x: bounds.x + x * bounds.width, y: bounds.y + y * bounds.height }));
+  if (touch) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  } else {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await page.mouse.up();
+  }
+  await page.waitForFunction(() => document.getElementById('p2eAreaSelection')?.textContent.includes('page 2'));
+}
+
+async function checkAreaWorkbook(file) {
+  const values = await cells(file);
+  if (values.A2 !== 'Selected pen' || values.B2 !== 12.5 || values.B4 !== 22.75 || values.A5 !== undefined) {
+    throw new Error(`Selected cells: ${JSON.stringify(values)}`);
+  }
+  const zip = await JSZip.loadAsync(fs.readFileSync(file));
+  const sheets = await zip.file('xl/workbook.xml').async('string');
+  const strings = await zip.file('xl/sharedStrings.xml').async('string');
+  const styles = await zip.file('xl/styles.xml').async('string');
+  if ((sheets.match(/<sheet /g) || []).length !== 1 || /Outside|OUTSIDE|FIRST PAGE/.test(strings)) {
+    throw new Error('The workbook contains data outside the selected table.');
+  }
+  if (!styles.includes('FF336699') || !styles.includes('FFFFFFFF')) throw new Error('The selected table lost its colors.');
+}
+
+const tableCorners = [[0.055, 0.20], [0.42, 0.38]];
+
+await test('selecting one table on page two exports only its cells, and clearing the area restores the whole PDF', async () => {
+  const { page, errors } = await open(null, await documentWithTwoTables());
+  await selectArea(page, await areaPreview(page), tableCorners);
+  await checkAreaWorkbook(await convert(page));
+  await page.locator('#p2eAreaClear').click();
+  if (await page.isVisible('#successCard')) throw new Error('Old selected-area workbook remains active.');
+  const full = await JSZip.loadAsync(fs.readFileSync(await convert(page)));
+  const strings = await full.file('xl/sharedStrings.xml').async('string');
+  if (!strings.includes('FIRST PAGE NOTE') || !strings.includes('Outside pen')) {
+    throw new Error('Clearing the selection did not restore the full export.');
+  }
+  if (errors.length) throw new Error(errors.join('; '));
+  await page.context().close();
+});
+
+await test('phone touch selection on a rotated source page exports the same table', async () => {
+  const { page } = await open({ width: 390, height: 664 }, await documentWithTwoTables(true), true);
+  await selectArea(page, await areaPreview(page), tableCorners, true);
+  await checkAreaWorkbook(await convert(page));
+  await page.context().close();
+});
+
+await test('the table area can be selected with the keyboard', async () => {
+  const { page } = await open(null, await documentWithTwoTables());
+  await areaPreview(page);
+  const surface = page.locator('#p2eAreaPreview');
+  await surface.focus();
+  for (let i = 0; i < 18; i++) await surface.press('ArrowLeft');
+  for (let i = 0; i < 12; i++) await surface.press('ArrowUp');
+  await surface.press('Enter');
+  for (let i = 0; i < 15; i++) await surface.press('ArrowRight');
+  for (let i = 0; i < 8; i++) await surface.press('ArrowDown');
+  await surface.press('Enter');
+  await checkAreaWorkbook(await convert(page));
+  await page.context().close();
+});
+
+await test('a selected area without text shows an error and produces no XLSX', async () => {
+  const { page } = await open(null, await documentWithTwoTables());
+  await selectArea(page, await areaPreview(page), [[0.38, 0.78], [0.60, 0.89]]);
+  let downloaded = false;
+  page.on('download', () => { downloaded = true; });
+  await page.click('#mergeBtn');
+  await page.waitForFunction(() => document.getElementById('toast')?.textContent.includes('No extractable text in this area'));
+  if (downloaded || await page.isVisible('#successCard')) throw new Error('An empty area generated an output.');
+  await page.context().close();
 });
 
 await test('source fills, text colour and size reach a valid XLSX without changing numbers', async () => {

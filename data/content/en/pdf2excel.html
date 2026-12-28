@@ -18,14 +18,14 @@
           <div style="background:var(--green);color:#fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;">2</div>
           <div>
             <strong style="color:var(--text);font-size:15px;">Review the table count</strong>
-            <p style="margin:6px 0 0;font-size:14px;">A badge shows how many tables were detected. If none are found, PDFree tells you upfront — no wasted download.</p>
+            <p style="margin:6px 0 0;font-size:14px;">A badge shows how many tables were detected. If you want a specific table from one PDF, open <strong>Select table area</strong>, choose a page and draw around the whole table.</p>
           </div>
         </div>
         <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:24px;">
           <div style="background:var(--green);color:#fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;">3</div>
           <div>
             <strong style="color:var(--text);font-size:15px;">Download the .xlsx file</strong>
-            <p style="margin:6px 0 0;font-size:14px;">Click <strong>Convert to Excel</strong>. Each detected table becomes its own sheet ("Table 1", "Table 2"...); anything else on the page is kept in a separate "Text" sheet so nothing is lost.</p>
+            <p style="margin:6px 0 0;font-size:14px;">Click <strong>Convert to Excel</strong>. Each detected table becomes its own sheet. Other text within the selected area or from the full PDF goes to a separate "Text" sheet.</p>
           </div>
         </div>
 
@@ -141,6 +141,10 @@
         <div style="border-bottom:1px solid var(--border);padding-bottom:20px;margin-bottom:20px;">
           <h3 style="font-size:16px;color:var(--text);margin:0 0 8px;font-weight:600;">Can I convert several PDFs to Excel at once?</h3>
           <p style="margin:0;font-size:14px;">Yes. Choose or drop several PDFs together and press Convert to Excel: each one becomes its own .xlsx, and you download them all in one ZIP. The decimal-separator setting applies to every file. A password-protected PDF is skipped and marked in the list. A single PDF still downloads as one .xlsx, with its tables previewed.</p>
+        </div>
+        <div style="border-bottom:1px solid var(--border);padding-bottom:20px;margin-bottom:20px;">
+          <h3 style="font-size:16px;color:var(--text);margin:0 0 8px;font-weight:600;">Can I export just one table from a PDF page?</h3>
+          <p style="margin:0;font-size:14px;">Yes. For a single PDF, open <strong>Select table area</strong>, choose the page and draw a box around the whole table. Convert to Excel uses the selected area. To convert the entire document again, choose <strong>Clear area</strong>.</p>
         </div>
         <div style="border-bottom:1px solid var(--border);padding-bottom:20px;margin-bottom:20px;">
           <h3 style="font-size:16px;color:var(--text);margin:0 0 8px;font-weight:600;">Can I convert a scanned PDF to Excel?</h3>
