@@ -6,6 +6,7 @@
 // ============================================================
 
 import { readExcelPaint, styleExcelTable, applyExcelStyles } from './pdf2excelStyles.js';
+import { excelAreaContainsText } from './pdf2excelArea.js';
 import { fmtSize, formatTargetBytes, throwIfAborted, isMergeImage, startWatchdog, deviceSlowness } from './utils.js';
 import { t, tp } from './i18n.js';
 import { setProgress, hideProgress, setButtonProcessing, setButtonReady,
@@ -479,7 +480,7 @@ export async function doProcess(currentTool, extraParams = {}) {
     excel2pdf: () => _runExcel2Pdf(filesSnapshot, extraParams, signal),
     pdf2jpg:  () => _runPdf2Jpg(filesSnapshot, extraParams),
     pdf2word: () => _runPdf2Word(filesSnapshot, extraParams),
-    pdf2excel: () => _runPdf2Excel(filesSnapshot, excelRun.signal, extraParams.decimalSeparator),
+    pdf2excel: () => _runPdf2Excel(filesSnapshot, excelRun.signal, extraParams),
     pdf2ppt:  () => _runPdf2Ppt(filesSnapshot, extraParams),
     pdf2md:   () => _runPdf2Md(filesSnapshot, extraParams),
     docx2pdf: () => _runDocx2Pdf(filesSnapshot, extraParams),
@@ -4103,7 +4104,7 @@ async function _runPdf2Word(filesSnapshot, { mode = 'text', dpi = 150, stripMeta
 // One PDF → its .xlsx bytes, and what the success card says of them: the
 // single-file run and the batch (many files → a ZIP) both. `progress(pct,
 // label)` is setProgress for one file; a batch folds it into its own bar.
-async function _pdf2ExcelFile(file, signal, decimalSeparator, progress = setProgress) {
+async function _pdf2ExcelFile(file, signal, decimalSeparator, progress = setProgress, area = null) {
   progress(8, 'Loading PDF…');
   const rawBuf = file._decryptedBuffer
     ? file._decryptedBuffer.slice(0)
@@ -4128,7 +4129,10 @@ async function _pdf2ExcelFile(file, signal, decimalSeparator, progress = setProg
   try {
     const doc = await task.promise;
     throwIfAborted(signal);
-    extracted = await _p2eExtractTables(doc, signal, progress);
+    if (area && (area.file !== file || area.page > doc.numPages)) {
+      throw new Error(t('p2e_area_empty'));
+    }
+    extracted = await _p2eExtractTables(doc, signal, progress, area);
   } finally {
     signal.removeEventListener('abort', destroy);
     await destroy();
@@ -4194,7 +4198,7 @@ async function _pdf2ExcelFile(file, signal, decimalSeparator, progress = setProg
   return { buffer, tables, extracted };
 }
 
-async function _runPdf2Excel(filesSnapshot, signal, decimalSeparator) {
+async function _runPdf2Excel(filesSnapshot, signal, { decimalSeparator, area }) {
   const file = filesSnapshot[0];
   if (!_checkSize(file, maxFileMb('pdf2excel'))) { _abortUI(); return; }
 
@@ -4212,7 +4216,7 @@ async function _runPdf2Excel(filesSnapshot, signal, decimalSeparator) {
     return;
   }
 
-  const { buffer, tables, extracted } = await _pdf2ExcelFile(file, signal, decimalSeparator);
+  const { buffer, tables, extracted } = await _pdf2ExcelFile(file, signal, decimalSeparator, setProgress, area);
   throwIfAborted(signal);
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -4359,13 +4363,16 @@ export function _p2eHasUnrepresentedImage(images, items, view) {
   });
 }
 
-async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
+async function _p2eExtractTables(pdfDoc, signal, progress, area) {
   const tables = [];
   const textRows = [];
   const learnedCuts = [];   // columns cut under a heading, for later pages (_p2eSplitGluedColumns)
   const spares = [];        // pages with no table, kept for _p2eJoinStrips
   const skippedPages = [];
   const imagePages = [];
+  const firstPage = area?.page ?? 1;
+  const lastPage = area?.page ?? pdfDoc.numPages;
+  const totalPages = lastPage - firstPage + 1;
 
   // Checked at the TOP of each iteration (not the bottom, unlike
   // _p2wBuildPageData's identical idiom) because this loop has an early
@@ -4376,21 +4383,25 @@ async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
   // unchunked per-page loop in pdf2excel. Same budget-checked idiom
   // _runPdf2Jpg already uses.
   let frameStart = performance.now();
-  for (let p = 1; p <= pdfDoc.numPages; p++) {
+  for (let p = firstPage; p <= lastPage; p++) {
     throwIfAborted(signal);
     if (performance.now() - frameStart >= _FRAME_BUDGET_MS) {
       await _yieldToUI();
       throwIfAborted(signal);
       frameStart = performance.now();
     }
-    progress(10 + Math.round((p / pdfDoc.numPages) * 75),
+    progress(10 + Math.round(((p - firstPage + 1) / totalPages) * 75),
              `Reading page ${p}/${pdfDoc.numPages}…`);
 
     const page    = await pdfDoc.getPage(p);
     throwIfAborted(signal);
     const content = await page.getTextContent({ normalizeWhitespace: false });
     throwIfAborted(signal);
-    const textItems = content.items.filter(item => 'str' in item && item.str.split('\u0000').join('').trim());
+    const pageText = content.items.filter(item => 'str' in item && item.str.split('\u0000').join('').trim());
+    const textItems = area
+      ? pageText.filter(item => excelAreaContainsText(area.bounds, item, content.styles[item.fontName]))
+      : pageText;
+    if (area && !textItems.length) throw new Error(t('p2e_area_empty'));
     if (!textItems.length) { skippedPages.push(p); page.cleanup?.(); continue; }
 
     // One operator list both resolves the fonts and supplies the table rules.
@@ -4410,6 +4421,16 @@ async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
     try {
       grids = tableGridsFromOperators(operators, viewport, { paintedOnly: true, matrix: upright });
     } catch { /* malformed drawing operators: use the text detector */ }
+    let areaBox = null;
+    if (area) {
+      const [left, bottom, right, top] = area.bounds;
+      const box = { x: left, yTop: top, width: right - left, height: top - bottom };
+      areaBox = upright ? uprightBox(upright, box) : box;
+      const { x, yTop, width, height } = areaBox;
+      const slack = 2; // table boundaries are snapped to a 4 pt grid
+      grids = grids.filter(({ x: gx, y, w, h }) => gx >= x - slack && gx + w <= x + width + slack &&
+        y >= yTop - height - slack && y + h <= yTop + slack);
+    }
     const _boldFontCache = new Map(); // fontName -> boolean, one commonObjs lookup per unique font per page
     const _isFontBold = fontName => {
       if (_boldFontCache.has(fontName)) return _boldFontCache.get(fontName);
@@ -4421,14 +4442,15 @@ async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
       return bold;
     };
     let paint = { fills: [], colors: [], rules: [] };
-    try { paint = readExcelPaint(operators, textItems, upright); }
+    try { paint = readExcelPaint(operators, pageText, upright); }
     catch { /* unsupported graphics must not block extraction of values */ }
     const rtlVisual = rtlItemsAreVisual(content.items);
+    const sourceIndex = area ? new Map(pageText.map((item, index) => [item, index])) : null;
     const items = textItems      .map((item, seq) => {
         const fam = (content.styles[item.fontName]?.fontFamily || '').toLowerCase();
         const [,,,, x, y] = item.transform;
         return {
-          color: paint.colors[seq],
+          color: paint.colors[sourceIndex?.get(item) ?? seq],
           fontFace: /mono/i.test(fam) ? 'Courier New' : /serif/i.test(fam) && !/sans/i.test(fam) ? 'Times New Roman' : 'Arial',
           italic: /italic|oblique/i.test((() => { try { return page.commonObjs.get(item.fontName)?.name || fam; } catch { return fam; } })()),
           seq,      // content-stream order — see reorderVisualRtlLine
@@ -4460,7 +4482,9 @@ async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
     try {
       const placed = _detectPageImages(operators);
       const images = upright ? placed.map(image => uprightBox(upright, image)) : placed;
-      if (_p2eHasUnrepresentedImage(images, items, pageView ?? [0, 0, viewport.width, viewport.height])) {
+      const visibleImages = areaBox ? images.filter(({ x, yTop, width, height }) => x < areaBox.x + areaBox.width &&
+        x + width > areaBox.x && yTop > areaBox.yTop - areaBox.height && yTop - height < areaBox.yTop) : images;
+      if (_p2eHasUnrepresentedImage(visibleImages, items, pageView ?? [0, 0, viewport.width, viewport.height])) {
         imagePages.push(p);
       }
     } catch { /* unreadable image operators: retain the extracted text */ }
@@ -4484,7 +4508,7 @@ async function _p2eExtractTables(pdfDoc, signal, progress = setProgress) {
   }
   const joined = _p2eJoinStrips(_p2eJoinColumnBands(tables), spares, used);
   return { tables: _p2eWithGroupRows(_p2eJoinBandsByKey(_p2eJoinStitchedBands(_p2eStitchTables(joined)))), textRows: textRows.filter(row => !used.has(row.page)),
-    totalPages: pdfDoc.numPages, skippedPages, imagePages };
+    totalPages, skippedPages, imagePages };
 }
 
 // A whole row is treated as bold only when EVERY item on it is bold —

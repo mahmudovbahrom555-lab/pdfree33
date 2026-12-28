@@ -2,6 +2,7 @@
 // Copyright (C) 2025 PDFree Contributors
 
 import { previewExcelStyle } from './pdf2excelStyles.js';
+import { mountExcelAreaPicker } from './pdf2excelAreaUI.js';
 import { id } from './utils.js';
 import { loadPdfJs } from './pdf2jpgUI.js';
 import { getDocumentFromFile } from './pdfRange.js';
@@ -33,9 +34,14 @@ let _pageCount = 0;
 let _loading   = false;
 let _scanTask  = null;
 let _scanGen   = 0;    // incremented on each new file — cancels stale background scans
+let _area      = null;
+let _disposeArea = null;
 
 export function getPdf2ExcelParams() {
-  return { pageCount: _pageCount, loading: _loading, decimalSeparator: id('p2eDecimalSeparator')?.value };
+  return {
+    pageCount: _pageCount, loading: _loading, decimalSeparator: id('p2eDecimalSeparator')?.value,
+    area: _area ? { page: _area.page, bounds: _area.bounds, file: _file } : null,
+  };
 }
 
 function _releaseScan() {
@@ -44,14 +50,36 @@ function _releaseScan() {
   if (task) void task.destroy().catch(() => {});
 }
 
+function _releaseArea() {
+  _disposeArea?.();
+  _disposeArea = null;
+}
+
+async function _openPreviewDocument(file, isCurrent) {
+  // Only trust range loading for files known to be unencrypted.
+  await file._encryptionCheck?.catch(() => {});
+  const opts = { isEvalSupported: false, useSystemFonts: false, verbosity: 0, disableJavaScript: true };
+  if (!isCurrent()) return null;
+  if (!file._decryptedBuffer && file._pdfMeta?.mayBeEncrypted === false) return getDocumentFromFile(file, opts);
+  const buffer = file._decryptedBuffer
+    ? file._decryptedBuffer.slice(0)
+    : await preprocessPdfBuffer(await file.arrayBuffer());
+  return isCurrent() ? window.pdfjsLib.getDocument({ ...opts, data: new Uint8Array(buffer) }) : null;
+}
+
 // ── Public API ────────────────────────────────────────────────────────────────
 
-export async function initPdf2ExcelOptions(file) {
+export async function initPdf2ExcelOptions(input) {
   const el = id('pdf2excelOptions');
   if (!el) return;
 
+  const files = Array.isArray(input) ? input : [input];
+  const [file] = files;
+  const single = files.length === 1;
   const gen = ++_scanGen;
   _releaseScan();
+  _releaseArea();
+  if (file !== _file || !single) _area = null;
   _file    = file;
   _loading = true;
   el.innerHTML    = loadingRow(t('val_analysing_pdf'));
@@ -60,19 +88,9 @@ export async function initPdf2ExcelOptions(file) {
   try {
     await loadPdfJs();
     if (gen !== _scanGen) return;
-    // a file the add-time check found not encrypted is read in pieces
-    // (pdfRange.js; this panel reads the page count and a page or two);
-    // anything else whole, as before — see pdf2jpgUI.js
-    await file._encryptionCheck?.catch(() => {});
-    const inPieces = !file._decryptedBuffer && file._pdfMeta?.mayBeEncrypted === false;
-    const opts = { isEvalSupported: false, useSystemFonts: false, verbosity: 0, disableJavaScript: true };
-    const rawBuf = inPieces ? null : file._decryptedBuffer
-      ? file._decryptedBuffer.slice(0)
-      : await preprocessPdfBuffer(await file.arrayBuffer());
-    if (gen !== _scanGen) return;
-    const task = (inPieces
-      ? getDocumentFromFile(file, opts)
-      : window.pdfjsLib.getDocument({ ...opts, data: new Uint8Array(rawBuf) }));
+    const task = await _openPreviewDocument(file, () => gen === _scanGen);
+    if (!task) return;
+    if (gen !== _scanGen) { void task.destroy().catch(() => {}); return; }
     _scanTask = task;
     const doc = await task.promise;
     if (gen !== _scanGen) return;
@@ -84,7 +102,7 @@ export async function initPdf2ExcelOptions(file) {
     });
 
     _loading = false;
-    _render(file);
+    _render(file, single);
   } catch (err) {
     if (gen !== _scanGen) return;
     _releaseScan();
@@ -100,14 +118,16 @@ export function hidePdf2ExcelOptions() {
   const el = id('pdf2excelOptions');
   if (el) { el.style.display = 'none'; el.innerHTML = ''; }
   _file = null; _pageCount = 0; _loading = false;
+  _area = null;
   ++_scanGen;
   _releaseScan();
+  _releaseArea();
   clearP2eConfidence();
 }
 
 // ── Render ────────────────────────────────────────────────────────────────────
 
-function _render(file) {
+function _render(file, single) {
   const el = id('pdf2excelOptions');
   if (!el) return;
 
@@ -129,6 +149,8 @@ function _render(file) {
       </select>
     </label>
 
+    ${single ? '<div id="p2eAreaPicker"></div>' : ''}
+
     <div id="p2eModeHint" class="compress-scan compress-scan--ok" role="status" aria-live="polite">
       ${t('p2e_mode_hint')}
     </div>
@@ -136,10 +158,24 @@ function _render(file) {
   const nameEl = el.querySelector('.compress-info__name');
   nameEl.title = file.name;
   nameEl.textContent = name;
-  id('p2eDecimalSeparator')?.addEventListener('change', () => {
-    clearP2eConfidence();
-    document.dispatchEvent(new Event('pdfree:excel-format-changed'));
-  });
+  id('p2eDecimalSeparator')?.addEventListener('change', _invalidateExcelResult);
+  const picker = el.querySelector('#p2eAreaPicker');
+  if (picker) {
+    _disposeArea = mountExcelAreaPicker(picker, {
+      pageCount: _pageCount,
+      currentArea: _area,
+      openDocument: isCurrent => _openPreviewDocument(file, isCurrent),
+      onChange: area => {
+        _area = area;
+        _invalidateExcelResult();
+      },
+    });
+  }
+}
+
+function _invalidateExcelResult() {
+  clearP2eConfidence();
+  document.dispatchEvent(new Event('pdfree:excel-format-changed'));
 }
 
 function _esc(str) {

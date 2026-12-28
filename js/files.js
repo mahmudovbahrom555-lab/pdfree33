@@ -172,7 +172,7 @@ export function setFilesLocked(locked) {
   dz.style.pointerEvents = locked ? 'none' : '';
   const chooseBtn = id('chooseFilesBtn');
   chooseBtn.disabled = locked;
-  for (const setting of [id('p2eDecimalSeparator'), id('imageConvertSettings')]) {
+  for (const setting of [id('p2eDecimalSeparator'), id('p2eAreaControls'), id('imageConvertSettings')]) {
     if (setting) setting.disabled = locked;
   }
   // aria-disabled дублирует disabled для скринридеров которые не всегда

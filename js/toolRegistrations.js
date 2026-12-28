@@ -713,6 +713,7 @@ registerTool('pdf2word', {
 
 registerTool('pdf2excel', {
   runner:    'pdf2excel',
+  multiFile: true,
   init:      initPdf2ExcelOptions,
   hide:      hidePdf2ExcelOptions,
   getParams: getPdf2ExcelParams,
