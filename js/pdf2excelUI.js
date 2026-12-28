@@ -303,7 +303,7 @@ export function renderP2eConfidence({ tableCount, skippedPages = [], imagePages 
     const preview = document.createElement('div');
     preview.id = 'p2ePreview';
     preview.className = 'p2e-preview';
-    previews.forEach(({ name, rows, rowCount, pages, merges = [], cellStyles = [], columnWidths = [], rowHeights = [] }, i) => {
+    previews.forEach(({ name, rows, rowCount, pages, headerRows = 1, merges = [], cellStyles = [], columnWidths = [], rowHeights = [] }, i) => {
       const details = document.createElement('details');
       details.open = i === 0;
       const summary = document.createElement('summary');
@@ -326,18 +326,19 @@ export function renderP2eConfidence({ tableCount, skippedPages = [], imagePages 
         });
         table.append(group);
       }
-      const head = table.createTHead();
+      const spansHeader = merges.some(({ row, rowSpan = 1 }) => row < headerRows && row + rowSpan > headerRows);
+      const head = headerRows > 0 && !spansHeader ? table.createTHead() : null;
       const body = table.createTBody();
       rows.forEach((row, index) => {
-        const spansHeader = merges.some(span => span.row === 0 && span.rowSpan > 1);
-        const tr = (index || spansHeader ? body : head).insertRow();
+        const isHeader = index < headerRows;
+        const tr = (isHeader && head ? head : body).insertRow();
         if (rowHeights[index]) tr.style.height = rowHeights[index] + 'pt';
         for (let col = 0; col < row.length; col++) {
           if (merges.some(span => span.row < index && index < span.row + (span.rowSpan ?? 1) &&
             col >= span.from && col <= span.to)) continue;
           const merge = merges.find(span => span.row === index && span.from === col);
-          const cell = document.createElement(index ? 'td' : 'th');
-          if (!index) cell.scope = merge ? 'colgroup' : 'col';
+          const cell = document.createElement(isHeader ? 'th' : 'td');
+          if (isHeader) cell.scope = merge ? 'colgroup' : 'col';
           cell.textContent = row[col];
           if (columnWidths.length) cell.style.minWidth = '0';
           previewExcelStyle(cell, cellStyles[index]?.[col]);
