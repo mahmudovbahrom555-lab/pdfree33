@@ -3,7 +3,7 @@
 
 // ============================================================
 //  excel2pdfWorker.js — draws Excel → PDF off the page's main thread.
-//  Gets each sheet as plain data (js/excel2pdfCore.js sheetModel/csvModel),
+//  Gets each sheet as plain data (js/excel2pdfCore.js sheetModels/csvModel),
 //  plans its pages (planPages) and draws them with pdf-lib: fills, real text,
 //  borders. Latin, Cyrillic, Greek and digits in Liberation, Chinese and
 //  Japanese in Noto Sans SC, piece by piece — fontkit lays a digit inside
@@ -91,7 +91,14 @@ async function draw({ sheets, options }, progress) {
     });
   }
 
-  const total = sheets.reduce((n, sheet) => n + sheet.planned.pages.length, 0);
+  const pageCounts = new Map();
+  const pageNumbers = new Map();
+  let total = 0;
+  for (const sheet of sheets) {
+    const count = sheet.planned.pages.length;
+    pageCounts.set(sheet.name, (pageCounts.get(sheet.name) || 0) + count);
+    total += count;
+  }
   let done = 0;
   for (const sheet of sheets) {
     const { planned } = sheet;
@@ -102,7 +109,7 @@ async function draw({ sheets, options }, progress) {
     for (const merge of sheet.merges) {
       for (let r = merge.top; r <= merge.bottom; r++) for (let c = merge.left; c <= merge.right; c++) covered.set(`${r},${c}`, merge);
     }
-    for (const [index, plan] of planned.pages.entries()) {
+    for (const plan of planned.pages) {
       const page = doc.addPage([pageW, pageH]);
       const rowIds = [...(plan.repeatRows ? range(...plan.repeatRows) : []), ...range(...plan.rows)];
       const colIds = [...(plan.repeatCol ? [0] : []), ...range(...plan.cols)];
@@ -140,7 +147,9 @@ async function draw({ sheets, options }, progress) {
         line(lines.right, { x: v.right, y: v.top }, { x: v.right, y: v.bottom });
       }
       // "Sheet · page n of m"
-      const footer = await pieces(`${sheet.name} · ${index + 1} / ${planned.pages.length}`, {});
+      const pageNumber = (pageNumbers.get(sheet.name) || 0) + 1;
+      pageNumbers.set(sheet.name, pageNumber);
+      const footer = await pieces(`${sheet.name} · ${pageNumber} / ${pageCounts.get(sheet.name)}`, {});
       const fsize = 8;
       let fx = (pageW - widthOf(footer, fsize)) / 2;
       for (const part of footer) {
