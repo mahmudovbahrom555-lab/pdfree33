@@ -715,7 +715,7 @@ await test('cancelled target compression cannot time out or interfere with a ret
     await page.click('#mergeBtn');
     await page.waitForFunction(() => window.compressRequests === 1);
     await page.click('#cancelBtn');
-    await page.clock.fastForward(46000);
+    await page.clock.fastForward(45000 * 6 + 1000);   // past the longest watchdog (45 s × deviceSlowness(), #466)
     expect(await page.getByText(/Compression timed out/).count()).toBe(0);
     await page.click('#mergeBtn');
     await page.locator('#downloadBtn').waitFor();
@@ -752,7 +752,8 @@ await test('real PDF: a timed-out worker is terminated before retry', async () =
     await page.clock.install();
     await page.click('#mergeBtn');
     await page.waitForFunction(() => window.compressWorkers.length === 1);
-    await page.clock.fastForward(46000);
+    // the watchdog is 45 s × deviceSlowness() (1–6, #466): past the longest it can be
+    await page.clock.fastForward(45000 * 6 + 1000);
     await page.getByText(/Compression timed out/).first().waitFor();
     await page.click('#mergeBtn');
     await page.waitForFunction(() => window.compressWorkers.length === 2);
