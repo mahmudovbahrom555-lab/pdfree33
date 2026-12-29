@@ -130,6 +130,25 @@ try {
     await ctx.close();
   });
 
+  // Merge (feedback 2026-12-29, zh): none of the files would load → the raw
+  // "All files failed to load: … (CORRUPT)" with no repair. Now the damaged-file
+  // message and its repair button; repairing gives the merged PDF.
+  await test('Merge, two files with a catalog that is not the page tree: the damaged-file message with a repair button → tap → a merged PDF', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-dmg-'));
+    const a = path.join(dir, '公司章程.pdf'), b = path.join(dir, 'second.pdf');
+    fs.copyFileSync(path.join(FIX, 'bad-catalog.pdf'), a); fs.copyFileSync(path.join(FIX, 'bad-catalog.pdf'), b);
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { const o = URL.createObjectURL.bind(URL); URL.createObjectURL = x => { if (x instanceof Blob && /pdf/.test(x.type)) window.__out = x; return o(x); }; });
+    await page.goto(BASE_URL + '/merge-pdf/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', [a, b]);
+    await page.waitForTimeout(2000);
+    await failThenRepair(page);
+    if (/All files failed to load/.test(await toast(page))) throw new Error('raw merge text shown');
+    await page.waitForFunction(() => window.__out, null, { timeout: 60000 });
+    await ctx.close();
+  });
+
   await test('bytes before %PDF- (a saved HTTP response): accepted, not "not a valid PDF"', async () => {
     const file = path.join(os.tmpdir(), 'leading-bytes.pdf');
     fs.writeFileSync(file, Buffer.concat([Buffer.from('HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n\r\n'), fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'nup', 'five-pages.pdf'))]));

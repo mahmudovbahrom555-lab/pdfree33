@@ -289,6 +289,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: 'Suggerimento: dividi il PDF prima ed elabora ogni parte.',
   too_large_tip_computer: 'Su un computer, in Chrome o Edge con 8 GB di memoria o più, il limite è {max} MB.',
   file_over_limit: 'Oltre il limite di {max} MB su questo dispositivo',
+  file_may_run_short: "⚠️ Questo telefono potrebbe non avere abbastanza memoria libera per un file da {size}: il browser può chiudere la pagina prima della fine. Chiudi prima le altre schede e app.",
+  file_short_memory_badge: "Potrebbe servire più memoria di quella libera su questo telefono",
+  run_cut_short: "⚠️ L'ultima elaborazione non è finita: il browser ha chiuso questa pagina mentre lo strumento lavorava. Su un telefono di solito significa che la memoria è finita. Chiudi le altre schede e app e riprova.",
   warn_total_too_large: '⚠️ Dimensione totale: {size} — limite del browser: {max} MB. Rimuovi alcuni file per continuare.',
 
   // splitUI

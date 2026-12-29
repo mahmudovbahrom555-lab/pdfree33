@@ -25,6 +25,7 @@
 import { getLang } from './config.js';
 import { safetyReportProps, safetyResultProps, safetyErrorType } from './safetyAnalytics.js';
 import { visitSource } from './visitSource.js';
+import { markRun, unmarkRun } from './cutShortRun.js';
 
 // Ephemeral, in-memory-only grouping key — generated fresh on every page
 // load, never written to localStorage/sessionStorage/cookies, never sent
@@ -109,8 +110,12 @@ if (typeof globalThis.window?.addEventListener === 'function') {   // none in No
     for (const tool of Object.keys(_timers)) {
       _track('Tool Leave', { tool, x_pct: _progressPct(), x_after_s: _roundDuration(performance.now() - _timers[tool]) });
     }
+    unmarkRun();   // left by the person, not cut short by the browser
   });
+  window.addEventListener('pageshow', e => { const tool = Object.keys(_timers)[0]; if (e.persisted && tool) markRun(tool); });
 }
+// the run's mark goes with the last run still going (js/cutShortRun.js)
+function _runEnded() { if (!Object.keys(_timers).length) unmarkRun(); }
 const _inputs = {};   // tool → bytes in, from trackToolStart (no caller passed a size: every success said "unknown")
 
 /**
@@ -139,6 +144,7 @@ export function trackToolStart(tool, inputSize = 0) {
   _timers[tool] = performance.now();
   _inputs[tool] = inputSize;
   _hiddenSinceStart = typeof document !== 'undefined' && document.hidden;
+  markRun(tool);
   _track('Tool Start', { tool, size: _sizeBucket(inputSize) });
 }
 
@@ -150,6 +156,7 @@ export function trackToolStart(tool, inputSize = 0) {
 export function trackToolSuccess(tool, { inputSize = 0, outputSize = 0, requestedCount, successCount, mode, pages, ocrPages } = {}) {
   const durationMs = _timers[tool] ? performance.now() - _timers[tool] : null;
   delete _timers[tool];
+  _runEnded();
   inputSize ||= _inputs[tool] || 0;
   delete _inputs[tool];
 
@@ -223,6 +230,7 @@ export function trackCompressTarget(details) {
 /** Track tool cancellations — useful for UX insight */
 export function trackToolCancel(tool) {
   delete _timers[tool];
+  _runEnded();
   delete _inputs[tool];
   _track('Tool Cancel', { tool });
 }
@@ -270,6 +278,7 @@ if (typeof document !== 'undefined') {
 export function trackToolError(tool, errorType = 'unknown') {
   const size = _inputs[tool];
   delete _timers[tool];
+  _runEnded();
   delete _inputs[tool];
   _track('Tool Error', { tool, error_type: errorType,
     x_size: _sizeBucket(size), x_hidden: _hiddenSinceStart ? 'yes' : 'no', x_acted: _acted ? 'yes' : 'no' });
