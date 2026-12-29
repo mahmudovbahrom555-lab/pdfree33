@@ -322,6 +322,58 @@ await test('counted: a ".pdf" that is no PDF (file_damaged_not_pdf)', async () =
   } finally { fs.rmSync(junk, { force: true }); }
 });
 
+// An owner-locked PDF (AES-128, empty open password) whose objects sit in
+// object streams, as iText writes them: pdf-lib's ignoreEncryption read
+// nothing of it — Organize, Rotate, Split Manga and Resize said "Could not
+// read PDF: Expected instance of e, but got instance of undefined" (a school
+// test, owner's report 2026-12-29) while the pdf.js tools opened it.
+async function ownerLockedObjStm() {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let i = 1; i <= 3; i++) doc.addPage([595, 842]).drawText(`Question ${i} of 3`, { x: 72, y: 780, size: 14, font });
+  const plain = path.join(os.tmpdir(), `pdfree-objstm-${process.pid}.pdf`), out = plain.replace('.pdf', '-aes.pdf');
+  fs.writeFileSync(plain, await doc.save());
+  execFileSync('qpdf', ['--object-streams=generate', '--encrypt', '', 'owner-pw', '128', '--use-aes=y', '--modify=none', '--extract=n', '--', plain, out]);
+  fs.rmSync(plain, { force: true });
+  return out;
+}
+const OBJSTM = await ownerLockedObjStm();
+for (const tool of ['/organize-pdf/', '/rotate-pdf/', '/split-manga-pages/', '/resize-pdf-for-printing/']) {
+  await test(`${tool}: an owner-locked PDF in object streams opens in the panel — no "could not read"`, async () => {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    try {
+      const page = await context.newPage();
+      await page.goto(`${BASE_URL}${tool}`, { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', OBJSTM);
+      await page.waitForTimeout(4000);
+      const toast = await page.evaluate(() => document.querySelector('#toast.show')?.innerText || '');
+      if (/could not read|unusual or corrupted/i.test(toast)) throw new Error(toast);
+    } finally { await context.close(); }
+  });
+}
+for (const [tool, prepare] of [['/organize-pdf/', null], ['/rotate-pdf/', async page => { await page.click('#rotSelAll'); await page.click('#rotRight'); }]]) {
+  await test(`${tool}: the owner-locked PDF in object streams comes out with its 3 pages, readable`, async () => {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        const orig = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = b => { if (b instanceof Blob && /pdf/.test(b.type)) window.__out = b; return orig(b); };
+      });
+      await page.goto(`${BASE_URL}${tool}`, { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', OBJSTM);
+      await page.waitForTimeout(4000);
+      if (prepare) await prepare(page);
+      await page.click('#mergeBtn');
+      await page.waitForFunction(() => window.__out, null, { timeout: 30000 });
+      const bytes = Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(await window.__out.arrayBuffer()))));
+      const out = await PDFDocument.load(bytes);
+      if (out.getPageCount() !== 3) throw new Error(`${out.getPageCount()} pages`);
+    } finally { await context.close(); }
+  });
+}
+fs.rmSync(OBJSTM, { force: true });
+
 fs.rmSync(DAMAGED, { force: true });
 fs.rmSync(LINEAR, { force: true });
 
