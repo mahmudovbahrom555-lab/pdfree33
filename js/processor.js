@@ -7,6 +7,7 @@
 
 import { readExcelPaint, styleExcelTable, applyExcelStyles } from './pdf2excelStyles.js';
 import { excelAreaContainsText } from './pdf2excelArea.js';
+import { arabicWordSpacing } from './pdf2excelArabic.js';
 import { fmtSize, formatTargetBytes, throwIfAborted, isMergeImage, startWatchdog, deviceSlowness } from './utils.js';
 import { t, tp } from './i18n.js';
 import { setProgress, hideProgress, setButtonProcessing, setButtonReady,
@@ -4402,7 +4403,7 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
 
     const page    = await pdfDoc.getPage(p);
     throwIfAborted(signal);
-    const content = await page.getTextContent({ normalizeWhitespace: false });
+    const content = await page.getTextContent({ normalizeWhitespace: false, includeMarkedContent: true });
     throwIfAborted(signal);
     const pageText = content.items.filter(item => 'str' in item && item.str.split('\u0000').join('').trim());
     const textItems = area
@@ -4470,6 +4471,12 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
         };
       });
 
+    if (!rtlVisual) {
+      const arabicText = arabicWordSpacing(content.items, operators, window.pdfjsLib.OPS);
+      if (arabicText.size) {
+        for (const item of items) item.str = arabicText.get(textItems[item.seq]) ?? item.str;
+      }
+    }
     const lines = groupItemsIntoLines(items);
 
     // An RTL line is read in runs, each in its reading order with harakat on
