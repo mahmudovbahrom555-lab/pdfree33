@@ -190,6 +190,50 @@ await test('PDF→Word on a scan, a slow line: the language step counts the mega
   }
 });
 
+// On a phone the button is all that is on screen while a tool works: the step
+// and the bar below it are out of sight. A 39-page scan in Clean Scan showed
+// 65 % on the button at page 3 of 39 (11 %), then the fill all but stopped
+// near the end for ten minutes — people took it for stuck (owner's Redmi 8,
+// 2026-12-27). Now the button says the step, the time taken (ticking every
+// second) and, once the pace is known, about how long is left; its fill keeps
+// to the step under way.
+await test('Clean Scan, 12 pages: the button says the step and a ticking clock, and its fill keeps near the real percent', async () => {
+  const pdf = await PDFDocument.create();
+  const jpg = await pdf.embedJpg(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'gray-scan.jpg')));
+  for (let n = 0; n < 12; n++) pdf.addPage([595, 842]).drawImage(jpg, { x: 0, y: 0, width: 595, height: 842 });
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'prog-')), 'scan12.pdf');
+  fs.writeFileSync(file, await pdf.save());
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 628 } });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(`${BASE_URL}/clean-scan/`, { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', file);
+    await page.waitForFunction(() => !document.querySelector('#mergeBtn')?.disabled, null, { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => {
+      window.__seen = [];
+      setInterval(() => {
+        const b = document.querySelector('#mergeBtn');
+        if (!b.classList.contains('merge-btn--processing')) return;
+        window.__seen.push([b.querySelector('.merge-btn__sub')?.textContent || '', parseFloat(b.style.getPropertyValue('--fill-pct')) || 0, parseFloat(document.querySelector('#progressFill')?.style.width) || 0]);
+      }, 400);
+    });
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => !document.querySelector('#mergeBtn').classList.contains('merge-btn--processing') && window.__seen.length, null, { timeout: 180000 });
+    const seen = await page.evaluate(() => window.__seen);
+    const subs = seen.map(([sub]) => sub);
+    if (!subs.some(sub => /\b\d+\/12\b/.test(sub))) throw new Error(`no step on the button: ${JSON.stringify([...new Set(subs)].slice(0, 6))}`);
+    const clocks = new Set(subs.map(sub => sub.match(/\b\d+:\d\d\b/)?.[0]).filter(Boolean));
+    if (clocks.size < 3) throw new Error(`the clock didn't tick: ${[...clocks]}`);
+    const ahead = Math.max(...seen.map(([, fill, real]) => fill - real));
+    if (ahead > 12) throw new Error(`the fill ran ${ahead.toFixed(1)} points ahead of the real percent`);
+    const after = await page.evaluate(() => document.querySelector('#mergeBtn .merge-btn__sub'));
+    if (after) throw new Error('the step line stayed on the button after the work ended');
+  } finally {
+    await ctx.close();
+  }
+});
+
 await browser.close();
 console.log(`\nTests: ${passed + failed} | ✓ ${passed} | ${failed} failed`);
 if (failed) process.exit(1);
