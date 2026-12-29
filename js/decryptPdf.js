@@ -301,3 +301,21 @@ export async function preprocessPdfBuffer(buffer) {
   });
   return decrypted ? decrypted.buffer : buffer;
 }
+
+/**
+ * The file's bytes for pdf-lib in a tool's panel: decrypted when it has only an
+ * owner password — by the add-time check (files.js), else here. pdf-lib's
+ * ignoreEncryption reads nothing kept in an encrypted object stream: Organize,
+ * Rotate, Split Manga and Resize said "Could not read PDF: Expected instance of
+ * e, but got instance of undefined" on an AES owner-locked school test made by
+ * iText (owner's report, 2026-12-29); the tools reading through pdf.js opened it.
+ *
+ * @param {File} file - a selected file (files.js)
+ * @returns {Promise<ArrayBuffer>}
+ */
+export async function bytesForPdfLib(file) {
+  await file._encryptionCheck?.catch(() => {});
+  if (file._decryptedBuffer) return file._decryptedBuffer.slice(0);
+  const buf = await file.arrayBuffer();
+  return file._pdfMeta?.mayBeEncrypted === false ? buf : preprocessPdfBuffer(buf);
+}

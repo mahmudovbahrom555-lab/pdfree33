@@ -43,6 +43,7 @@ import { loadingRow, infoBanner } from './uiComponents.js';
 import { loadPdfJs } from './pdf2jpgUI.js';
 import { getDocumentFromFile } from './pdfRange.js';
 import { loadPdfLib } from './lazyLibs.js';
+import { bytesForPdfLib } from './decryptPdf.js';
 import { bindDragReorder } from './dragReorder.js';
 import { isFilesLocked } from './files.js';
 import { t, tp } from './i18n.js';
@@ -204,7 +205,7 @@ export async function initOrganizeOptions(file) {
   try {
     await loadPdfLib();
     const { PDFDocument } = window.PDFLib;
-    const buf = await file.arrayBuffer();
+    const buf = await bytesForPdfLib(file);
     const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
 
     _pageCount = doc.getPageCount();
