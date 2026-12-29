@@ -180,6 +180,50 @@ if (!ONLY || ONLY.includes('compare-zh')) {
   });
 }
 
+// PDF→Markdown on a document with the same picture on every page (a logo):
+// from page 2 pdf.js keeps such an image for the whole document ("g_…" ids,
+// commonObjs), and the image reader waited for it among the page's own — the
+// run stopped at "Reading page 2/5" forever (a school test, 2026-12-29).
+if (!ONLY || ONLY.includes('pdf2md-logo')) {
+  await test('pdf2md: a picture repeated on every page — the file comes out, with the picture and every page\'s words', async () => {
+    const d = await PDFDocument.create();
+    const f = await d.embedFont(StandardFonts.Helvetica);
+    const logo = await d.embedJpg(fs.readFileSync(new URL('../fixtures/gray-scan.jpg', import.meta.url)));
+    for (const n of [1, 2, 3]) {
+      const pg = d.addPage([595, 842]);
+      pg.drawImage(logo, { x: 420, y: 740, width: 120, height: 80 });
+      pg.drawText(`Logo page ${n} Questionword${n}`, { x: 60, y: 700, size: 14, font: f });
+    }
+    const logoFile = path.join(os.tmpdir(), `pdfjs-smoke-logo-${process.pid}.pdf`);
+    fs.writeFileSync(logoFile, await d.save());
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    try {
+      const page = await ctx.newPage();
+      await page.addInitScript(() => { const o = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { if (b instanceof Blob && /zip|markdown|text/.test(b.type)) window.__blob = b; return o(b); }; });
+      await page.goto(`${BASE_URL}/pdf-to-markdown/`, { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', logoFile);
+      await page.waitForFunction(() => !document.getElementById('mergeBtn').disabled, null, { timeout: 30_000 });
+      await page.click('#mergeBtn');
+      await page.waitForFunction(() => window.__blob, null, { timeout: 60_000 })
+        .catch(async () => { throw new Error(`no file in 60 s (${await page.evaluate(() => document.getElementById('progressLabel')?.textContent)})`); });
+      const { b64, type } = await page.evaluate(async () => {
+        const u = new Uint8Array(await window.__blob.arrayBuffer()); let s = '';
+        for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+        return { b64: btoa(s), type: window.__blob.type };
+      });
+      const bytes = Buffer.from(b64, 'base64');
+      const text = await textOf(bytes, type);
+      const missing = ['Questionword1', 'Questionword2', 'Questionword3'].filter(w => !text?.includes(w));
+      if (missing.length) throw new Error(`${type}: missing ${missing.join(', ')}`);
+      if (!/zip/.test(type) || !Object.keys((await JSZip.loadAsync(bytes)).files).some(n => /\.png$/.test(n))) throw new Error(`no picture in the ${type}`);
+      return `${type} ${bytes.length} B`;
+    } finally {
+      await ctx.close();
+      fs.rmSync(logoFile, { force: true });
+    }
+  });
+}
+
 await browser.close();
 fs.unlinkSync(file);
 fs.unlinkSync(file2);
