@@ -290,6 +290,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: 'Mẹo: hãy tách PDF trước, sau đó xử lý từng phần.',
   too_large_tip_computer: 'Trên máy tính, trong Chrome hoặc Edge có bộ nhớ từ 8 GB, giới hạn là {max} MB.',
   file_over_limit: 'Vượt giới hạn {max} MB trên thiết bị này',
+  file_may_run_short: "⚠️ Điện thoại này có thể không đủ bộ nhớ trống cho tệp {size}: trình duyệt có thể đóng trang trước khi xong. Hãy đóng các tab và ứng dụng khác trước.",
+  file_short_memory_badge: "Có thể cần nhiều bộ nhớ hơn mức trống của điện thoại này",
+  run_cut_short: "⚠️ Lần xử lý trước chưa xong: trình duyệt đã đóng trang này khi công cụ đang chạy. Trên điện thoại, điều này thường có nghĩa là hết bộ nhớ. Hãy đóng các tab và ứng dụng khác rồi thử lại.",
   warn_total_too_large: '⚠️ Tổng kích thước là {size} — giới hạn trình duyệt: {max} MB. Xóa một số file.',
 
   // splitUI

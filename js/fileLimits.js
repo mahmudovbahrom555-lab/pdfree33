@@ -91,3 +91,13 @@ export function tooLargeTip(tool, bytes, nav = globalThis.navigator) {
   return null;
 }
 
+// A phone that says it has 2 GB of memory or less (Redmi 8: 3 GB, says 2) and a
+// file of 100 MB or more: Android closed the tab in the middle of Compress on a
+// 140 MB file (2026-12-27, twice, with other apps open) and Compress finished
+// a 155 MB one once — a risk to say when the file is added, not a limit.
+// deviceMemory is Chromium-only: Safari and Firefox are never told.
+const SHORT_MEMORY_MB = 100;
+export function mayRunShort(bytes, nav = globalThis.navigator) {
+  const phone = nav?.userAgentData?.mobile ?? /Android|iPhone|iPad/i.test(nav?.userAgent ?? '');
+  return !!phone && nav.deviceMemory !== undefined && nav.deviceMemory <= 2 && bytes >= SHORT_MEMORY_MB * 1048576;
+}

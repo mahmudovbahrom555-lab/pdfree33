@@ -278,6 +278,68 @@ try {
     if (fits.row || /limit/.test(fits.toast)) throw new Error(`a small file was marked: ${JSON.stringify(fits)}`);
     await ctx.close();
   });
+  // A phone that says 2 GB (Redmi 8): Android closed the tab under Compress at
+  // 140 MB, twice (2026-12-27). A file of 100 MB or more under the limit is
+  // said as a risk when it is added — the button still works.
+  await test('a phone with little memory: a 120 MB file is said to be a risk on its row and in a message, Start still enabled', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block', isMobile: true, hasTouch: true, viewport: { width: 360, height: 628 },
+      userAgent: 'Mozilla/5.0 (Linux; Android 10; Redmi 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' });
+    await ctx.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 2 });
+      Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => ({ mobile: true, brands: [], platform: 'Android' }) });
+    });
+    const page = await ctx.newPage();
+    await page.goto(`${BASE_URL}/compress-pdf/`, { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', bigPdf('phone120.pdf', 120));
+    await page.waitForSelector('.file-item-name', { timeout: 30000 });
+    await page.waitForTimeout(500);
+    const got = await page.evaluate(() => ({ row: document.querySelector('.file-item-unreadable')?.innerText || '',
+      toast: document.querySelector('#toast.show')?.innerText || '', disabled: document.getElementById('mergeBtn').disabled }));
+    if (!/memory/.test(got.row) || !/120(\.0)? MB/.test(got.toast) || !/close the page/.test(got.toast) || !/Split PDF first/.test(got.toast) || got.disabled)
+      throw new Error(JSON.stringify(got));
+    await page.close();
+    const small = await ctx.newPage();
+    await small.goto(`${BASE_URL}/compress-pdf/`, { waitUntil: 'load' });
+    await small.setInputFiles('#fileInput', path.join(GT, 'en-web.pdf'));
+    await small.waitForSelector('.file-item-name', { timeout: 30000 });
+    await small.waitForTimeout(500);
+    const none = await small.evaluate(() => (document.querySelector('.file-item-unreadable')?.innerText || '') + (document.querySelector('#toast.show')?.innerText || ''));
+    if (/memory/.test(none)) throw new Error(`a small file was warned: ${none}`);
+    await ctx.close();
+  });
+  // The browser closing the tab under a run (as Android did on the Redmi): the
+  // page came back empty and said nothing. Now, at the next load of the same
+  // tab, it says the last run didn't finish and why; a run left by the person
+  // (reload, another page) says nothing. A killed renderer fires no pagehide —
+  // here the page gets none (headless Chromium can't reload a crashed page;
+  // the real kill was checked on a phone).
+  await test('a tab the browser closed during a run says so when it opens again; a page the person left does not', async () => {
+    const big = bigPdf('run80.pdf', 80);   // a run of some seconds, still going at the reload
+    const runThenReload = async ctx => {
+      const page = await ctx.newPage();
+      await page.goto(`${BASE_URL}/compress-pdf/`, { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', big);
+      await page.waitForFunction(() => !document.getElementById('mergeBtn').disabled, null, { timeout: 30000 });
+      await page.click('#mergeBtn');
+      await page.waitForFunction(() => sessionStorage.getItem('pdfree-run') === 'compress', null, { timeout: 10000 });
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForTimeout(1000);
+      return page.evaluate(() => ({ toast: document.querySelector('#toast.show')?.innerText || '', mark: sessionStorage.getItem('pdfree-run') }));
+    };
+    const leftCtx = await browser.newContext({ serviceWorkers: 'block' });
+    const left = await runThenReload(leftCtx);
+    await leftCtx.close();
+    if (/didn't finish/.test(left.toast) || left.mark) throw new Error(`said after a reload by the person: ${JSON.stringify(left)}`);
+    const killedCtx = await browser.newContext({ serviceWorkers: 'block' });
+    await killedCtx.addInitScript(() => {
+      const add = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function (type, ...rest) { if (type === 'pagehide' && this === window) return; return add.call(this, type, ...rest); };
+    });
+    const killed = await runThenReload(killedCtx);
+    await killedCtx.close();
+    if (!/didn't finish/.test(killed.toast) || !/out of memory/.test(killed.toast) || !/Split PDF first/.test(killed.toast) || killed.mark)
+      throw new Error(JSON.stringify(killed));
+  });
 } finally {
   await browser.close();
   rmSync(dir, { recursive: true, force: true });

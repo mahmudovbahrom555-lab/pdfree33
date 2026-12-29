@@ -3,7 +3,7 @@
 // Run: node tests/fileLimits.test.js
 
 import { strict as assert } from 'assert';
-import { maxFileMb, imageLanes, tooLargeTip } from '../js/fileLimits.js';
+import { maxFileMb, imageLanes, tooLargeTip, mayRunShort } from '../js/fileLimits.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -119,6 +119,22 @@ test('a computer, when the tool has a larger limit there and the file fits it', 
   assert.equal(tooLargeTip('split', 300 * MiB, desktop8), null);             // already the larger tier
   assert.equal(tooLargeTip('split', 700 * MiB, android8), null);             // over 500 too: no false hope
   assert.equal(tooLargeTip('organize', 250 * MiB, safari), null);            // no larger tier measured
+});
+
+console.log('\nfileLimits.js — mayRunShort:');
+test('a phone saying 2 GB and a file of 100 MB or more: said (Redmi 8 lost the tab at 140 MB)', () => {
+  const redmi = { deviceMemory: 2, userAgentData: { mobile: true } };
+  assert.equal(mayRunShort(140 * MiB, redmi), true);
+  assert.equal(mayRunShort(100 * MiB, redmi), true);
+  assert.equal(mayRunShort(99 * MiB, redmi), false);
+  assert.equal(mayRunShort(140 * MiB, { deviceMemory: 1, userAgent: 'Mozilla/5.0 (Linux; Android 9)' }), true);   // no userAgentData
+});
+test('not said on a computer, a phone with more memory, or a browser that doesn\'t tell', () => {
+  assert.equal(mayRunShort(140 * MiB, { deviceMemory: 2, userAgentData: { mobile: false } }), false);
+  assert.equal(mayRunShort(140 * MiB, { deviceMemory: 4, userAgentData: { mobile: true } }), false);
+  assert.equal(mayRunShort(140 * MiB, android8), false);
+  assert.equal(mayRunShort(140 * MiB, { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)' }), false);   // Safari: no deviceMemory
+  assert.equal(mayRunShort(140 * MiB, safari), false);
 });
 
 console.log(`\n${'─'.repeat(40)}`);

@@ -296,6 +296,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: '提示：可先使用"拆分 PDF"，再分别处理各部分。',
   too_large_tip_computer: '在电脑上使用 Chrome 或 Edge（内存 8 GB 及以上）时，上限为 {max} MB。',
   file_over_limit: '超出此设备上的 {max} MB 上限',
+  file_may_run_short: "⚠️ 这台手机的可用内存可能不足以处理 {size} 的文件：浏览器可能会在完成前关闭页面。请先关闭其他标签页和应用。",
+  file_short_memory_badge: "可能超出这台手机的可用内存",
+  run_cut_short: "⚠️ 上次处理没有完成：工具运行时浏览器关闭了此页面。在手机上，这通常表示内存不足。请关闭其他标签页和应用，然后重试。",
   warn_total_too_large: '⚠️ 总大小为 {size} — 浏览器限制为 {max} MB。请移除部分文件后再继续。',
 
   // ── splitUI.js ─────────────────────────────────────────────────

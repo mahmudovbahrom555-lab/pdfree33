@@ -292,6 +292,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: 'ヒント: 先にPDFを分割してから、それぞれを処理してください。',
   too_large_tip_computer: 'パソコンのChromeまたはEdge（メモリ8GB以上）では、上限は{max}MBです。',
   file_over_limit: 'この端末の上限{max}MBを超えています',
+  file_may_run_short: "⚠️ このスマートフォンでは {size} のファイルに十分な空きメモリがない可能性があります。処理が終わる前にブラウザがページを閉じることがあります。先にほかのタブやアプリを閉じてください。",
+  file_short_memory_badge: "このスマートフォンの空きメモリを超える可能性があります",
+  run_cut_short: "⚠️ 前回の処理は完了しませんでした。ツールの実行中にブラウザがこのページを閉じました。スマートフォンでは、通常メモリ不足が原因です。ほかのタブやアプリを閉じてから、もう一度お試しください。",
   warn_total_too_large: '⚠️ 合計サイズは{size}です — ブラウザの上限は{max}MBです。続けるにはファイルを減らしてください。',
 
   // splitUI
