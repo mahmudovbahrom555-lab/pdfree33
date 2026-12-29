@@ -6438,6 +6438,13 @@ body:not(.has-files) #heroChipsLabel { display: none !important; }
    no outer page scroll to fight at all: the stage just flex-fills
    whatever's left after the header/footer, exactly like
    .scan-cam-stage's flex:1/min-height:0. */
+.ff-modal__msg {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+}
 .ff-modal {
   display: flex;
   position: fixed;
