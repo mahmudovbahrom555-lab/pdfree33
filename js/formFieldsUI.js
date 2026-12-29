@@ -498,6 +498,7 @@ async function _openModal() {
       </div>
       <div class="ff-modal__body">${_modalBodyHTML()}</div>
       <div class="ff-modal__footer">
+        <p class="ff-modal__msg" id="ffModalMsg" role="alert" hidden></p>
         <button type="button" class="merge-btn" id="ffModalSaveBtn" style="position:static;margin-top:0;">${esc(saveLabel)}</button>
       </div>
     </div>`;
@@ -520,7 +521,16 @@ async function _openModal() {
   // first so the shared progress bar/success card (which live in the main
   // page, not the modal) are visible right away, same as if the user had
   // closed the modal and clicked #mergeBtn directly themselves.
+  // With no field placed yet the editor stays open and says so: it closed,
+  // and the message "Click on the page to place at least one field first"
+  // came with no page left to click (Form Fields: 8 files added, 0 runs,
+  // 2026-12-17..27).
   id('ffModalSaveBtn').addEventListener('click', () => {
+    if (_fields.length === 0) {
+      const msg = id('ffModalMsg');
+      if (msg) { msg.textContent = `⚠ ${t('val_formfields_empty')}`; msg.hidden = false; }
+      return;
+    }
     _closeModal({ silent: true });
     id('mergeBtn')?.click();
   });
@@ -1164,6 +1174,7 @@ function _syncNamesFromDOM() {
 // in sync.
 function _updateCount() {
   _renderFieldList();
+  if (_fields.length) { const msg = id('ffModalMsg'); if (msg) msg.hidden = true; }
   if (!_countEl) return;
   const n = _fields.length;
   _countEl.textContent = n === 0 ? '' : tp(n, 'formfields_count_one', 'formfields_count_many', { n });
