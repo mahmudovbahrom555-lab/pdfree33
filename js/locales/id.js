@@ -290,6 +290,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: 'Tips: pisahkan PDF terlebih dahulu, lalu proses setiap bagian.',
   too_large_tip_computer: 'Di komputer, di Chrome atau Edge dengan memori 8 GB atau lebih, batasnya {max} MB.',
   file_over_limit: 'Melebihi batas {max} MB di perangkat ini',
+  file_may_run_short: "⚠️ Ponsel ini mungkin tidak punya cukup memori kosong untuk file {size}: browser bisa menutup halaman sebelum selesai. Tutup dulu tab dan aplikasi lain.",
+  file_short_memory_badge: "Mungkin butuh memori lebih dari yang tersedia di ponsel ini",
+  run_cut_short: "⚠️ Proses terakhir tidak selesai: browser menutup halaman ini saat alat sedang bekerja. Di ponsel, ini biasanya berarti memorinya habis. Tutup tab dan aplikasi lain, lalu coba lagi.",
   warn_total_too_large: '⚠️ Total ukuran adalah {size} — batas browser: {max} MB. Hapus beberapa file.',
 
   // splitUI

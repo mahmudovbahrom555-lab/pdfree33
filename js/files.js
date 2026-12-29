@@ -12,7 +12,7 @@ import { t, tp } from './i18n.js';
 import { decryptOwnerOnly } from './decryptPdf.js';
 import { detectSignature } from './signedPdf.js';
 import { trackToolNotice, trackFileRejected } from './analytics.js';
-import { maxFileMb, tooLargeTip } from './fileLimits.js';
+import { maxFileMb, tooLargeTip, mayRunShort } from './fileLimits.js';
 import { bindDragReorder } from './dragReorder.js';
 import { getWmRemove } from './watermarkRemoveUI.js';
 import { getMergeOrder } from './mergeOrderUI.js';
@@ -253,6 +253,7 @@ export function addFiles(files) {
 // the tools whose limit is for all their files together (processor.js _checkTotalSize)
 const _TOTAL_LIMIT_TOOLS = new Set(['merge', 'nup']);
 const _overLimit = f => !!_currentTool && !_TOTAL_LIMIT_TOOLS.has(_currentTool) && f.size > maxFileMb(_currentTool) * 1048576;
+const _shortHere = f => !!_currentTool && !_TOTAL_LIMIT_TOOLS.has(_currentTool) && !_overLimit(f) && mayRunShort(f.size);
 
 /** The message for a file (or files together) over a tool's limit here, with
  *  what can be done about it — the same at add time and at Start. */
@@ -271,10 +272,21 @@ function _sayTooLarge(added) {
   if (_TOTAL_LIMIT_TOOLS.has(_currentTool)) {
     const total = selectedFiles.reduce((sum, f) => sum + f.size, 0);
     if (total > max * 1048576) showToast(tooLargeMessage(_currentTool, total, max, { total: true }), 12000);
+    else if (mayRunShort(total)) _sayShortMemory(total);
     return;
   }
   const big = added.find(_overLimit);
   if (big) showToast(tooLargeMessage(_currentTool, big.size, max), 12000);
+  else { const risky = added.find(_shortHere); if (risky) _sayShortMemory(risky.size); }
+}
+
+// A big file on a phone with little memory (fileLimits.js mayRunShort): said,
+// not refused — the run may well finish.
+function _sayShortMemory(bytes) {
+  const tip = tooLargeTip(_currentTool, bytes);
+  const msg = t('file_may_run_short', { size: fmtSize(bytes) });
+  showToast(tip?.key === 'too_large_tip_split' ? `${msg} ${t(tip.key)}` : msg, 12000);
+  trackToolNotice(_currentTool, 'short_memory');
 }
 
 // What every newly added file goes through: its copy, then the preflight.
@@ -625,6 +637,7 @@ export function renderList(keepSuccess = false) {
           <button type="button" class="file-item-reselect" data-reselect="${i}" ${_locked ? 'disabled' : ''}>${esc(t('file_choose_again'))}</button>
         </span>` : ''}
         ${_overLimit(f) ? `<span class="file-item-unreadable">⚠ ${esc(t('file_over_limit', { max: maxFileMb(_currentTool) }))}</span>` : ''}
+        ${_shortHere(f) ? `<span class="file-item-unreadable">⚠ ${esc(t('file_short_memory_badge'))}</span>` : ''}
         ${f._signed ? `<span class="file-item-signed" title="${esc(t('sig_badge_tip'))}">✍ ${esc(t('sig_badge'))}</span>` : ''}
         ${locked ? `<span class="file-item-enc-warn" title="${esc(lockTip)}">
           🔒 ${meta.aesVersion || 'AES'}-encrypted — editing blocked.
