@@ -77,6 +77,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ Przetwarzanie...',
+  btn_eta_min:      '≈ {m} min do końca',
+  btn_eta_lt1:      '< 1 min do końca',
   drop_mobile_hint: 'Otwórz aplikację Pliki i wybierz plik PDF — nie Zdjęcia ani Aparat',
   drop_mobile_hint_photos: "Pliki PDF są w aplikacji Pliki, zdjęcia w galerii — tutaj działają oba",
   drop_batch_hint:  'Wybierz kilka plików, aby przetworzyć je wszystkie naraz — otrzymasz ZIP z wynikami.',

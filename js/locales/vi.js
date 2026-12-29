@@ -78,6 +78,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ Đang xử lý...',
+  btn_eta_min:      'còn ≈ {m} phút',
+  btn_eta_lt1:      'còn < 1 phút',
   drop_mobile_hint: 'Mở ứng dụng File và chọn PDF — không phải Ảnh hay Camera',
   drop_mobile_hint_photos: "PDF nằm trong ứng dụng Tệp, ảnh nằm trong thư viện — cả hai đều dùng được",
   drop_batch_hint:  'Chọn nhiều file để xử lý cùng lúc — bạn sẽ nhận được một file ZIP chứa kết quả.',

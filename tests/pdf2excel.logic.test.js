@@ -1295,7 +1295,7 @@ async function testCancelThenRetry(stage) {
   const { registerTool } = await import('../js/toolRegistry.js');
   const { clearLongOpHint } = await import('../js/ui.js');
   registerTool('pdf2excel', { runner: 'pdf2excel' });
-  const element = { style: { setProperty() {} }, classList: { add() {}, remove() {} }, setAttribute() {} };
+  const element = { style: { setProperty() {} }, classList: { add() {}, remove() {}, contains() { return false; } }, setAttribute() {}, replaceChildren() {}, querySelector() { return null; } };
   const files = name => ({ name, size: 8, _decryptedBuffer: new ArrayBuffer(8) });
   const reachedOld = deferred();
   const reachedNew = deferred();

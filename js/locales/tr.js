@@ -77,6 +77,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ İşleniyor...',
+  btn_eta_min:      '≈ {m} dk kaldı',
+  btn_eta_lt1:      '< 1 dk kaldı',
   drop_mobile_hint: 'Dosyalar uygulamasını açın ve bir PDF seçin — Fotoğraflar veya Kamera değil',
   drop_mobile_hint_photos: "PDF'ler Dosyalar uygulamasında, fotoğraflar galeride — burada ikisi de olur",
   drop_batch_hint:  'Hepsini aynı anda işlemek için birden fazla dosya seçin — sonuçları ZIP olarak alacaksınız.',

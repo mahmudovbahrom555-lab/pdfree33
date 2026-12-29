@@ -79,6 +79,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ 처리 중...',
+  btn_eta_min:      '약 {m}분 남음',
+  btn_eta_lt1:      '1분 미만 남음',
   drop_mobile_hint: '파일 앱을 열고 PDF를 선택하세요 — 사진이나 카메라 아님',
   drop_mobile_hint_photos: "PDF는 파일 앱에, 사진은 갤러리에 있습니다 — 둘 다 사용할 수 있습니다",
   drop_batch_hint:  '여러 파일을 선택하면 한 번에 처리할 수 있습니다 — 결과는 ZIP으로 받습니다.',
