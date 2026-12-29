@@ -9001,7 +9001,11 @@ function _handleError(tool, message, errorType = null) {
     // is not an array", and pdf-lib's "Invalid header in flate stream" and
     // "Failed to parse PDF document (line… ): Failed to parse invalid PDF
     // object" (nightly robustness run 2026-10-14, real web PDFs).
-    /unknown compression method|incorrect header check|invalid header in flate stream|invalid (?:stored )?block|invalid distance|bad encoding in flate stream|catalog\.pages\b.*is not a function|kids object is not an array|failed to parse pdf document|invalid pdf structure/i.test(message || '')
+    // + Merge's own word when none of its files would load, "All files failed to
+    // load: 公司章程….pdf (CORRUPT)" — shown raw, in English, with no repair, to a
+    // Chinese user (feedback, MERGE-C308, 2026-12-29); an encrypted one is read
+    // as restricted above.
+    /unknown compression method|incorrect header check|invalid header in flate stream|invalid (?:stored )?block|invalid distance|bad encoding in flate stream|catalog\.pages\b.*is not a function|kids object is not an array|failed to parse pdf document|invalid pdf structure|all files failed to load: .*\((?:corrupt|unknown)\)/i.test(message || '')
   ) {
     friendly   = t('err_encrypted_pdf');
     errorType  = 'pdf_damaged';
