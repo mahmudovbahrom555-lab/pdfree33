@@ -62,6 +62,9 @@ export function setProgress(percent, label = '') {
   // (_creepButton); the thin bar below it shows the real percent itself
   if (percent >= 100) { _btnReal = _btnShown = 100; _stopCreep(); _paintButton(); }
   else {
+    if (percent > _btnReal) _stepSize = Math.min(10, Math.max(0.5, _stepSize * 0.7 + (percent - _btnReal) * 0.3));
+    _noteForEta(percent);
+    if (label) _step = _stepOf(label);
     _btnReal = percent;
     _btnShown = Math.max(_btnShown, percent);
     _paintButton();
@@ -93,19 +96,21 @@ export function hideProgress() {
 // read, its streams repacked (24 s at 68 % on a 288 MB textbook), a scan's
 // language found — and most people who left a big compress did it in its
 // first minute, at 0–10 % (2026-12-05). The button's fill and its bright
-// edge go on moving (owner, 2026-12-05): toward a little past the real
-// percent, then on toward 99, slower the closer they get but never still —
-// never back, never to 100 before the work is done.
-let _btnReal = 0, _btnShown = 0, _creep = null;
+// edge go on moving (owner, 2026-12-05) — never still, never back, never to
+// 100 before the work is done — but only within the step under way: toward
+// the real percent plus a usual step. Creeping on toward 99 ran far ahead on a
+// slow phone (a 39-page scan in Clean Scan: 65 % on the button at page 3 of
+// 39, 11 %), then all but stopped for ten minutes near the end, and people
+// took it for stuck and left (owner's Redmi 8, 2026-12-27).
+let _btnReal = 0, _btnShown = 0, _creep = null, _stepSize = 4;
 function _paintButton() {
   id('mergeBtn')?.style.setProperty('--fill-pct', _btnShown.toFixed(2) + '%');
 }
 function _creepButton() {
   if (!id('mergeBtn')?.classList.contains('merge-btn--processing')) { _stopCreep(); return; }
-  // a step at least as big as a slow, steady crawl toward 99 (about 0.3 %
-  // a second at 75 %): near its target the fill still visibly moves
-  const ahead = Math.min(99, _btnReal + Math.max(4, (100 - _btnReal) * 0.25));
-  _btnShown = Math.min(99, _btnShown + Math.max((ahead - _btnShown) * 0.04, (99 - _btnShown) * 0.004));
+  // past the target only by a crawl (0.8 % a minute): it never stands still
+  const target = Math.min(99, _btnReal + _stepSize);
+  _btnShown = Math.min(99, _btnShown + Math.max((target - _btnShown) * 0.04, 0.004));
   _paintButton();
 }
 function _startCreep() { _creep ??= setInterval(_creepButton, 300); }
@@ -113,8 +118,48 @@ function _stopCreep() { clearInterval(_creep); _creep = null; }
 function _resetButtonFill() {
   _stopCreep();
   _btnReal = _btnShown = 0;
+  _stepSize = 4;
   _paintButton();
 }
+
+// ── What the button says while it works ────────────────────
+// On a phone the button is all that is on screen while a tool works — the
+// step ("page 3 of 39") and the bar below it are out of sight — so it says
+// where the work is, the time it has taken, ticking every second, and, once
+// the real pace is known, about how long is left (owner, 2026-12-27).
+let _runStart = 0, _tick = null, _step = '', _etaFrom = null, _eta = null, _etaAt = 0;
+// "page 3 of 39", "图像 59/472" → "3/39"; not megabytes or percents
+const _STEP_RE = /(?<!\d)(?<!\d[.,])(\d+)(?![.,]?\d)(?!\s*(?:[KMG]B|%))\D{1,12}?(?<!\d)(?<!\d[.,])(\d+)(?![.,]?\d)(?!\s*(?:[KMG]B|%))/;
+export function _stepOf(label) {
+  const m = String(label).match(_STEP_RE);
+  if (!m) return '';
+  const [n, of] = [+m[1], +m[2]];
+  return of > 1 && n <= of ? `${n}/${of}` : '';
+}
+// left = the rest at the pace since the work got going (5 %): shown once it has
+// moved 3 points over 10 s, smoothed, and counted down between steps
+function _noteForEta(percent) {
+  if (percent < 5 || percent >= 100) return;
+  const now = performance.now();
+  if (!_etaFrom) { _etaFrom = { t: now, p: percent }; return; }
+  const moved = percent - _etaFrom.p, secs = (now - _etaFrom.t) / 1000;
+  if (moved < 3 || secs < 10) return;
+  const left = (100 - percent) * secs / moved;
+  _eta = _eta == null ? left : _eta * 0.6 + left * 0.4;
+  _etaAt = now;
+}
+export function _etaText(leftSecs) {
+  if (leftSecs == null || leftSecs < -60) return '';   // overdue: no promise
+  return leftSecs < 60 ? t('btn_eta_lt1') : t('btn_eta_min', { m: Math.ceil(leftSecs / 60) });
+}
+function _paintSub() {
+  const btn = id('mergeBtn'), sub = btn?.querySelector('.merge-btn__sub');
+  if (!sub || !btn.classList.contains('merge-btn--processing')) { _stopTick(); return; }
+  const s = Math.floor((performance.now() - _runStart) / 1000);
+  const left = _eta == null ? null : _eta - (performance.now() - _etaAt) / 1000;
+  sub.textContent = [_step, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, _etaText(left)].filter(Boolean).join(' · ');
+}
+function _stopTick() { clearInterval(_tick); _tick = null; }
 
 // ── Long-operation hint ────────────────────────────────────
 
@@ -188,10 +233,15 @@ export function setButtonProcessing() {
   const btn = id('mergeBtn');
   if (!btn) return;
   btn.disabled = true;
-  btn.textContent = t('btn_processing');
+  const main = document.createElement('span'), sub = document.createElement('span');
+  main.className = 'merge-btn__main'; main.textContent = t('btn_processing');
+  sub.className = 'merge-btn__sub';
+  btn.replaceChildren(main, sub);
   btn.classList.add('merge-btn--processing');
   _resetButtonFill();
   _startCreep();
+  _runStart = performance.now(); _step = ''; _etaFrom = null; _eta = null;
+  _stopTick(); _paintSub(); _tick = setInterval(_paintSub, 1000);
 }
 
 /**
@@ -204,6 +254,7 @@ export function setButtonReady(label) {
   btn.textContent = label;
   btn.classList.remove('merge-btn--processing');
   _resetButtonFill();
+  _stopTick();
 }
 
 /**

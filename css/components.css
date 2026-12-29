@@ -634,6 +634,20 @@ body[data-tool="merge"] #fileList :is(button, a) { scroll-margin-block: 72px 88p
 .merge-btn--processing {
   animation: merge-btn-kick 0.22s ease, merge-btn-glow-pulse 1s ease-in-out infinite;
 }
+/* While it works the button says where the work is: its usual line, and
+   under it the step, the time taken and — once the pace is known — about how
+   long is left (js/ui.js _paintSub). On a phone it is all that is on screen. */
+.merge-btn.merge-btn--processing {
+  flex-direction: column;
+  gap: 2px;
+}
+.merge-btn__sub {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.92;
+  font-variant-numeric: tabular-nums;
+  min-height: 1.25em;
+}
 @keyframes merge-btn-kick {
   0%   { transform: scale(1); }
   40%  { transform: scale(0.96); }

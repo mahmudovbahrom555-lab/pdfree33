@@ -78,6 +78,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ Sedang diproses...',
+  btn_eta_min:      '≈ {m} mnt lagi',
+  btn_eta_lt1:      '< 1 mnt lagi',
   drop_mobile_hint: 'Buka aplikasi File dan pilih PDF — bukan Foto atau Kamera',
   drop_mobile_hint_photos: "PDF ada di aplikasi File, foto di galeri — keduanya bisa dipakai di sini",
   drop_batch_hint:  'Pilih beberapa file untuk memprosesnya sekaligus — Anda akan mendapatkan ZIP berisi hasilnya.',

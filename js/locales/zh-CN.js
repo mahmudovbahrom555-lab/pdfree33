@@ -80,6 +80,8 @@ window.PDFREE_LOCALE = {
 
   // ── ui.js ──────────────────────────────────────────────────────
   btn_processing:   '⏳ 处理中…',
+  btn_eta_min:      '约剩 {m} 分钟',
+  btn_eta_lt1:      '剩不到 1 分钟',
   drop_mobile_hint: '打开您的文件应用并选择一个 PDF — 而不是照片或相机',
   drop_mobile_hint_photos: "PDF 在“文件”应用中，照片在相册中 — 两者都可以",
   drop_batch_hint:  '选择多个文件即可一次性全部处理 — 您将获得一个包含所有结果的 ZIP 压缩包。',

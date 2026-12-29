@@ -3583,6 +3583,10 @@ const _BATCH_SUFFIX = {
   watermark: '-watermarked',
   protect: '-protected', pagenum: '-numbered', flatten: '-flattened',
 };
+// on a slower device the same quiet step lasts longer: × deviceSlowness() (1–6).
+// A 140–155 MB text PDF on a Redmi 8 (2.9 GB, slowness 6) was quiet 64 s while
+// its pages were read, and Compress said "timed out" at 109 s — with the
+// watchdog lifted it finished in 141 s (2026-12-29)
 const _BATCH_WATCHDOG_MS = 45_000;
 
 /**
@@ -3613,7 +3617,7 @@ function _postToWorkerForBatch(msg, transfer, onProgress, { signal, onScan, time
     // Time in a background tab doesn't count (startWatchdog).
     function arm() {
       if (watchdog) watchdog.reset();
-      else watchdog = startWatchdog(() => settle(new Error(t(timeoutKey))), _BATCH_WATCHDOG_MS);
+      else watchdog = startWatchdog(() => settle(new Error(t(timeoutKey))), _BATCH_WATCHDOG_MS * deviceSlowness());
     }
 
     worker.onmessage = ({ data }) => {
