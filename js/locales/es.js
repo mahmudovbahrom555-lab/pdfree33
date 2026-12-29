@@ -77,6 +77,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ Procesando...',
+  btn_eta_min:      '≈ {m} min restantes',
+  btn_eta_lt1:      '< 1 min restante',
   drop_mobile_hint: 'Abre la app de Archivos y selecciona un PDF — no Fotos o Cámara',
   drop_mobile_hint_photos: "Los PDF están en la app Archivos y las fotos en tu galería: aquí sirven ambos",
   drop_batch_hint:  'Selecciona varios archivos para procesarlos todos a la vez — recibirás un ZIP con los resultados.',

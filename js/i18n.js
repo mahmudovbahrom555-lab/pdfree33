@@ -52,6 +52,8 @@ export const EN = {
 
   // ── ui.js ──────────────────────────────────────────────────────
   btn_processing:   '⏳ Processing...',
+  btn_eta_min:      '≈ {m} min left',
+  btn_eta_lt1:      '< 1 min left',
   drop_mobile_hint: 'Open your Files app and select a PDF — not Photos or Camera',
   drop_mobile_hint_photos: "PDFs are in your Files app, photos in your gallery — both work here",
   drop_batch_hint:  'Select multiple files to process them all at once — you\'ll get a ZIP with the results.',

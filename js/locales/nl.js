@@ -77,6 +77,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ Verwerken...',
+  btn_eta_min:      '≈ {m} min te gaan',
+  btn_eta_lt1:      '< 1 min te gaan',
   drop_mobile_hint: 'Open de Bestanden-app en selecteer een PDF — niet Foto\'s of Camera',
   drop_mobile_hint_photos: "Pdf's staan in de app Bestanden, foto's in uw galerij — hier werken ze allebei",
   drop_batch_hint:  'Selecteer meerdere bestanden om ze allemaal tegelijk te verwerken — je krijgt een ZIP met de resultaten.',

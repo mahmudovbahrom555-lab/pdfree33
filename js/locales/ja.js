@@ -80,6 +80,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ 処理中...',
+  btn_eta_min:      '残り約 {m} 分',
+  btn_eta_lt1:      '残り 1 分未満',
   drop_mobile_hint: '「ファイル」アプリを開いてPDFを選択してください — 「写真」や「カメラ」は不可',
   drop_mobile_hint_photos: "PDF は「ファイル」アプリ、写真はアルバムにあります。どちらも使えます",
   drop_batch_hint:  '複数のファイルを選択すると、まとめて処理できます — 結果はZIPでダウンロードされます。',
