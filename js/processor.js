@@ -9005,7 +9005,10 @@ function _handleError(tool, message, errorType = null) {
     // load: 公司章程….pdf (CORRUPT)" — shown raw, in English, with no repair, to a
     // Chinese user (feedback, MERGE-C308, 2026-12-29); an encrypted one is read
     // as restricted above.
-    /unknown compression method|incorrect header check|invalid header in flate stream|invalid (?:stored )?block|invalid distance|bad encoding in flate stream|catalog\.pages\b.*is not a function|kids object is not an array|failed to parse pdf document|invalid pdf structure|all files failed to load: .*\((?:corrupt|unknown)\)/i.test(message || '')
+    // + the rest of pdf-lib's parse errors: 'Failed to parse number (line:56946
+    // col:3 …): ""' came 13 times from one Split user in two days, raw and with
+    // no repair (2026-12-28); a qpdf repair rebuilds such a file.
+    /unknown compression method|incorrect header check|invalid header in flate stream|invalid (?:stored )?block|invalid distance|bad encoding in flate stream|catalog\.pages\b.*is not a function|kids object is not an array|failed to parse pdf document|invalid pdf structure|all files failed to load: .*\((?:corrupt|unknown)\)|failed to parse (?:number|pdf object|pdf stream|pdf literal string)|expected next byte to be|parser stalled|did not find expected keyword|missing catalog|due to corrupt page tree/i.test(message || '')
   ) {
     friendly   = t('err_encrypted_pdf');
     errorType  = 'pdf_damaged';

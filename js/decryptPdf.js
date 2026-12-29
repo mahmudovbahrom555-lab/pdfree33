@@ -249,6 +249,18 @@ export async function decryptOwnerOnly(bytes) {
 }
 
 /**
+ * Rewrites a PDF with qpdf, which rebuilds a broken cross-reference table on
+ * the way — for the repair (repairPdf.js) of a file pdf-lib can't parse at all.
+ * An encrypted file with no open password comes out decrypted too.
+ *
+ * @param {Uint8Array} bytes - Raw PDF bytes
+ * @returns {Promise<Uint8Array|null>} the rewritten bytes; null if it needs a password
+ */
+export async function rebuildPdf(bytes) {
+  return _qpdfRun(bytes, ['--password=']);
+}
+
+/**
  * Decrypts a PDF using a real, user-supplied open password — for the
  * Unlock PDF tool. Unlike decryptOwnerOnly(), a null result here typically
  * means the password was simply wrong, not that decryption is impossible.
