@@ -184,7 +184,7 @@ export function detectTables(lines, { debug = false, keepRepeatedRows = false } 
         const target = last.items.reduce((best, it) =>
           Math.abs(_anchor(it) - _anchor(wrapItem)) < Math.abs(_anchor(best) - _anchor(wrapItem)) ? it : best, last.items[0]);
         effectiveLines[effectiveLines.length - 1] = {
-          ...last, items: last.items.map(it => (it === target ? { ...it, str: `${it.str} ${wrapItem.str}` } : it)),
+          ...last, items: last.items.map(it => (it === target ? { ...it, str: _joinWrapped(it.str, wrapItem.str) } : it)),
         };
         rowLines[rowLines.length - 1].push(j);
         lastY = next.y;

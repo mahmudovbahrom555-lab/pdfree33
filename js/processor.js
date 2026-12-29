@@ -45,7 +45,7 @@ import { _p2mdExtractText, _p2mdRender, _detectPageImages, browserCanvasFactory 
 import { _p2wBuildPageData, uprightMatrix, uprightBox } from './pdf2readCore.js';
 import { taggedHeadingLevel } from './pdf2wordHeadings.js';
 import { createOcrLayer } from './pdf2wordOcr.js';
-import { createActualTextReader } from './pdfActualText.js';
+import { createActualTextReader, hanActualTextReplacements } from './pdfActualText.js';
 import { createDigitFixReader, loadDigitTemplates } from './pdfDigitFix.js';
 import { tableGridsFromOperators, lineInGrid, gridRowsOfLines, gridHoldsTable } from './pdf2wordBorders.js';
 import { cjkJoin } from './cjkText.js';
@@ -4376,6 +4376,7 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
   const firstPage = area?.page ?? 1;
   const lastPage = area?.page ?? pdfDoc.numPages;
   const totalPages = lastPage - firstPage + 1;
+  const readActualText = createActualTextReader(pdfDoc);
 
   // Checked at the TOP of each iteration (not the bottom, unlike
   // _p2wBuildPageData's identical idiom) because this loop has an early
@@ -4398,7 +4399,7 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
 
     const page    = await pdfDoc.getPage(p);
     throwIfAborted(signal);
-    const content = await page.getTextContent({ normalizeWhitespace: false });
+    const content = await page.getTextContent({ normalizeWhitespace: false, includeMarkedContent: true });
     throwIfAborted(signal);
     const pageText = content.items.filter(item => 'str' in item && item.str.split('\u0000').join('').trim());
     const textItems = area
@@ -4406,6 +4407,10 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
       : pageText;
     if (area && !textItems.length) throw new Error(t('p2e_area_empty'));
     if (!textItems.length) { skippedPages.push(p); page.cleanup?.(); continue; }
+    const hanText = content.items.some(item => item.type === 'beginMarkedContentProps') &&
+      textItems.some(item => /\p{Script=Han}/u.test(item.str))
+      ? hanActualTextReplacements(content.items, await readActualText(p)) : null;
+    throwIfAborted(signal);
 
     // One operator list both resolves the fonts and supplies the table rules.
     const operators = await page.getOperatorList().catch(() => null);
@@ -4452,12 +4457,13 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
     const items = textItems      .map((item, seq) => {
         const fam = (content.styles[item.fontName]?.fontFamily || '').toLowerCase();
         const [,,,, x, y] = item.transform;
+        const str = hanText?.get(item) ?? item.str;
         return {
           color: paint.colors[sourceIndex?.get(item) ?? seq],
           fontFace: /mono/i.test(fam) ? 'Courier New' : /serif/i.test(fam) && !/sans/i.test(fam) ? 'Times New Roman' : 'Arial',
           italic: /italic|oblique/i.test((() => { try { return page.commonObjs.get(item.fontName)?.name || fam; } catch { return fam; } })()),
           seq,      // content-stream order — see reorderVisualRtlLine
-          str: toUnifiedIdeographs((item.dir === 'rtl' && rtlVisual) ? _visualRTLToLogical(item.str) : item.str).split(' ').join(''),
+          str: toUnifiedIdeographs((item.dir === 'rtl' && rtlVisual) ? _visualRTLToLogical(str) : str).split(' ').join(''),
           x: upright ? upright[0] * x + upright[2] * y + upright[4] : x,
           y: upright ? upright[1] * x + upright[3] * y + upright[5] : y,
           width: (item.width || 0) * k,
