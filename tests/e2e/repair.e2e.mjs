@@ -149,6 +149,23 @@ try {
     await ctx.close();
   });
 
+  // A report sent from an automated browser — an AI agent's among them —
+  // says so (owner, 2026-12-30: agents that hit a problem can tell us).
+  await test('a feedback report from an automated browser is marked automated', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    let sent = null;
+    await page.route('**/api/feedback', r => { sent = JSON.parse(r.request().postData() || '{}'); return r.fulfill({ status: 200, body: 'OK' }); });
+    await page.goto(BASE_URL + '/merge-pdf/', { waitUntil: 'load' });
+    await page.evaluate(async () => (await import('/js/feedback.js')).openFeedback('bug', { tool: 'merge' }));
+    await page.fill('#fbModalText', 'Merged file lost its last page (a test report).');
+    await page.click('#fbModalSend');
+    for (let i = 0; i < 20 && !sent; i++) await page.waitForTimeout(250);
+    await ctx.close();
+    if (!sent) throw new Error('no report sent');
+    if (sent.automated !== 'yes' || sent.tool !== 'merge') throw new Error(JSON.stringify({ automated: sent.automated, tool: sent.tool }));
+  });
+
   // Merge (feedback 2026-12-29, zh): none of the files would load → the raw
   // "All files failed to load: … (CORRUPT)" with no repair. Now the damaged-file
   // message and its repair button; repairing gives the merged PDF.
