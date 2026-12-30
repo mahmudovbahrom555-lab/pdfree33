@@ -1413,6 +1413,9 @@ async function handleAssemble(pages, pageSizes) {
     // the same bytes out (2026-12-27; a phone ran out of memory here)
     await img.embed();
     p.bytes = null;
+    // page by page, so the time left on the button follows the assembly: it
+    // said "< 1 min left" through minutes of it on a phone (2026-12-30)
+    progress(90 + Math.round(((i + 1) / sorted.length) * 7), 'Assembling PDF…');
   }
 
   progress(97, 'Saving…');
