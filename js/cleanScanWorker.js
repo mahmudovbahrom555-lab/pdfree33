@@ -1094,30 +1094,50 @@ function _thinStrokeDirection(data, w, x, y, value, median) {
   return 0;
 }
 
+// The middle of 9 values (a pixel and its 8 neighbours, RGBA rows starting at
+// r0/r1/r2) by a fixed 19-exchange network — the same value a full sort
+// gives, without one: the interior of the median filter, 16 % of the
+// worker's time on an 81 MB scan (2026-12-30).
+function _median9(d, r0, r1, r2) {
+  let p0 = d[r0], p1 = d[r0 + 4], p2 = d[r0 + 8], p3 = d[r1], p4 = d[r1 + 4], p5 = d[r1 + 8], p6 = d[r2], p7 = d[r2 + 4], p8 = d[r2 + 8], t;
+  if (p1 > p2) { t = p1; p1 = p2; p2 = t; } if (p4 > p5) { t = p4; p4 = p5; p5 = t; } if (p7 > p8) { t = p7; p7 = p8; p8 = t; }
+  if (p0 > p1) { t = p0; p0 = p1; p1 = t; } if (p3 > p4) { t = p3; p3 = p4; p4 = t; } if (p6 > p7) { t = p6; p6 = p7; p7 = t; }
+  if (p1 > p2) { t = p1; p1 = p2; p2 = t; } if (p4 > p5) { t = p4; p4 = p5; p5 = t; } if (p7 > p8) { t = p7; p7 = p8; p8 = t; }
+  if (p0 > p3) p3 = p0; if (p5 > p8) p5 = p8; if (p4 > p7) { t = p4; p4 = p7; p7 = t; }
+  if (p3 > p6) p6 = p3; if (p1 > p4) p4 = p1; if (p2 > p5) p2 = p5;
+  if (p4 > p7) p4 = p7; if (p4 > p2) { t = p4; p4 = p2; p2 = t; } if (p6 > p4) p4 = p6;
+  return p4 > p2 ? p2 : p4;
+}
+
 function _medianFilterGray(data, w, h, preserveStrokes = false, faintInk) {
   const out = new Uint8ClampedArray(w * h);
   const win = new Uint8Array(9);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      let n = 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= h) continue;
-        const rowBase = ny * w;
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx;
-          if (nx < 0 || nx >= w) continue;
-          win[n++] = data[(rowBase + nx) * 4];
-        }
-      }
-      for (let a = 1; a < n; a++) {
-        const key = win[a];
-        let b = a - 1;
-        while (b >= 0 && win[b] > key) { win[b + 1] = win[b]; b--; }
-        win[b + 1] = key;
-      }
       const pixel = y * w + x;
-      const median = win[n >> 1];
+      let median;
+      if (x > 0 && x < w - 1 && y > 0 && y < h - 1) {
+        median = _median9(data, (pixel - w - 1) * 4, (pixel - 1) * 4, (pixel + w - 1) * 4);
+      } else {
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= h) continue;
+          const rowBase = ny * w;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= w) continue;
+            win[n++] = data[(rowBase + nx) * 4];
+          }
+        }
+        for (let a = 1; a < n; a++) {
+          const key = win[a];
+          let b = a - 1;
+          while (b >= 0 && win[b] > key) { win[b + 1] = win[b]; b--; }
+          win[b + 1] = key;
+        }
+        median = win[n >> 1];
+      }
       const value = data[pixel * 4];
       const inside = x >= 2 && x < w - 2 && y >= 2 && y < h - 2;
       const contrast = median - value;
@@ -1162,24 +1182,36 @@ function _applyMedianFilter(grayCanvas, preserveStrokes, recoverFaintInk = false
 // sharpen text-stroke edges, not undo the large-radius background-
 // illumination blur above); amount=2 matches what Linear Light's ×2 term
 // actually contributes.
+// Each pixel's window sum comes from running sums — a row's sliding sums,
+// then a column of them — not from re-adding all (2r+1)² values: the same
+// integers summed, the same count, so the very same value (tested against
+// the window-by-window version, tests/cleanScanWorker.integration.test.js).
+// 19 % of the worker's time on an 81 MB scan, 2026-12-30.
 function _boxBlurGray(data, w, h, radius) {
   const out = new Float32Array(w * h);
+  const rows = new Int32Array(w * h);   // per pixel: the sum of its row's window
+  const rowCount = new Int32Array(w);   // and how many pixels that window holds
+  for (let x = 0; x < w; x++) rowCount[x] = Math.min(w - 1, x + radius) - Math.max(0, x - radius) + 1;
   for (let y = 0; y < h; y++) {
+    const base = y * w;
+    let sum = 0;
+    for (let x = 0; x <= Math.min(w - 1, radius); x++) sum += data[(base + x) * 4];
     for (let x = 0; x < w; x++) {
-      let sum = 0, count = 0;
-      for (let dy = -radius; dy <= radius; dy++) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= h) continue;
-        const rowBase = ny * w;
-        for (let dx = -radius; dx <= radius; dx++) {
-          const nx = x + dx;
-          if (nx < 0 || nx >= w) continue;
-          sum += data[(rowBase + nx) * 4];
-          count++;
-        }
-      }
-      out[y * w + x] = sum / count;
+      rows[base + x] = sum;
+      const add = x + radius + 1, drop = x - radius;
+      if (add < w) sum += data[(base + add) * 4];
+      if (drop >= 0) sum -= data[(base + drop) * 4];
     }
+  }
+  const col = new Int32Array(w);
+  for (let y = 0; y <= Math.min(h - 1, radius); y++) for (let x = 0; x < w; x++) col[x] += rows[y * w + x];
+  for (let y = 0; y < h; y++) {
+    const rowsIn = Math.min(h - 1, y + radius) - Math.max(0, y - radius) + 1;
+    const base = y * w;
+    for (let x = 0; x < w; x++) out[base + x] = col[x] / (rowsIn * rowCount[x]);
+    const add = y + radius + 1, drop = y - radius;
+    if (add < h) for (let x = 0, a = add * w; x < w; x++) col[x] += rows[a + x];
+    if (drop >= 0) for (let x = 0, d = drop * w; x < w; x++) col[x] -= rows[d + x];
   }
   return out;
 }

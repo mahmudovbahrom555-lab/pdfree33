@@ -1797,12 +1797,13 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
     let minDpi = Infinity;
     let maxDpi = 0;
 
-    // Sequential, one page fully round-tripped (render → worker → response)
-    // before starting the next — deliberately not parallel, see comment above.
-    for (let i = 1; i <= pageCount; i++) {
+    // One page cleaned at a time (see comment above); the next page is drawn
+    // on this thread while the worker cleans the current one — they took
+    // turns: on a phone 194 s of drawing waited on 555 s of cleaning for an
+    // 81 MB scan (2026-12-30). The same bitmaps either way.
+    const drawPage = async i => {
       const page = await pdfDoc.getPage(i);
       const vp1  = page.getViewport({ scale: 1 }); // unscaled viewport = page size in points
-      pageSizes.push({ width: vp1.width, height: vp1.height });
 
       // "The ImageBitmap could not be allocated" (a real report, CLEANSCAN-
       // B536): a large page at scale 2–3 is a canvas of tens of megapixels,
@@ -1832,6 +1833,14 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
       try { bitmap = await renderPage(fit); }
       catch { bitmap = await renderPage(fit / 2); }
       page.cleanup?.();
+      return { bitmap, vp1 };
+    };
+    let next = drawPage(1);
+    for (let i = 1; i <= pageCount; i++) {
+      const { bitmap, vp1 } = await next;
+      pageSizes.push({ width: vp1.width, height: vp1.height });
+      next = i < pageCount ? drawPage(i + 1) : null;
+      next?.catch(() => {});   // a failed draw is thrown where it is awaited, next turn
 
       const result = await _cleanScanWorkerRequest(
         worker,
