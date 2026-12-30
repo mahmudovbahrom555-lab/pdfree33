@@ -18,7 +18,7 @@
 //  Run: node tests/analyticsEvent.test.js
 // ============================================================
 
-import { _classifyUserAgent, _classifyPlatform, _classifyAgent, _isVerifiedBot, _dataPointFromEvent } from '../src/index.js';
+import { _classifyUserAgent, _classifyPlatform, _classifyAgent, _isVerifiedBot, _dataPointFromEvent, _classifyVisit } from '../src/index.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -166,6 +166,30 @@ test('Tool Leave: the progress and the seconds are numbers — double1 and doubl
 // its requests with Signature-Agent: "https://chatgpt.com"; Cloudflare names
 // verified bots. Only when one is named does an event carry x_agent, so
 // every other event keeps its blobs exactly as before.
+test('a person: the event keeps its name; nothing automated is marked', () => {
+  const props = { tool: 'merge', x_src: 'direct' };
+  expect(_classifyVisit('Tool Open', props, null, undefined, 'China Telecom')).toBe('Tool Open');
+  expect(JSON.stringify(props)).toBe(JSON.stringify({ tool: 'merge', x_src: 'direct' }));
+});
+test('automated visits are counted apart, under "Automated …" — webdriver, a verified bot, an agent', () => {
+  const wd = { tool: 'merge', x_webdriver: 'yes' };
+  expect(_classifyVisit('Tool Open', wd, null, undefined, '')).toBe('Automated Tool Open');
+  expect(wd.x_kind).toBe('webdriver'); expect(wd.x_webdriver).toBe(undefined);
+  const bot = { tool: 'merge' };
+  expect(_classifyVisit('Tool Open', bot, null, 'Search Engine Crawler', '')).toBe('Automated Tool Open');
+  expect(bot.x_kind).toBe('bot'); expect(bot.x_agent).toBe('bot:Search Engine Crawler');
+  const ag = { tool: 'merge', x_webdriver: 'yes' };
+  expect(_classifyVisit('Tool Success', ag, '"https://chatgpt.com"', undefined, '')).toBe('Automated Tool Success');
+  expect(ag.x_kind).toBe('agent'); expect(ag.x_agent).toBe('chatgpt.com');
+});
+test('a hosting network is a mark on a person\'s event, not "automated"; client-sent marks are thrown away', () => {
+  const p = { tool: 'split', x_kind: 'fake', x_agent: 'fake', x_net: 'fake' };
+  expect(_classifyVisit('Tool Open', p, null, undefined, 'Alibaba US Technology Co., Ltd.')).toBe('Tool Open');
+  expect(p.x_net).toBe('hosting'); expect(p.x_kind).toBe(undefined); expect(p.x_agent).toBe(undefined);
+  const q = { tool: 'split' };
+  _classifyVisit('Tool Open', q, null, undefined, 'Deutsche Telekom AG');
+  expect(q.x_net).toBe(undefined);
+});
 test('Signature-Agent "https://chatgpt.com" (quotes and all) → chatgpt.com', () => {
   expect(_classifyAgent('"https://chatgpt.com"', undefined)).toBe('chatgpt.com');
 });
