@@ -111,6 +111,9 @@ if (typeof globalThis.window?.addEventListener === 'function') {   // none in No
       _track('Tool Leave', { tool, x_pct: _progressPct(), x_after_s: _roundDuration(performance.now() - _timers[tool]) });
     }
     unmarkRun();   // left by the person, not cut short by the browser
+    if (_lastTool && !_fileAdded && !Object.keys(_timers).length) {
+      _track('Left Without File', { tool: _lastTool, x_open: _openBand(performance.now() - _openedAt), x_drop_seen: _dropSeen ? 'yes' : 'no', x_tools: String(_toolsOpened) });
+    }
   });
   window.addEventListener('pageshow', e => { const tool = Object.keys(_timers)[0]; if (e.persisted && tool) markRun(tool); });
 }
@@ -133,7 +136,39 @@ function _visitSource() {
 }
 export function trackToolOpen(tool) {
   _lastTool = tool;
+  if (!_openedAt) _openedAt = performance.now();
+  _toolsOpened++;
   _track('Tool Open', { tool, x_src: _visitSource() });
+}
+
+// Left Without File (2026-12-30): half of the sessions that opened a tool
+// added no file anywhere, and 93 % of those never opened the file picker —
+// whether they went in 3 s (not the page they wanted) or after a minute
+// (read it, unsure) isn't known. When the page goes with a tool opened, no
+// file added and nothing running: how long it was open (a band), whether the
+// file area was ever on screen, how many tools were opened — nothing else
+// (privacy page: "the page was left without adding a file").
+let _openedAt = 0, _toolsOpened = 0, _fileAdded = false, _dropSeen = false;
+function _openBand(ms) {
+  const s = ms / 1000;
+  return s < 5 ? '<5s' : s < 15 ? '5-15s' : s < 30 ? '15-30s' : s < 60 ? '30-60s' : s < 180 ? '1-3min' : '>3min';
+}
+if (typeof document !== 'undefined') {
+  // a file chosen or dropped anywhere: tools with their own pickers (Read,
+  // PDF translation) don't go through trackFileAdded
+  document.addEventListener('change', e => { if (e.target?.type === 'file' && e.target.files?.length) _fileAdded = true; }, true);
+  document.addEventListener('drop', e => { if (e.dataTransfer?.files?.length) _fileAdded = true; }, true);
+}
+if (typeof document !== 'undefined' && typeof IntersectionObserver === 'function') {
+  const watch = () => {
+    const zones = ['dropZone', 'heroDropZone'].map(id => document.getElementById(id)).filter(Boolean);
+    if (!zones.length) return;
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting && e.target.offsetHeight)) { _dropSeen = true; io.disconnect(); }
+    });
+    zones.forEach(z => io.observe(z));
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch, { once: true }); else watch();
 }
 
 /** Call when a tool starts processing — inputSize: bytes of the files it was given.
@@ -240,6 +275,7 @@ export function trackToolCancel(tool) {
 // Before it, only adds that left exactly one file in the list were counted —
 // compare File Added only within one definition.
 export function trackFileAdded(tool, fileSize = 0) {
+  _fileAdded = true;
   _track('File Added', { tool, size: _sizeBucket(fileSize), def: 2 });
 }
 
