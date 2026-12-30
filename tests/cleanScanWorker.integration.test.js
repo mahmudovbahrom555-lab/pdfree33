@@ -28,8 +28,8 @@ const workerSrc = readFileSync(join(__dir, '../js/cleanScanWorker.js'), 'utf8')
   .replace(/self\.onmessage\s*=[\s\S]*?^};/m, '');
 
 const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-const workerModule = new AsyncFunction(workerSrc + '\nreturn { _buildIntegralImage, _windowStats, _darkRegionMask, _medianFilterGray, _faintInkLayer, _recoverFaintInk, _selectFaintInkTiles };');
-const { _buildIntegralImage, _windowStats, _darkRegionMask, _medianFilterGray, _faintInkLayer, _recoverFaintInk, _selectFaintInkTiles } = await workerModule();
+const workerModule = new AsyncFunction(workerSrc + '\nreturn { _buildIntegralImage, _windowStats, _darkRegionMask, _medianFilterGray, _faintInkLayer, _recoverFaintInk, _selectFaintInkTiles, _boxBlurGray };');
+const { _buildIntegralImage, _windowStats, _darkRegionMask, _medianFilterGray, _faintInkLayer, _recoverFaintInk, _selectFaintInkTiles, _boxBlurGray } = await workerModule();
 
 // ── Test runner ───────────────────────────────────────────────
 
@@ -239,6 +239,43 @@ test('a dark area with light letters AND a photograph (patches of grey): left as
     const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = g;
   }
   expect(_darkRegionMask(d, w, h)).toBe(null);
+});
+
+// ── Faster blur and median: the very same values (2026-12-30) ──────────
+// The window-by-window versions they replaced, kept here as the reference.
+function refBoxBlur(data, w, h, radius) {
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let sum = 0, count = 0;
+    for (let dy = -radius; dy <= radius; dy++) { const ny = y + dy; if (ny < 0 || ny >= h) continue;
+      for (let dx = -radius; dx <= radius; dx++) { const nx = x + dx; if (nx < 0 || nx >= w) continue; sum += data[(ny * w + nx) * 4]; count++; } }
+    out[y * w + x] = sum / count;
+  }
+  return out;
+}
+function refMedian(data, w, h) {   // plain median (preserveStrokes off), every pixel
+  const out = new Uint8ClampedArray(w * h); const win = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    win.length = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && nx < w && ny >= 0 && ny < h) win.push(data[(ny * w + nx) * 4]); }
+    win.sort((a, b) => a - b); out[y * w + x] = win[win.length >> 1];
+  }
+  return out;
+}
+let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+function rgba(w, h, levels) { const d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = Math.floor(rnd() * levels) * Math.floor(256 / levels); return d; }
+const SIZES = [[1, 1], [2, 3], [3, 2], [5, 1], [1, 7], [4, 4], [9, 6], [37, 23], [128, 64]];
+test('box blur: the very same Float32 values as the window-by-window sum, every size and radius', () => {
+  for (const [w, h] of SIZES) for (const r of [1, 2, 3, 8]) for (const levels of [2, 7, 256]) {
+    const d = rgba(w, h, levels), a = refBoxBlur(d, w, h, r), b = _boxBlurGray(d, w, h, r);
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) throw new Error(`${w}x${h} r${r} levels${levels} pixel ${i}: ${a[i]} vs ${b[i]}`);
+  }
+});
+test('median: the very same value as a full sort of the 3×3 window, every size (ties included)', () => {
+  for (const [w, h] of SIZES) for (const levels of [2, 3, 256]) for (let k = 0; k < 4; k++) {
+    const d = rgba(w, h, levels), a = refMedian(d, w, h), b = _medianFilterGray(d, w, h, false);
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) throw new Error(`${w}x${h} levels${levels} pixel ${i}: ${a[i]} vs ${b[i]}`);
+  }
 });
 
 console.log('\n' + '─'.repeat(50));
