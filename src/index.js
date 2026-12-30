@@ -639,6 +639,31 @@ export function _isVerifiedBot(signatureAgent, verifiedBotCategory) {
   return !String(signatureAgent || '').trim() && !!verifiedBotCategory && !_AI_BOT_CATEGORY_RE.test(String(verifiedBotCategory));
 }
 
+// Automated visits are counted apart, not dropped (owner, 2026-12-30: "don't
+// remove them, count them separately" — AI agents doing tasks on the site are
+// a channel to watch). Their event names get "Automated " in front, so every
+// saved query and report keeps reading people only, as before; x_kind says
+// what it was: an agent (signed, or Cloudflare's AI categories), a verified
+// bot (a crawler, a scanner — x_agent its category), or an automated browser
+// no one signed (webdriver — test runs among them). A hosting provider's
+// network is a mark only (x_net=hosting), not "automated": people use VPNs
+// there too — but 99 % of the no-referrer visits from SG / os=other added no
+// file (2026-12-24..30). Only the category is kept, never the network's name.
+// Mutates props (x_agent / x_kind / x_net, never client-supplied); returns the
+// name to record the event under.
+const _HOSTING_RE = /\b(amazon|aws|digitalocean|hetzner|ovh|alibaba|aliyun|tencent cloud|linode|akamai connected cloud|oracle (?:corporation|cloud)|vultr|choopa|contabo|leaseweb|scaleway|m247|datacamp|microsoft azure|google cloud)\b/i;
+export function _classifyVisit(eventName, props, signatureAgent, verifiedBotCategory, asOrganization) {
+  const agent = _classifyAgent(signatureAgent, verifiedBotCategory);
+  const bot = !agent && _isVerifiedBot(signatureAgent, verifiedBotCategory);
+  const kind = agent ? 'agent' : bot ? 'bot' : props.x_webdriver === 'yes' ? 'webdriver' : '';
+  delete props.x_webdriver; delete props.x_agent; delete props.x_kind; delete props.x_net;
+  if (kind) props.x_kind = kind;
+  if (agent) props.x_agent = agent;
+  else if (bot) props.x_agent = `bot:${String(verifiedBotCategory).slice(0, 60)}`;
+  if (_HOSTING_RE.test(String(asOrganization || ''))) props.x_net = 'hosting';
+  return kind ? `Automated ${eventName}` : eventName;
+}
+
 export function _dataPointFromEvent(eventName, props) {
   const { locale = '', tool = '', session = '', ...rest } = props;
   const blobs = [String(locale).slice(0, 100), String(tool).slice(0, 100), String(session).slice(0, 100)];
@@ -743,17 +768,7 @@ async function handleAnalytics(request, env) {
   const { os, app } = _classifyPlatform(request.headers.get('User-Agent'));
   props.os  = os;
   props.app = app;
-  // only when an agent is named; x_ keeps it after every blob above
-  if (_isVerifiedBot(request.headers.get('Signature-Agent'), request.cf?.verifiedBotCategory)) {
-    return new Response('OK', { status: 200 });
-  }
-  const agent = _classifyAgent(request.headers.get('Signature-Agent'), request.cf?.verifiedBotCategory);
-  // an automated browser no agent signed is a test run or a bot: not counted
-  const automated = props.x_webdriver === 'yes';
-  delete props.x_webdriver;
-  if (automated && !agent) return new Response('OK', { status: 200 });
-  if (agent) props.x_agent = agent;
-  else delete props.x_agent;   // never client-supplied
+  const recordAs = _classifyVisit(eventName, props, request.headers.get('Signature-Agent'), request.cf?.verifiedBotCategory, request.cf?.asOrganization);
 
   if (!env.ANALYTICS) {
     console.log(`[analytics] ANALYTICS binding missing, event=${eventName} — dropped`);
@@ -761,7 +776,7 @@ async function handleAnalytics(request, env) {
   }
 
   try {
-    env.ANALYTICS.writeDataPoint(_dataPointFromEvent(eventName, props));
+    env.ANALYTICS.writeDataPoint(_dataPointFromEvent(recordAs, props));
   } catch (err) {
     // Never let analytics break the app — same posture as the client's own
     // _track() try/catch.

@@ -61,17 +61,13 @@ function _track(eventName, props = {}) {
     if (typeof window === 'undefined') return;
     // Automated browsers (Playwright/Puppeteer/Selenium set navigator.webdriver)
     // are not users: the corpus gate and e2e runs against production added
-    // ~300 fake Merge "Tool Success" events in one week (2026-10-01 cross-sell
-    // re-check), and automated bots would skew the numbers the same way. A test
-    // that must see a real event can override the flag in an init script:
-    // Object.defineProperty(navigator, 'webdriver', { get: () => false }).
-    // An AI agent's cloud browser may be automated too (2026-11-24): Tool Open
-    // and Tool Success still go out, marked, and the server keeps them only
-    // when the request is signed by an agent (src/index.js _classifyAgent).
-    if (navigator.webdriver) {
-      if (eventName !== 'Tool Open' && eventName !== 'Tool Success') return;
-      props = { ...props, x_webdriver: 'yes' };
-    }
+    // ~300 fake Merge "Tool Success" events in one week (2026-10-01). They are
+    // marked, and the server counts them apart under "Automated …" names
+    // (src/index.js _classifyVisit) — AI agents' cloud browsers among them, a
+    // channel to watch (owner, 2026-12-30). A test that must see a person's
+    // event overrides the flag: Object.defineProperty(navigator, 'webdriver',
+    // { get: () => false }).
+    if (navigator.webdriver) props = { ...props, x_webdriver: 'yes' };
     // locale/session first — no caller ever passes these explicitly, but
     // this keeps the merge order intentional rather than accidental.
     const fullProps = { locale: getLang(), session: _sessionId, ...props };
