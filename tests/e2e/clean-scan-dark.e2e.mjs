@@ -332,6 +332,39 @@ try {
     }
   }
 
+  // Start comes on before the scan-or-digital check, which only adds a
+  // warning (a phone took about a minute to it, 2026-12-30) — pressed at
+  // once it still gives every page; and the assembly moves the progress page
+  // by page (it jumped 90 → 97, the button saying "< 1 min left" for minutes).
+  await test('a 12-page scan, Start pressed the moment it is on: 12 pages out; the assembly moves the bar page by page', async () => {
+    const doc = await PDFDocument.create();
+    const img = await doc.embedJpg(fs.readFileSync(path.join(FIX, '..', 'photo-page.jpg')));
+    for (let k = 0; k < 12; k++) doc.addPage([595, 842]).drawImage(img, { x: 0, y: 0, width: 595, height: 842 });
+    const file = path.join(TMP, 'twelve-scans.pdf');
+    fs.writeFileSync(file, await doc.save());
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    try {
+      const page = await ctx.newPage();
+      await page.addInitScript(() => {
+        const o = URL.createObjectURL.bind(URL); URL.createObjectURL = x => { if (x instanceof Blob && /pdf/.test(x.type)) window.__out = x; return o(x); };
+        window.__fills = new Set();
+        new MutationObserver(() => { const w = parseFloat(document.getElementById('progressFill')?.style.width); if (w >= 90 && w < 100) window.__fills.add(w); })
+          .observe(document, { attributes: true, subtree: true, attributeFilter: ['style'] });
+      });
+      await page.goto(BASE_URL + '/clean-scan/', { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', file);
+      await page.waitForFunction(() => !document.getElementById('mergeBtn').disabled, null, { timeout: 30000, polling: 50 });
+      await page.click('#mergeBtn');
+      await page.waitForFunction(() => window.__out, null, { timeout: 120000 });
+      const bytes = Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(await window.__out.arrayBuffer()))));
+      const n = (await PDFDocument.load(bytes)).getPageCount();
+      if (n !== 12) throw new Error(`${n} pages`);
+      const fills = await page.evaluate(() => [...window.__fills].sort((a, b) => a - b));
+      if (fills.length < 4) throw new Error(`assembly progress values: ${fills.join(', ')}`);
+      console.log(`      assembly progress: ${fills.join(', ')}`);
+    } finally { await ctx.close(); }
+  });
+
   if (process.env.CLEANSCAN_CORPUS) {
     const PROD = process.env.PDFREE_PROD_URL || 'https://pdfree.io';
     const pages = JSON.parse(fs.readFileSync(path.join(FIX, 'corpus-pages.json'), 'utf8'));
