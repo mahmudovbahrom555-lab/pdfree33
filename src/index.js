@@ -317,6 +317,14 @@ export function _sheetSafe(value) {
   return /^[=+\-@]/.test(value) ? `'${value}` : value;
 }
 
+// A report from an AI agent or another automated browser is marked so in the
+// heading (owner, 2026-12-30: agents that hit a problem in a tool can tell us,
+// and help improve it) — the signer's name when the request is signed.
+export function _feedbackHeading(type, tool, agent, automated) {
+  const head = `${_TYPE_LABEL[type] || type} — ${tool}`;
+  return agent ? `🤖 Agent (${agent}) · ${head}` : automated ? `🤖 Automated browser · ${head}` : head;
+}
+
 function _looksLikeSpam(text) {
   if (!text) return false;
   const urlCount = (text.match(/https?:\/\//gi) || []).length;
@@ -420,7 +428,7 @@ async function handleFeedback(request, env) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
     console.log(`[feedback] TELEGRAM secrets missing, type=${type} — message dropped`);
   } else {
-    const parts = [`${_TYPE_LABEL[type] || type} — ${tool}`];
+    const parts = [_feedbackHeading(type, tool, _classifyAgent(request.headers.get('Signature-Agent'), request.cf?.verifiedBotCategory), body.automated === 'yes')];
     if (text)    parts.push(text);
     if (message) parts.push(`🔧 ${message}`);
     if (errorId) parts.push(`🆔 ${errorId}`);

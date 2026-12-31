@@ -18,7 +18,7 @@
 //  Run: node tests/analyticsEvent.test.js
 // ============================================================
 
-import { _classifyUserAgent, _classifyPlatform, _classifyAgent, _isVerifiedBot, _dataPointFromEvent, _classifyVisit } from '../src/index.js';
+import { _classifyUserAgent, _classifyPlatform, _classifyAgent, _isVerifiedBot, _dataPointFromEvent, _classifyVisit, _feedbackHeading } from '../src/index.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -189,6 +189,11 @@ test('a hosting network is a mark on a person\'s event, not "automated"; client-
   const q = { tool: 'split' };
   _classifyVisit('Tool Open', q, null, undefined, 'Deutsche Telekom AG');
   expect(q.x_net).toBe(undefined);
+});
+test('a feedback report from an agent or an automated browser says so in its heading; a person\'s does not', () => {
+  expect(_feedbackHeading('error', 'merge', '', false)).toBe('⚠️ Error — merge');
+  expect(_feedbackHeading('error', 'merge', 'chatgpt.com', true)).toBe('🤖 Agent (chatgpt.com) · ⚠️ Error — merge');
+  expect(_feedbackHeading('bug', 'split', '', true)).toBe('🤖 Automated browser · 🐛 Bug — split');
 });
 test('Signature-Agent "https://chatgpt.com" (quotes and all) → chatgpt.com', () => {
   expect(_classifyAgent('"https://chatgpt.com"', undefined)).toBe('chatgpt.com');

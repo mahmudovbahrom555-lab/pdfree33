@@ -270,6 +270,9 @@ async function _sendFeedback(modal) {
         errorId:    _context.errorId,
         screenshot: _screenshotDataUrl,
         url:        location.href,
+        // sent from an automated browser (an AI agent's among them): the
+        // report says so (src/index.js _feedbackHeading)
+        automated:  navigator.webdriver ? 'yes' : undefined,
       }),
     });
   } catch {
