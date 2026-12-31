@@ -1327,6 +1327,29 @@ await test('images worked on at once on 8 cores: the pool workers start, and eve
   expect(many.images.join()).toBe(one.images.join());
 });
 
+// A link sets the compression — for AI agents and shared links (2027-01-01):
+// ?level=maximum&target=500KB picks Maximum and the size to fit, as if chosen
+// by hand; the address drops them, so a reload starts from the defaults.
+await test('a link ?level=maximum&target=500KB: Maximum chosen, the size field set to 500 KB, the address cleaned', async () => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(`${BASE_URL}/compress-pdf/?level=maximum&target=500KB`, { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', cmykFile);
+    await page.waitForSelector('#compressTargetValue', { timeout: 30000 });
+    await page.waitForTimeout(500);
+    const got = await page.evaluate(() => ({
+      preset: document.querySelector('input[name="compressPreset"]:checked')?.value || document.querySelector('.compress-preset.j2p-chip--active')?.dataset.preset,
+      on: document.getElementById('compressTarget')?.classList.contains('compress-target--on'),
+      value: document.getElementById('compressTargetValue')?.value,
+      unit: document.getElementById('compressTarget')?.textContent.match(/\b(KB|MB)\b/)?.[1],
+      search: location.search,
+    }));
+    const kb = got.unit === 'MB' ? Number(got.value) * 1000 : Number(got.value);
+    if (got.preset !== 'high' || !got.on || Math.round(kb) !== 500 || got.search) throw new Error(JSON.stringify(got));
+  } finally { await ctx.close(); }
+});
+
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 

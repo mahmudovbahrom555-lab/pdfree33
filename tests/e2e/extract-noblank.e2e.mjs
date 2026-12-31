@@ -110,6 +110,20 @@ try {
     await page.waitForSelector('.ext-cut-btn');
     return page;
   };
+  // A link picks the mode — for AI agents and shared links (2027-01-01).
+  await test('a link /split-pdf/?mode=parts: "split into parts" chosen (not the default), the address cleaned', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    try {
+      const page = await ctx.newPage();
+      await page.goto(`${BASE_URL}/split-pdf/?mode=parts`, { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', path.join(__dirname, '..', 'fixtures', 'blank', 'mixed.pdf'));
+      await page.waitForSelector('input[name="extMode"]', { state: 'attached', timeout: 30000 });
+      await page.waitForTimeout(800);
+      const got = await page.evaluate(() => ({ mode: document.querySelector('input[name="extMode"]:checked')?.value, search: location.search }));
+      if (got.mode !== 'parts' || got.search) throw new Error(JSON.stringify(got));
+    } finally { await ctx.close(); }
+  });
+
   await test('split by parts: two cuts with the scissors → a ZIP of pages 1-3, 4-7, 8-20', async () => {
     const page = await openParts();
     await page.click('.ext-thumb-card[data-page="3"] .ext-cut-btn');

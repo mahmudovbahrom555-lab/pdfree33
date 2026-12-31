@@ -65,6 +65,19 @@ Please don't paste the document's content or anyone's personal data, and don't s
 
 Reports reach the developers directly and are used to fix the tool.
 
+You can also open a GitHub issue with the same details: https://github.com/mahmudovbahrom555-lab/pdfree33/issues/new?template=agent_report.yml
+
+## For AI agents: links that set a tool's options
+
+Open the tool page with these parameters, then add the file:
+
+- Compress: `https://pdfree.io/compress-pdf/?level=light|standard|maximum|screen`; to fit a size, `?target=500KB` or `?target=2MB` (both together work too).
+- Split: `https://pdfree.io/split-pdf/?mode=separate` (every page its own file), `?mode=parts` (cut into parts), `?mode=single` (chosen pages into one file).
+- Pages per Sheet as a booklet: `https://pdfree.io/pages-per-sheet/?mode=booklet` (add `&rtl=1` for right-to-left binding).
+
+The page reads the parameters once and removes them from the address. When the work is done, the result panel appears with a Download button; if it fails, a message with an error ID appears.
+
+
 ## Notes
 
 - No API. No account system. No server-side storage of any kind.
