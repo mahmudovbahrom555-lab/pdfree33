@@ -4404,6 +4404,7 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
   const tables = [];
   const textRows = [];
   const learnedCuts = [];   // columns cut under a heading, for later pages (_p2eSplitGluedColumns)
+  let carry = null;         // the table the previous page ended with (_p2eContinueColumns)
   const spares = [];        // pages with no table, kept for _p2eJoinStrips
   const skippedPages = [];
   const imagePages = [];
@@ -4537,7 +4538,10 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
         imagePages.push(p);
       }
     } catch { /* unreadable image operators: retain the extracted text */ }
-    const pageResult = _p2eExtractPage(lines, grids, p, pageView, k, learnedCuts);
+    const pageResult = _p2eExtractPage(lines, grids, p, pageView, k, learnedCuts, carry);
+    // the table reaching this page's foot, for the next page to go on with
+    carry = pageResult.tables.filter(t => (t.atBottom || t.clearBelow) && !t.colXs)
+      .sort((a, b) => (a.rowBands?.at(-1)?.[1] ?? Infinity) - (b.rowBands?.at(-1)?.[1] ?? Infinity))[0] ?? null;
     for (const table of pageResult.tables) {
       try { styleExcelTable(table, items, paint); }
       catch { /* keep the extracted table when optional presentation is unreadable */ }
@@ -4917,7 +4921,7 @@ function _p2eHasDataColumns(rows) {
 // names glued onto the previous record). Lines outside every grid still go
 // through detectTables, unchanged — it remains the only option for
 // borderless tables. Anything neither claims becomes a Text-sheet row.
-export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learnedCuts = []) {
+export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learnedCuts = [], carry = null) {
   lines = _p2eMergeWrappedLines(lines, grids);
   const tables = [];
   const contentLines = lines.filter(line => !_p2ePageFurniture(line));
@@ -5048,6 +5052,31 @@ export function _p2eExtractPage(lines, grids, page, pageView, scale = 1, learned
   // A statement's money columns are right-aligned under their headings, so
   // left-edge column detection splits them apart (a bank statement came out
   // as one text column, 2026-11-16); read those first, by right edges.
+  // A table that ran into the previous page's foot and goes on here without
+  // its heading: a column filled only now and then (income or expense, never
+  // both) isn't seen as a column on such a page, and its rows broke into
+  // small four-column tables and Text lines (experiment 2, 2027-01-01: 6 of 20
+  // rows lost, income and expense in one column). Read by the previous
+  // table's columns first.
+  let cont = carry && _p2eContinueColumns(availableLines, carry);
+  // Only where this page's own reading finds fewer columns there: as many or
+  // more means a table of its own layout — the next column band of a wide
+  // sheet printed "over, then down" (868 pages of one 26-column sheet fell
+  // apart, bench dev zen-f560), a table with a column more (zen-aca66).
+  if (cont) {
+    const own = detectTables(availableLines.map((line, i) => consumedLines.has(restIdx[i]) ? { ...line, items: [] } : line), { keepRepeatedRows: true })
+      .filter(t => t.startIdx <= cont.endIdx && t.endIdx >= cont.startIdx);
+    if (own.some(t => t.colCenters.length >= carry.colCenters.length)) cont = null;
+  }
+  if (cont) {
+    for (let i = cont.startIdx; i <= cont.endIdx; i++) consumedLines.add(restIdx[i]);
+    tables.push({
+      rowBands: _p2eLineBands(rest.slice(cont.startIdx, cont.endIdx + 1).map(line => [line])),
+      page, rows: cont.rows, confidence: 0.9, boldRows: new Set(), carried: true,
+      colCenters: carry.colCenters, colStarts: carry.colStarts, colEnds: carry.colEnds,
+      ...position(rest[cont.startIdx].y, rest[cont.endIdx].y, carry.colCenters[0]),
+    });
+  }
   for (const ledger of _p2eLedgerTables(availableLines)) {
     for (let i = ledger.startIdx; i <= ledger.endIdx; i++) consumedLines.add(restIdx[i]);
     tables.push({
@@ -5140,6 +5169,45 @@ function _p2eLineBands(rows) {
 const _P2E_AMOUNT_RE = /^[-−(]?[$€£¥]?\s?(?:\d[\d,. \u00A0]*|[.,]\d+)\)?$/;
 const _P2E_RIGHT_SLACK = 3;
 const _p2eRight = item => item.x + (item.width || 0);
+
+// The rows at the top of a page, read by the columns of the table the previous
+// page ended with (its colStarts/colEnds): an amount by its right edge (4 pt),
+// text by the column whose start it passes, not reaching the next one. From
+// the first line, which must hold an amount, to the first line that doesn't
+// fit; three rows at least — else null. Tables read by alignment only.
+export function _p2eContinueColumns(lines, carry) {
+  const lo = carry?.colStarts, hi = carry?.colEnds, slack = _P2E_RIGHT_SLACK + 1;
+  if (!lo?.length || lo.length !== hi?.length || lo.length < 3 || carry.colXs) return null;
+  const amountCol = item => hi.findIndex(edge => Math.abs(edge - _p2eRight(item)) <= slack);
+  const textCol = item => {
+    let col = -1;
+    for (let c = 0; c < lo.length; c++) if (lo[c] - slack <= item.x) col = c;
+    if (col < 0) return -1;
+    return lo[col + 1] === undefined || _p2eRight(item) <= lo[col + 1] + slack ? col : -1;
+  };
+  const rows = [];
+  let start = -1, end = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const items = lines[i].items.filter(item => item.str.trim());
+    if (!items.length) { if (start < 0) continue; break; }
+    const row = Array(lo.length).fill('');
+    const fits = items.every(item => {
+      const str = item.str.trim();
+      const col = _P2E_AMOUNT_RE.test(str) && amountCol(item) >= 0 ? amountCol(item) : textCol(item);
+      if (col < 0) return false;
+      row[col] = row[col] ? `${row[col]} ${str}` : str;
+      return true;
+    });
+    if (!fits) break;
+    if (start < 0) {
+      if (!items.some(item => _P2E_AMOUNT_RE.test(item.str.trim()))) return null;
+      start = i;
+    }
+    rows.push(row);
+    end = i;
+  }
+  return rows.length >= 3 ? { startIdx: start, endIdx: end, rows } : null;
+}
 
 // Tables whose amount columns are right-aligned under a heading row: each
 // heading that has amounts ending at its right edge becomes an amount column,
@@ -5713,7 +5781,11 @@ export function _p2eStitchTables(tables) {
     // Without a confirmed repeat, the tables must run into the page break
     // and the continuation must begin with data.
     const continues = repeatedHeader || !!spread ||
-      (matchesColumns && !header && previous.atBottom && tbl.atTop);
+      (matchesColumns && !header && previous.atBottom && tbl.atTop) ||
+      // rows read by the previous table's own columns (_p2eContinueColumns):
+      // nothing below that table on its page, nothing above these — its foot
+      // needn't reach the page's bottom margin (112 pt from the edge, 2027-01-01)
+      (tbl.carried && matchesColumns && !header && previous.clearBelow && tbl.clearAbove);
     if (!continues) {
       last = { ...tbl, rows: [...tbl.rows], boldRows: new Set(tbl.boldRows) };
       last.rowPos = tbl.rowPos?.length === tbl.rows.length ? [...tbl.rowPos] : null;

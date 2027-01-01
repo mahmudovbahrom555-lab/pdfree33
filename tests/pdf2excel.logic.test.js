@@ -17,7 +17,7 @@ global.document = {
 global.window    = globalThis;
 global.Worker    = class { postMessage() {} terminate() {} addEventListener() {} };
 
-const { _p2eHasUnrepresentedImage, _p2eCellValue, _p2eDecimalMark, _p2eTableMark, _p2eExtractPage, _p2eStitchTables, _p2eJoinColumnBands, _p2eJoinStrips, _p2eSmallPrintScale, _p2eJoinBandsByKey, _p2eWithGroupRows, _p2eBuildWorkbook, _p2eJoinStitchedBands } = await import('../js/processor.js');
+const { _p2eHasUnrepresentedImage, _p2eCellValue, _p2eDecimalMark, _p2eTableMark, _p2eExtractPage, _p2eStitchTables, _p2eJoinColumnBands, _p2eJoinStrips, _p2eSmallPrintScale, _p2eJoinBandsByKey, _p2eWithGroupRows, _p2eBuildWorkbook, _p2eJoinStitchedBands, _p2eContinueColumns } = await import('../js/processor.js');
 const { detectTables, groupItemsIntoLines } = await import('../js/pdf2wordTables.js');
 const { excelAreaBounds, excelAreaContainsText } = await import('../js/pdf2excelArea.js');
 const { arabicWordSpacing } = await import('../js/pdf2excelArabic.js');
@@ -1629,6 +1629,28 @@ test('form placement and quarter-turn rotation preserve rectangle bounds', () =>
   const paint=readExcelPaint(ops,[],[0,1,-1,0,200,0]);
   expect(paint.fills[0]).toEqual({bounds:[140,10,180,40],color:'14283C'});
 });
+// A table going on at the top of the next page without its heading, read by
+// the previous table's columns (experiment 2, 2027-01-01): income and expense
+// filled in turn stay two columns; a first line with no amount, or a line
+// that doesn't fit, ends it.
+test('continuation rows are read by the previous table\'s columns; a heading line or a misfit ends them', () => {
+  const carry = { colStarts: [50, 130, 280, 370, 460], colEnds: [102, 150, 340, 430, 520], colCenters: [50, 130, 304, 395, 480] };
+  const row = (y, d, m, inc, exp, bal) => ({ y, items: [{ str: d, x: 50, width: 52 }, { str: m, x: 130, width: 10 },
+    ...(inc ? [{ str: inc, x: 340 - inc.length * 5, width: inc.length * 5 }] : []),
+    ...(exp ? [{ str: exp, x: 430 - exp.length * 5, width: exp.length * 5 }] : []),
+    { str: bal, x: 520 - bal.length * 5, width: bal.length * 5 }] });
+  const lines = [row(780, '2026-12-16', '餐饮', '1,361.77', '', '23,293.16'), row(764, '2026-12-17', '退款', '', '852.67', '22,440.49'),
+    row(748, '2026-12-18', '交通', '', '683.02', '21,757.47'), { y: 700, items: [{ str: 'Total over every page of this statement', x: 50, width: 400 }] }];
+  const got = _p2eContinueColumns(lines, carry);
+  expect(got.rows.length).toBe(3);
+  expect(got.rows[0]).toEqual(['2026-12-16', '餐饮', '1,361.77', '', '23,293.16']);
+  expect(got.rows[1]).toEqual(['2026-12-17', '退款', '', '852.67', '22,440.49']);
+  expect(got.endIdx).toBe(2);
+  const heading = [{ y: 800, items: [{ str: '日期', x: 50, width: 20 }, { str: '摘要', x: 130, width: 20 }] }, ...lines];
+  expect(_p2eContinueColumns(heading, carry)).toBe(null);
+  expect(_p2eContinueColumns(lines, { ...carry, colXs: [1, 2] })).toBe(null);
+});
+
 test('optional formatting work is bounded without changing a large table', () => {
   const table={rows:Array.from({length:2000},()=>['42']),colXs:[0,100],rowBands:Array.from({length:2000},()=>[100,80])};
   styleExcelTable(table,Array.from({length:2000},()=>({str:'42',x:10,y:85})),{fills:[]});
