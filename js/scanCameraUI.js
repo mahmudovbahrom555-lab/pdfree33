@@ -645,6 +645,7 @@ async function _startReview(initialQuad) {
 // plain "start over" request) — same detect-or-fallback logic, same
 // status-line reporting, one place to keep them consistent.
 async function _detectAndSetQuad() {
+  const myGen = _reviewGen;
   const status = document.getElementById('scanCamStatus');
   let detected = null;
   try {
@@ -653,6 +654,9 @@ async function _detectAndSetQuad() {
   } catch {
     // CDN failure or detection error — fullFrameQuad below covers it
   }
+  // closed while OpenCV loaded: the photo is gone — "Cannot read properties
+  // of null (reading 'width')" (Tool Error, 2026-12-28). Callers check too.
+  if (myGen !== _reviewGen) return null;
   _quad = detected || fullFrameQuad(_capturedCanvas.width, _capturedCanvas.height);
 
   // Detection fallback is the more actionable message (affects the crop

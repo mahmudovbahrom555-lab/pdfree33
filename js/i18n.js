@@ -52,6 +52,8 @@ export const EN = {
 
   // ── ui.js ──────────────────────────────────────────────────────
   btn_processing:   '⏳ Processing...',
+  btn_eta_min:      '≈ {m} min left',
+  btn_eta_lt1:      '< 1 min left',
   drop_mobile_hint: 'Open your Files app and select a PDF — not Photos or Camera',
   drop_mobile_hint_photos: "PDFs are in your Files app, photos in your gallery — both work here",
   drop_batch_hint:  'Select multiple files to process them all at once — you\'ll get a ZIP with the results.',
@@ -266,6 +268,9 @@ export const EN = {
   too_large_tip_split: 'Tip: use Split PDF first, then process each part.',
   too_large_tip_computer: 'On a computer, in Chrome or Edge with 8 GB of memory or more, the limit is {max} MB.',
   file_over_limit: 'Over this tool\'s {max} MB limit on this device',
+  file_may_run_short: "⚠️ This phone may not have enough free memory for a {size} file: the browser can close the page before the end. Close other tabs and apps first.",
+  file_short_memory_badge: "May need more memory than this phone has free",
+  run_cut_short: "⚠️ The last run didn't finish: the browser closed this page while the tool was working. On a phone this usually means it ran out of memory. Close other tabs and apps, then try again.",
   warn_total_too_large: '⚠️ Total size is {size} — browser limit is {max} MB. Remove some files to continue.',
 
   // ── splitUI.js ─────────────────────────────────────────────────

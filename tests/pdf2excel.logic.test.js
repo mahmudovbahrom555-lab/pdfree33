@@ -20,6 +20,7 @@ global.Worker    = class { postMessage() {} terminate() {} addEventListener() {}
 const { _p2eHasUnrepresentedImage, _p2eCellValue, _p2eDecimalMark, _p2eTableMark, _p2eExtractPage, _p2eStitchTables, _p2eJoinColumnBands, _p2eJoinStrips, _p2eSmallPrintScale, _p2eJoinBandsByKey, _p2eWithGroupRows, _p2eBuildWorkbook, _p2eJoinStitchedBands } = await import('../js/processor.js');
 const { detectTables, groupItemsIntoLines } = await import('../js/pdf2wordTables.js');
 const { excelAreaBounds, excelAreaContainsText } = await import('../js/pdf2excelArea.js');
+const { arabicWordSpacing } = await import('../js/pdf2excelArabic.js');
 
 const { initPdf2ExcelOptions, hidePdf2ExcelOptions, renderP2eConfidence } = await import('../js/pdf2excelUI.js');
 
@@ -48,6 +49,24 @@ test('only complete PDF text runs are eligible inside the selected area', () => 
   expect(excelAreaContainsText(bounds, word)).toBe(true);
   expect(excelAreaContainsText(bounds, { ...word, width: 90 })).toBe(false);
   expect(excelAreaContainsText(bounds, { ...word, transform: [0, 12, -12, 0, 80, 55] })).toBe(false);
+});
+
+test('Arabic marked glyphs repair spaces only when their text agrees with PDF.js', () => {
+  const ops = { beginMarkedContent: 1, beginMarkedContentProps: 2, endMarkedContent: 3, showText: 4 };
+  const tag = 'ReversedChars';
+  const item = (str, x, y = 30) => ({ str, dir: 'rtl', transform: [12, 0, 0, 12, x, y] });
+  const marked = (text, ...runs) => {
+    const source = [{ type: 'beginMarkedContent', tag }, ...runs, { type: 'endMarkedContent' }];
+    const glyphs = [...text].reverse().map(unicode => ({ unicode, width: 4 }));
+    const operators = { fnArray: [1, 4, 3], argsArray: [[{ name: tag }], [glyphs], null] };
+    return arabicWordSpacing(source, operators, ops);
+  };
+  const left = item('طر د', 10);
+  const right = item('تسليم', 30);
+  expect([...marked('تسليم طرد', left, right).values()]).toEqual(['تسليم ', 'طرد']);
+  expect(marked('تسليم دفت', left, right).size).toBe(0);
+  expect(marked('تسليم ١٢', item('١٢', 10), right).size).toBe(0);
+  expect(marked('تسليم طرد', item('طر د', 10, 15), right).size).toBe(0);
 });
 
 // ── _p2eCellValue: числа ──────────────────────────────────
@@ -1295,7 +1314,7 @@ async function testCancelThenRetry(stage) {
   const { registerTool } = await import('../js/toolRegistry.js');
   const { clearLongOpHint } = await import('../js/ui.js');
   registerTool('pdf2excel', { runner: 'pdf2excel' });
-  const element = { style: { setProperty() {} }, classList: { add() {}, remove() {} }, setAttribute() {} };
+  const element = { style: { setProperty() {} }, classList: { add() {}, remove() {}, contains() { return false; } }, setAttribute() {}, replaceChildren() {}, querySelector() { return null; } };
   const files = name => ({ name, size: 8, _decryptedBuffer: new ArrayBuffer(8) });
   const reachedOld = deferred();
   const reachedNew = deferred();

@@ -80,6 +80,8 @@ window.PDFREE_LOCALE = {
 
   // ── ui.js ──────────────────────────────────────────────────────
   btn_processing:   '⏳ 处理中…',
+  btn_eta_min:      '约剩 {m} 分钟',
+  btn_eta_lt1:      '剩不到 1 分钟',
   drop_mobile_hint: '打开您的文件应用并选择一个 PDF — 而不是照片或相机',
   drop_mobile_hint_photos: "PDF 在“文件”应用中，照片在相册中 — 两者都可以",
   drop_batch_hint:  '选择多个文件即可一次性全部处理 — 您将获得一个包含所有结果的 ZIP 压缩包。',
@@ -294,6 +296,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: '提示：可先使用"拆分 PDF"，再分别处理各部分。',
   too_large_tip_computer: '在电脑上使用 Chrome 或 Edge（内存 8 GB 及以上）时，上限为 {max} MB。',
   file_over_limit: '超出此设备上的 {max} MB 上限',
+  file_may_run_short: "⚠️ 这台手机的可用内存可能不足以处理 {size} 的文件：浏览器可能会在完成前关闭页面。请先关闭其他标签页和应用。",
+  file_short_memory_badge: "可能超出这台手机的可用内存",
+  run_cut_short: "⚠️ 上次处理没有完成：工具运行时浏览器关闭了此页面。在手机上，这通常表示内存不足。请关闭其他标签页和应用，然后重试。",
   warn_total_too_large: '⚠️ 总大小为 {size} — 浏览器限制为 {max} MB。请移除部分文件后再继续。',
 
   // ── splitUI.js ─────────────────────────────────────────────────

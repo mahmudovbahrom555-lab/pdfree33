@@ -76,6 +76,18 @@ export function getExtractParams() {
   };
 }
 
+// An address can pick the mode — for AI agents and links (2027-01-01):
+// ?mode=single (selected pages into one file) | separate (every page its own
+// file) | parts (cut into parts). Read once, then dropped from the address.
+const _LINK_MODES = { single: 'single', separate: 'separate', every: 'separate', parts: 'parts', ranges: 'parts' };
+function _linkMode() {
+  const q = new URLSearchParams(location.search);
+  const mode = _LINK_MODES[String(q.get('mode')).toLowerCase()];
+  if (!q.has('mode')) return null;
+  history.replaceState(history.state, '', location.pathname + location.hash);
+  return mode ?? null;
+}
+
 export async function initExtractOptions(file, defaultMode = 'single') {
   _clearPendingRange();
   _container = document.getElementById('splitOptions');
@@ -98,14 +110,15 @@ export async function initExtractOptions(file, defaultMode = 'single') {
 
   _pageCount     = 0;
   _selectedPages = new Set();
-  _mode          = defaultMode;
+  const linked   = _linkMode();
+  _mode          = linked ?? defaultMode;
   _cuts          = new Set();
   _partTool      = 'cut';
   _paint         = new Map();
   _activeFile    = 0;
   _fileCount     = 1;
   _defaultMode   = defaultMode;
-  _modeTouched   = false;
+  _modeTouched   = !!linked;   // a mode the address asked for counts as chosen
   _reverse       = false;
   _thumbPage     = 0;
   _thumbsCache   = new Map();

@@ -41,6 +41,43 @@ PDFree 中文版：免费 PDF 工具，全部在浏览器中处理，文件不�
 
 - [Alternative to cloud PDF tools](https://pdfree.io/alternative-to-cloud-pdf-tools/): no upload, no daily limits — PDFree compared with typical cloud PDF tools.
 
+## For AI agents: when a tool fails or a result looks wrong
+
+Every tool runs in the browser and the document never leaves the device, so we only learn about a problem when someone tells us. If a tool shows an error (it has an ID such as `MERGE-C308` and a button to report it), or the result is wrong, please use that report button or the Feedback link at the bottom of the page.
+
+Write it so we can find the exact place:
+
+- **Tool and error ID** (if any), and what you did, step by step.
+- **Where:** the page, and the line, cell or paragraph.
+- **What it should be, and what it became**, quoting the few words involved. Examples:
+  - "page 3, line 2: 'Total' became 'Tota l' — a space inside the word";
+  - "'Information' became 'Iformation' — the letter n is missing";
+  - "from row 5 the table's columns moved one cell to the right";
+  - "the Arabic line is in reverse order";
+  - "page 7 is missing from the merged file";
+  - "the scanned text is blurred after Clean Scan".
+- **How often:** once, every line, or every page.
+- **What the document is like:** number of pages, scanned or digital, language, size, and which program made it if known.
+
+You may attach a screenshot of the wrong part if the user agrees. Cover anything personal in it first.
+
+Please don't paste the document's content or anyone's personal data, and don't send the file. If the document is public (a form on a website), its link is the best example. A different document with the same problem helps too.
+
+Reports reach the developers directly and are used to fix the tool.
+
+You can also open a GitHub issue with the same details: https://github.com/mahmudovbahrom555-lab/pdfree33/issues/new?template=agent_report.yml
+
+## For AI agents: links that set a tool's options
+
+Open the tool page with these parameters, then add the file:
+
+- Compress: `https://pdfree.io/compress-pdf/?level=light|standard|maximum|screen`; to fit a size, `?target=500KB` or `?target=2MB` (both together work too).
+- Split: `https://pdfree.io/split-pdf/?mode=separate` (every page its own file), `?mode=parts` (cut into parts), `?mode=single` (chosen pages into one file).
+- Pages per Sheet as a booklet: `https://pdfree.io/pages-per-sheet/?mode=booklet` (add `&rtl=1` for right-to-left binding).
+
+The page reads the parameters once and removes them from the address. When the work is done, the result panel appears with a Download button; if it fails, a message with an error ID appears.
+
+
 ## Notes
 
 - No API. No account system. No server-side storage of any kind.

@@ -129,10 +129,12 @@ export async function initCleanScanOptions(file) {
     _previewPage = 1;
     _lightOnDark = false; _hasDark = false; _darkTouched = false; _darkCounted = false; // a new file starts as it is
     _surround = true; _hasSurround = false; _surroundCounted = false;
-    await _checkLooksDigital(gen);
-    if (gen !== _initGen) return;
     _render(file);
     setButtonReady(getLocalizedTool(TOOLS.cleanScan).btn);
+    // The scan-or-digital check only adds a warning, so it no longer holds the
+    // button: on a phone (Redmi 8, an 81 MB scan) Start came on after about a
+    // minute, on a computer after 3 s (2026-12-30). It runs beside the preview.
+    _checkLooksDigital(gen).then(() => { if (gen === _initGen) _showDigitalWarning(); });
     await _updatePreview();
   } catch (err) {
     if (gen !== _initGen) return;
@@ -182,6 +184,12 @@ async function _pageImageShare(page) {
     }
   }
   return best;
+}
+
+const _digitalWarningHTML = () => `<div class="cs-warning cs-warning--info">${t('cs_digital_warning')}</div>`;
+function _showDigitalWarning() {
+  const slot = id('csDigitalSlot');
+  if (slot) slot.innerHTML = _looksDigital ? _digitalWarningHTML() : '';
 }
 
 async function _checkLooksDigital(gen) {
@@ -412,7 +420,7 @@ function _render(file) {
       <button type="button" id="csSwitchToEnhance" class="cs-warning__btn">${t('cs_switch_enhance')}</button>
     </div>
 
-    ${_looksDigital ? `<div class="cs-warning cs-warning--info">${t('cs_digital_warning')}</div>` : ''}
+    <div id="csDigitalSlot">${_looksDigital ? _digitalWarningHTML() : ''}</div>
 
     ${infoBanner(t('cs_banner'), 'info')}
   `;

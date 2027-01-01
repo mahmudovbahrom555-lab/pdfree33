@@ -77,6 +77,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ İşleniyor...',
+  btn_eta_min:      '≈ {m} dk kaldı',
+  btn_eta_lt1:      '< 1 dk kaldı',
   drop_mobile_hint: 'Dosyalar uygulamasını açın ve bir PDF seçin — Fotoğraflar veya Kamera değil',
   drop_mobile_hint_photos: "PDF'ler Dosyalar uygulamasında, fotoğraflar galeride — burada ikisi de olur",
   drop_batch_hint:  'Hepsini aynı anda işlemek için birden fazla dosya seçin — sonuçları ZIP olarak alacaksınız.',
@@ -287,6 +289,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: 'İpucu: PDF\'yi önce bölün ve her parçayı ayrı ayrı işleyin.',
   too_large_tip_computer: 'Bilgisayarda, 8 GB veya daha fazla belleğe sahip Chrome ya da Edge\'de limit {max} MB.',
   file_over_limit: 'Bu cihazdaki {max} MB limitinin üzerinde',
+  file_may_run_short: "⚠️ Bu telefonda {size} boyutunda bir dosya için yeterli boş bellek olmayabilir: tarayıcı sayfayı işlem bitmeden kapatabilir. Önce diğer sekmeleri ve uygulamaları kapatın.",
+  file_short_memory_badge: "Bu telefonun boş belleğinden fazlasını gerektirebilir",
+  run_cut_short: "⚠️ Son işlem bitmedi: araç çalışırken tarayıcı bu sayfayı kapattı. Telefonda bu genellikle belleğin yetmediği anlamına gelir. Diğer sekmeleri ve uygulamaları kapatıp yeniden deneyin.",
   warn_total_too_large: '⚠️ Toplam boyut: {size} — tarayıcı limiti: {max} MB. Devam etmek için bazı dosyaları kaldırın.',
 
   // splitUI

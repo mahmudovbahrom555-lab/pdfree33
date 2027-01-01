@@ -61,7 +61,7 @@ async function failThenRepair(page) {
   // a real button that stays (2026-12-26: the old "tap the message" offer was tapped by no one)
   await page.waitForSelector('#toast.show .toast-action', { timeout: 60000 });
   const offer = await toast(page);
-  if (/Bad encoding|catalog|traverse|kids object/i.test(offer)) throw new Error(`raw engine text shown: ${offer}`);
+  if (/Bad encoding|catalog|traverse|kids object|parse number/i.test(offer)) throw new Error(`raw engine text shown: ${offer}`);
   await page.waitForTimeout(13000);   // longer than the old 12 s message
   if (!(await page.locator('#toast.show .toast-action').isVisible())) throw new Error('the repair offer went away by itself');
   // it never covers the Start button
@@ -117,6 +117,25 @@ try {
     await page.waitForFunction(() => /repair/i.test(document.querySelector('#toast')?.innerText || ''), null, { timeout: 30000 });
   });
 
+  // pdf-lib's "Failed to parse number (line… col… offset…): \"\"" — 13 Split
+  // runs of one file in two days, raw text, no repair (2026-12-28). The preview
+  // (pdf.js) opens such a file, the run (pdf-lib) didn't.
+  // fixtures/repair/bad-startxref.pdf (built
+  // by pdf-lib + hand): saved twice, the first save's startxref value is junk —
+  // pdf-lib reads the file front to back and stops there; qpdf follows the
+  // last xref and rewrites it, which is the repair here.
+  await test('Split, a file with junk after startxref: damaged message with a repair button → a result', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { const o = URL.createObjectURL.bind(URL); URL.createObjectURL = x => { if (x instanceof Blob && /pdf|zip/.test(x.type)) window.__out = x; return o(x); }; });
+    await page.goto(BASE_URL + '/split-pdf/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', path.join(FIX, 'bad-startxref.pdf'));
+    await page.waitForFunction(() => !document.getElementById('mergeBtn').disabled, null, { timeout: 30000 });
+    await failThenRepair(page);
+    await page.waitForFunction(() => window.__out, null, { timeout: 60000 });
+    await ctx.close();
+  });
+
   // N-up (2026-12-25: 11 failures of a damaged file from 2 people, no repair tapped)
   await test('Pages per sheet, a catalog that is not the page tree: repair button → a result', async () => {
     const ctx = await browser.newContext({ serviceWorkers: 'block' });
@@ -126,6 +145,42 @@ try {
     await page.setInputFiles('#fileInput', path.join(FIX, 'bad-catalog.pdf'));
     await page.waitForTimeout(1500);
     await failThenRepair(page);
+    await page.waitForFunction(() => window.__out, null, { timeout: 60000 });
+    await ctx.close();
+  });
+
+  // A report sent from an automated browser — an AI agent's among them —
+  // says so (owner, 2026-12-30: agents that hit a problem can tell us).
+  await test('a feedback report from an automated browser is marked automated', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    let sent = null;
+    await page.route('**/api/feedback', r => { sent = JSON.parse(r.request().postData() || '{}'); return r.fulfill({ status: 200, body: 'OK' }); });
+    await page.goto(BASE_URL + '/merge-pdf/', { waitUntil: 'load' });
+    await page.evaluate(async () => (await import('/js/feedback.js')).openFeedback('bug', { tool: 'merge' }));
+    await page.fill('#fbModalText', 'Merged file lost its last page (a test report).');
+    await page.click('#fbModalSend');
+    for (let i = 0; i < 20 && !sent; i++) await page.waitForTimeout(250);
+    await ctx.close();
+    if (!sent) throw new Error('no report sent');
+    if (sent.automated !== 'yes' || sent.tool !== 'merge') throw new Error(JSON.stringify({ automated: sent.automated, tool: sent.tool }));
+  });
+
+  // Merge (feedback 2026-12-29, zh): none of the files would load → the raw
+  // "All files failed to load: … (CORRUPT)" with no repair. Now the damaged-file
+  // message and its repair button; repairing gives the merged PDF.
+  await test('Merge, two files with a catalog that is not the page tree: the damaged-file message with a repair button → tap → a merged PDF', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-dmg-'));
+    const a = path.join(dir, '公司章程.pdf'), b = path.join(dir, 'second.pdf');
+    fs.copyFileSync(path.join(FIX, 'bad-catalog.pdf'), a); fs.copyFileSync(path.join(FIX, 'bad-catalog.pdf'), b);
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { const o = URL.createObjectURL.bind(URL); URL.createObjectURL = x => { if (x instanceof Blob && /pdf/.test(x.type)) window.__out = x; return o(x); }; });
+    await page.goto(BASE_URL + '/merge-pdf/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', [a, b]);
+    await page.waitForTimeout(2000);
+    await failThenRepair(page);
+    if (/All files failed to load/.test(await toast(page))) throw new Error('raw merge text shown');
     await page.waitForFunction(() => window.__out, null, { timeout: 60000 });
     await ctx.close();
   });

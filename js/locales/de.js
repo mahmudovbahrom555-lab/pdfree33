@@ -78,6 +78,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ Wird verarbeitet...',
+  btn_eta_min:      '≈ {m} Min. übrig',
+  btn_eta_lt1:      '< 1 Min. übrig',
   drop_mobile_hint: 'Dateien-App öffnen und eine PDF auswählen — nicht Fotos oder Kamera',
   drop_mobile_hint_photos: "PDFs finden Sie in der Dateien-App, Fotos in der Galerie — beides geht hier",
   drop_batch_hint:  'Wähle mehrere Dateien aus, um sie alle auf einmal zu verarbeiten — du erhältst ein ZIP mit den Ergebnissen.',
@@ -288,6 +290,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: 'Tipp: PDF zuerst aufteilen, dann jeden Teil verarbeiten.',
   too_large_tip_computer: 'Auf einem Computer in Chrome oder Edge mit 8 GB Arbeitsspeicher oder mehr liegt das Limit bei {max} MB.',
   file_over_limit: 'Über dem Limit von {max} MB auf diesem Gerät',
+  file_may_run_short: "⚠️ Für eine Datei mit {size} hat dieses Handy möglicherweise nicht genug freien Speicher: Der Browser kann die Seite vor dem Ende schließen. Schließe zuerst andere Tabs und Apps.",
+  file_short_memory_badge: "Braucht evtl. mehr Speicher, als dieses Handy frei hat",
+  run_cut_short: "⚠️ Der letzte Vorgang wurde nicht beendet: Der Browser hat diese Seite geschlossen, während das Tool arbeitete. Auf einem Handy heißt das meist, dass der Speicher nicht gereicht hat. Schließe andere Tabs und Apps und versuche es erneut.",
   warn_total_too_large: '⚠️ Gesamtgröße ist {size} — Browser-Limit: {max} MB. Entferne einige Dateien.',
 
   // splitUI

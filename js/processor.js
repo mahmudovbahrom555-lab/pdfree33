@@ -7,6 +7,7 @@
 
 import { readExcelPaint, styleExcelTable, applyExcelStyles } from './pdf2excelStyles.js';
 import { excelAreaContainsText } from './pdf2excelArea.js';
+import { arabicWordSpacing } from './pdf2excelArabic.js';
 import { fmtSize, formatTargetBytes, throwIfAborted, isMergeImage, startWatchdog, deviceSlowness } from './utils.js';
 import { t, tp } from './i18n.js';
 import { setProgress, hideProgress, setButtonProcessing, setButtonReady,
@@ -45,7 +46,7 @@ import { _p2mdExtractText, _p2mdRender, _detectPageImages, browserCanvasFactory 
 import { _p2wBuildPageData, uprightMatrix, uprightBox } from './pdf2readCore.js';
 import { taggedHeadingLevel } from './pdf2wordHeadings.js';
 import { createOcrLayer } from './pdf2wordOcr.js';
-import { createActualTextReader } from './pdfActualText.js';
+import { createActualTextReader, hanActualTextReplacements } from './pdfActualText.js';
 import { createDigitFixReader, loadDigitTemplates } from './pdfDigitFix.js';
 import { tableGridsFromOperators, lineInGrid, gridRowsOfLines, gridHoldsTable } from './pdf2wordBorders.js';
 import { cjkJoin } from './cjkText.js';
@@ -1796,12 +1797,13 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
     let minDpi = Infinity;
     let maxDpi = 0;
 
-    // Sequential, one page fully round-tripped (render → worker → response)
-    // before starting the next — deliberately not parallel, see comment above.
-    for (let i = 1; i <= pageCount; i++) {
+    // One page cleaned at a time (see comment above); the next page is drawn
+    // on this thread while the worker cleans the current one — they took
+    // turns: on a phone 194 s of drawing waited on 555 s of cleaning for an
+    // 81 MB scan (2026-12-30). The same bitmaps either way.
+    const drawPage = async i => {
       const page = await pdfDoc.getPage(i);
       const vp1  = page.getViewport({ scale: 1 }); // unscaled viewport = page size in points
-      pageSizes.push({ width: vp1.width, height: vp1.height });
 
       // "The ImageBitmap could not be allocated" (a real report, CLEANSCAN-
       // B536): a large page at scale 2–3 is a canvas of tens of megapixels,
@@ -1831,6 +1833,14 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
       try { bitmap = await renderPage(fit); }
       catch { bitmap = await renderPage(fit / 2); }
       page.cleanup?.();
+      return { bitmap, vp1 };
+    };
+    let next = drawPage(1);
+    for (let i = 1; i <= pageCount; i++) {
+      const { bitmap, vp1 } = await next;
+      pageSizes.push({ width: vp1.width, height: vp1.height });
+      next = i < pageCount ? drawPage(i + 1) : null;
+      next?.catch(() => {});   // a failed draw is thrown where it is awaited, next turn
 
       const result = await _cleanScanWorkerRequest(
         worker,
@@ -3582,6 +3592,10 @@ const _BATCH_SUFFIX = {
   watermark: '-watermarked',
   protect: '-protected', pagenum: '-numbered', flatten: '-flattened',
 };
+// on a slower device the same quiet step lasts longer: × deviceSlowness() (1–6).
+// A 140–155 MB text PDF on a Redmi 8 (2.9 GB, slowness 6) was quiet 64 s while
+// its pages were read, and Compress said "timed out" at 109 s — with the
+// watchdog lifted it finished in 141 s (2026-12-29)
 const _BATCH_WATCHDOG_MS = 45_000;
 
 /**
@@ -3612,7 +3626,7 @@ function _postToWorkerForBatch(msg, transfer, onProgress, { signal, onScan, time
     // Time in a background tab doesn't count (startWatchdog).
     function arm() {
       if (watchdog) watchdog.reset();
-      else watchdog = startWatchdog(() => settle(new Error(t(timeoutKey))), _BATCH_WATCHDOG_MS);
+      else watchdog = startWatchdog(() => settle(new Error(t(timeoutKey))), _BATCH_WATCHDOG_MS * deviceSlowness());
     }
 
     worker.onmessage = ({ data }) => {
@@ -4378,6 +4392,7 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
   const firstPage = area?.page ?? 1;
   const lastPage = area?.page ?? pdfDoc.numPages;
   const totalPages = lastPage - firstPage + 1;
+  const readActualText = createActualTextReader(pdfDoc);
 
   // Checked at the TOP of each iteration (not the bottom, unlike
   // _p2wBuildPageData's identical idiom) because this loop has an early
@@ -4400,7 +4415,7 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
 
     const page    = await pdfDoc.getPage(p);
     throwIfAborted(signal);
-    const content = await page.getTextContent({ normalizeWhitespace: false });
+    const content = await page.getTextContent({ normalizeWhitespace: false, includeMarkedContent: true });
     throwIfAborted(signal);
     const pageText = content.items.filter(item => 'str' in item && item.str.split('\u0000').join('').trim());
     const textItems = area
@@ -4408,6 +4423,10 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
       : pageText;
     if (area && !textItems.length) throw new Error(t('p2e_area_empty'));
     if (!textItems.length) { skippedPages.push(p); page.cleanup?.(); continue; }
+    const hanText = content.items.some(item => item.type === 'beginMarkedContentProps') &&
+      textItems.some(item => /\p{Script=Han}/u.test(item.str))
+      ? hanActualTextReplacements(content.items, await readActualText(p)) : null;
+    throwIfAborted(signal);
 
     // One operator list both resolves the fonts and supplies the table rules.
     const operators = await page.getOperatorList().catch(() => null);
@@ -4454,12 +4473,13 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
     const items = textItems      .map((item, seq) => {
         const fam = (content.styles[item.fontName]?.fontFamily || '').toLowerCase();
         const [,,,, x, y] = item.transform;
+        const str = hanText?.get(item) ?? item.str;
         return {
           color: paint.colors[sourceIndex?.get(item) ?? seq],
           fontFace: /mono/i.test(fam) ? 'Courier New' : /serif/i.test(fam) && !/sans/i.test(fam) ? 'Times New Roman' : 'Arial',
           italic: /italic|oblique/i.test((() => { try { return page.commonObjs.get(item.fontName)?.name || fam; } catch { return fam; } })()),
           seq,      // content-stream order — see reorderVisualRtlLine
-          str: toUnifiedIdeographs((item.dir === 'rtl' && rtlVisual) ? _visualRTLToLogical(item.str) : item.str).split(' ').join(''),
+          str: toUnifiedIdeographs((item.dir === 'rtl' && rtlVisual) ? _visualRTLToLogical(str) : str).split(' ').join(''),
           x: upright ? upright[0] * x + upright[2] * y + upright[4] : x,
           y: upright ? upright[1] * x + upright[3] * y + upright[5] : y,
           width: (item.width || 0) * k,
@@ -4468,6 +4488,12 @@ async function _p2eExtractTables(pdfDoc, signal, progress, area) {
         };
       });
 
+    if (!rtlVisual) {
+      const arabicText = arabicWordSpacing(content.items, operators, window.pdfjsLib.OPS);
+      if (arabicText.size) {
+        for (const item of items) item.str = arabicText.get(textItems[item.seq]) ?? item.str;
+      }
+    }
     const lines = groupItemsIntoLines(items);
 
     // An RTL line is read in runs, each in its reading order with harakat on
@@ -9011,7 +9037,14 @@ function _handleError(tool, message, errorType = null) {
     // is not an array", and pdf-lib's "Invalid header in flate stream" and
     // "Failed to parse PDF document (line… ): Failed to parse invalid PDF
     // object" (nightly robustness run 2026-10-14, real web PDFs).
-    /unknown compression method|incorrect header check|invalid header in flate stream|invalid (?:stored )?block|invalid distance|bad encoding in flate stream|catalog\.pages\b.*is not a function|kids object is not an array|failed to parse pdf document|invalid pdf structure/i.test(message || '')
+    // + Merge's own word when none of its files would load, "All files failed to
+    // load: 公司章程….pdf (CORRUPT)" — shown raw, in English, with no repair, to a
+    // Chinese user (feedback, MERGE-C308, 2026-12-29); an encrypted one is read
+    // as restricted above.
+    // + the rest of pdf-lib's parse errors: 'Failed to parse number (line:56946
+    // col:3 …): ""' came 13 times from one Split user in two days, raw and with
+    // no repair (2026-12-28); a qpdf repair rebuilds such a file.
+    /unknown compression method|incorrect header check|invalid header in flate stream|invalid (?:stored )?block|invalid distance|bad encoding in flate stream|catalog\.pages\b.*is not a function|kids object is not an array|failed to parse pdf document|invalid pdf structure|all files failed to load: .*\((?:corrupt|unknown)\)|failed to parse (?:number|pdf object|pdf stream|pdf literal string)|expected next byte to be|parser stalled|did not find expected keyword|missing catalog|due to corrupt page tree/i.test(message || '')
   ) {
     friendly   = t('err_encrypted_pdf');
     errorType  = 'pdf_damaged';

@@ -102,6 +102,21 @@ await test('a spreadsheet printed over 2 pages comes back as ONE table, its head
   if (c.A2 !== 1000 || c.A61 !== 1059 || c.A62 !== undefined) throw new Error(`rows A2=${c.A2} A61=${c.A61} A62=${c.A62}`);
 });
 
+await test('Chinese invoice cells use the supplied character and keep wrapped text in one cell', async () => {
+  const directory = path.join(__dirname, '..', 'corpus', 'groundtruth', 'tables');
+  for (const [layout, lineBreak] of [['plain', ''], ['ruled', '\n']]) {
+    const { page } = await open(null, path.join(directory, `zh-CN-${layout}.pdf`));
+    const values = await cells(await convert(page));
+    if (values.A8 !== '透明胶带' || values.A9 !== `带不干胶封条的A4大号邮寄信${lineBreak}封`) {
+      throw new Error(`${layout}: item cells: ${JSON.stringify([values.A8, values.A9])}`);
+    }
+    if (values.B9 !== 100 || values.D9 !== 85 || values.D10 !== 2316) {
+      throw new Error(`${layout}: wrapped item quantities or totals were shifted`);
+    }
+    await page.context().close();
+  }
+});
+
 // A table too wide for the page (LibreOffice, 10 columns, A4): ID and Q1–Q5 on
 // pages 1–2, Q6–Q9 on pages 3–4, the same rows at the same heights. The
 // second band is numbers only: its labels must sit over their own numbers.
@@ -373,6 +388,25 @@ await test('a selected area without text shows an error and produces no XLSX', a
   await page.waitForFunction(() => document.getElementById('toast')?.textContent.includes('No extractable text in this area'));
   if (downloaded || await page.isVisible('#successCard')) throw new Error('An empty area generated an output.');
   await page.context().close();
+});
+
+await test('Arabic item names keep their original word boundaries in tables', async () => {
+  const directory = path.join(__dirname, '..', 'corpus', 'groundtruth', 'tables');
+  for (const layout of ['plain', 'ruled']) {
+    for (const digits of ['', '-arab']) {
+      const name = `ar-${layout}${digits}`;
+      const { page } = await open(null, path.join(directory, `${name}.pdf`));
+      const result = await cells(await convert(page));
+      const lineBreak = layout === 'ruled' ? '\n' : ' ';
+      if (result.E8 !== 'شريط لاصق شفاف' || result.E9 !== `مغلفات بريدية كبيرة مقاس A4 مع شريط${lineBreak}لاصق`) {
+        throw new Error(`${name}: item cells: ${JSON.stringify([result.E8, result.E9])}`);
+      }
+      if (result.D9 !== 100 || result.C9 !== 0.85 || result.B9 !== 85 || result.B10 !== 2316) {
+        throw new Error(`${name}: numbers were changed or shifted`);
+      }
+      await page.context().close();
+    }
+  }
 });
 
 await test('source fills, text colour and size reach a valid XLSX without changing numbers', async () => {

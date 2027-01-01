@@ -237,8 +237,13 @@ const _MAX_IMG_EDGE = 1800; // px cap on the long edge when re-encoding — a
 // necessarily re-encoded here, not just optionally for a size win.
 export async function _p2mdExtractImageBlob(page, imgId, canvasFactory) {
   if (!canvasFactory) return null;
+  // A picture on more than one page belongs to the document from its second
+  // page on (pdf.js: "g_…" ids, in commonObjs): waited for among the page's
+  // own objs, it never came — PDF→Markdown stopped at "Reading page 2/5" for
+  // good on a school test with a logo on every page (2026-12-29).
+  const objs = String(imgId).startsWith('g_') ? page.commonObjs : page.objs;
   const imgData = await new Promise(resolve => {
-    try { page.objs.get(imgId, resolve); } catch { resolve(null); }
+    try { objs.get(imgId, resolve); } catch { resolve(null); }
   });
   if (!imgData || !imgData.width || !imgData.height) return null;
   const { width, height, kind, data, bitmap } = imgData;

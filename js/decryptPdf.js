@@ -249,6 +249,18 @@ export async function decryptOwnerOnly(bytes) {
 }
 
 /**
+ * Rewrites a PDF with qpdf, which rebuilds a broken cross-reference table on
+ * the way — for the repair (repairPdf.js) of a file pdf-lib can't parse at all.
+ * An encrypted file with no open password comes out decrypted too.
+ *
+ * @param {Uint8Array} bytes - Raw PDF bytes
+ * @returns {Promise<Uint8Array|null>} the rewritten bytes; null if it needs a password
+ */
+export async function rebuildPdf(bytes) {
+  return _qpdfRun(bytes, ['--password=']);
+}
+
+/**
  * Decrypts a PDF using a real, user-supplied open password — for the
  * Unlock PDF tool. Unlike decryptOwnerOnly(), a null result here typically
  * means the password was simply wrong, not that decryption is impossible.
@@ -288,4 +300,22 @@ export async function preprocessPdfBuffer(buffer) {
     throw err;
   });
   return decrypted ? decrypted.buffer : buffer;
+}
+
+/**
+ * The file's bytes for pdf-lib in a tool's panel: decrypted when it has only an
+ * owner password — by the add-time check (files.js), else here. pdf-lib's
+ * ignoreEncryption reads nothing kept in an encrypted object stream: Organize,
+ * Rotate, Split Manga and Resize said "Could not read PDF: Expected instance of
+ * e, but got instance of undefined" on an AES owner-locked school test made by
+ * iText (owner's report, 2026-12-29); the tools reading through pdf.js opened it.
+ *
+ * @param {File} file - a selected file (files.js)
+ * @returns {Promise<ArrayBuffer>}
+ */
+export async function bytesForPdfLib(file) {
+  await file._encryptionCheck?.catch(() => {});
+  if (file._decryptedBuffer) return file._decryptedBuffer.slice(0);
+  const buf = await file.arrayBuffer();
+  return file._pdfMeta?.mayBeEncrypted === false ? buf : preprocessPdfBuffer(buf);
 }
