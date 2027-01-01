@@ -302,6 +302,30 @@ export function initCompressOptions(file) {
   }
 
   _render(file, null);
+  _applyLinkParams();
+}
+
+// An address can set the compression — for AI agents and links (2027-01-01):
+// ?level=light|standard|maximum|screen (or low|medium|high), ?target=500KB or
+// 2MB (a size to fit, as typed into the size field). Read once, then dropped
+// from the address, as N-up's link does: a reload starts from the defaults.
+const _LINK_LEVELS = { light: 'low', low: 'low', standard: 'medium', medium: 'medium', maximum: 'high', high: 'high', screen: 'screen' };
+function _applyLinkParams() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('level') && !q.has('target')) return;
+  const level = _LINK_LEVELS[String(q.get('level')).toLowerCase()];
+  if (level) { _selectPreset(level); _presetAutoSelected = true; _presetFromScan = false; }
+  const size = String(q.get('target') || '').trim().match(/^(\d+(?:\.\d+)?)\s*(kb|mb)$/i);
+  const field = id('compressTargetValue');
+  if (size && field) {
+    const bytes = Number(size[1]) * (size[2].toLowerCase() === 'kb' ? 1e3 : 1e6);
+    field.value = String(Math.round(bytes / (_targetUnit === 'KB' ? 1e3 : 1e6) * 10) / 10);
+    _setTargetOn(true);
+    _readTypedTarget();
+    _updateTimeEstimate();
+    _syncDpiNote();
+  }
+  history.replaceState(history.state, '', location.pathname + location.hash);
 }
 
 /**
