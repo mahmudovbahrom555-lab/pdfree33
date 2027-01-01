@@ -657,16 +657,23 @@ export function _isVerifiedBot(signatureAgent, verifiedBotCategory) {
 // network is a mark only (x_net=hosting), not "automated": people use VPNs
 // there too — but 99 % of the no-referrer visits from SG / os=other added no
 // file (2026-12-24..30). Only the category is kept, never the network's name.
+// Our own checks (the deploy's corpus-diff gate runs every corpus document
+// through pdfree.io — ~190 opens per tool a day, 2027-01-01) send
+// X-PDFree-Check: <name> and are recorded as kind=check, x_agent=ours:<name>,
+// so "Automated" shows outside bots and agents apart from us. Anyone can send
+// the header; it can only move an event out of the people's numbers.
 // Mutates props (x_agent / x_kind / x_net, never client-supplied); returns the
 // name to record the event under.
 const _HOSTING_RE = /\b(amazon|aws|digitalocean|hetzner|ovh|alibaba|aliyun|tencent cloud|linode|akamai connected cloud|oracle (?:corporation|cloud)|vultr|choopa|contabo|leaseweb|scaleway|m247|datacamp|microsoft azure|google cloud)\b/i;
-export function _classifyVisit(eventName, props, signatureAgent, verifiedBotCategory, asOrganization) {
-  const agent = _classifyAgent(signatureAgent, verifiedBotCategory);
-  const bot = !agent && _isVerifiedBot(signatureAgent, verifiedBotCategory);
-  const kind = agent ? 'agent' : bot ? 'bot' : props.x_webdriver === 'yes' ? 'webdriver' : '';
+export function _classifyVisit(eventName, props, signatureAgent, verifiedBotCategory, asOrganization, ourCheck) {
+  const check = /^[a-z0-9-]{1,32}$/.test(String(ourCheck || '')) ? ourCheck : '';
+  const agent = !check && _classifyAgent(signatureAgent, verifiedBotCategory);
+  const bot = !check && !agent && _isVerifiedBot(signatureAgent, verifiedBotCategory);
+  const kind = check ? 'check' : agent ? 'agent' : bot ? 'bot' : props.x_webdriver === 'yes' ? 'webdriver' : '';
   delete props.x_webdriver; delete props.x_agent; delete props.x_kind; delete props.x_net;
   if (kind) props.x_kind = kind;
-  if (agent) props.x_agent = agent;
+  if (check) props.x_agent = `ours:${check}`;
+  else if (agent) props.x_agent = agent;
   else if (bot) props.x_agent = `bot:${String(verifiedBotCategory).slice(0, 60)}`;
   if (_HOSTING_RE.test(String(asOrganization || ''))) props.x_net = 'hosting';
   return kind ? `Automated ${eventName}` : eventName;
@@ -776,7 +783,7 @@ async function handleAnalytics(request, env) {
   const { os, app } = _classifyPlatform(request.headers.get('User-Agent'));
   props.os  = os;
   props.app = app;
-  const recordAs = _classifyVisit(eventName, props, request.headers.get('Signature-Agent'), request.cf?.verifiedBotCategory, request.cf?.asOrganization);
+  const recordAs = _classifyVisit(eventName, props, request.headers.get('Signature-Agent'), request.cf?.verifiedBotCategory, request.cf?.asOrganization, request.headers.get('X-PDFree-Check'));
 
   if (!env.ANALYTICS) {
     console.log(`[analytics] ANALYTICS binding missing, event=${eventName} — dropped`);
