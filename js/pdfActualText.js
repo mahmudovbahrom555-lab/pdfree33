@@ -59,6 +59,37 @@ export function createActualTextReader(pdfDoc) {
   };
 }
 
+// A printed Han character can share a glyph with a different character. Use
+// the author's ActualText for single-character spans while keeping the
+// original item for cell boundaries and the source font and colour.
+const HAN_CHARACTER = /^\p{Script=Han}$/u;
+export function hanActualTextReplacements(items, spans) {
+  const replacements = new Map();
+  if (!spans) return replacements;
+  const starts = [];
+  items.forEach((item, i) => {
+    if (item.type === 'beginMarkedContent' || item.type === 'beginMarkedContentProps') starts.push(i);
+  });
+  if (starts.length !== spans.length) return replacements;
+  starts.forEach((start, i) => {
+    const actual = spans[i]?.trim();
+    if (!actual || !HAN_CHARACTER.test(actual)) return;
+    let source;
+    let end = start + 1;
+    // The text reader can put a space item from a gap inside the span.
+    for (; typeof items[end]?.str === 'string'; end++) {
+      if (!items[end].str.trim()) continue;
+      if (source) return;
+      source = items[end];
+    }
+    const drawn = source?.str?.trim();
+    if (drawn && drawn !== actual && HAN_CHARACTER.test(drawn) && items[end]?.type === 'endMarkedContent') {
+      replacements.set(source, source.str.replace(drawn, actual));
+    }
+  });
+  return replacements;
+}
+
 // The page's BDC/BMC operators in drawing order, each its /ActualText or null.
 export function actualTextSpans(PDFLib, doc, pageIndex) {
   const { PDFName, PDFDict, PDFArray, PDFRawStream, PDFStream, decodePDFRawStream } = PDFLib;

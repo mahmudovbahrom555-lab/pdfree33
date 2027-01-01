@@ -7,7 +7,7 @@
 
 import { strict as assert } from 'assert';
 import * as PDFLib from 'pdf-lib';
-import { actualTextSpans } from '../js/pdfActualText.js';
+import { actualTextSpans, hanActualTextReplacements } from '../js/pdfActualText.js';
 import { applyActualText } from '../js/textLayoutUtils.js';
 
 let passed = 0, failed = 0;
@@ -63,6 +63,16 @@ await test('a Form XObject\'s marked content, where it is drawn', async () => {
 // pdf.js items: the shape getTextContent({ includeMarkedContent: true }) returns
 const it = (str, x, w, y = 700) => ({ str, transform: [12, 0, 0, 12, x, y], width: w, dir: 'rtl' });
 const B = { type: 'beginMarkedContentProps', tag: 'Span' }, E = { type: 'endMarkedContent' };
+
+await test('Han ActualText substitutes one character on its original item only', async () => {
+  const name = it(' 吉', 82, 12);
+  const amount = it('200', 100, 25);
+  const twoGlyphs = it('東京', 126, 26);
+  const items = [B, it(' ', 71, 11), name, E, B, amount, E, B, twoGlyphs, E];
+  assert.deepEqual(hanActualTextReplacements(items, ['𠮷', '三', '京']), new Map([[name, ' 𠮷']]));
+  assert.equal(name.str, ' 吉');
+  assert.equal(hanActualTextReplacements(items, ['𠮷']).size, 0);
+});
 
 await test('Chrome\'s initial yeh: Persian form (ToUnicode) → Arabic form, same position', async () => {
   // "يقدم": the glyph's ToUnicode says U+FBFE, its ActualText ي
