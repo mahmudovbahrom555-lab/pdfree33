@@ -102,6 +102,22 @@ await test('a spreadsheet printed over 2 pages comes back as ONE table, its head
   if (c.A2 !== 1000 || c.A61 !== 1059 || c.A62 !== undefined) throw new Error(`rows A2=${c.A2} A61=${c.A61} A62=${c.A62}`);
 });
 
+// A statement continued on page 2 without its heading, income and expense
+// filled only now and then (experiment 2, 2027-01-01): page 2 broke into
+// four-column pieces and Text lines — 6 of 20 rows lost, income and expense in
+// one column. Now one table: row 42 is page 2's first row, its income in C,
+// its expense column D empty; row 61 the last, an expense in D.
+await test('a statement continued without its heading comes back as ONE table, income and expense apart', async () => {
+  const { page } = await open(null, path.join(__dirname, '..', 'fixtures', 'pdf2excel', 'statement-no-repeat-header.pdf'));
+  const file = await convert(page);
+  const zip = await JSZip.loadAsync(fs.readFileSync(file));
+  const names = [...(await zip.file('xl/workbook.xml').async('string')).matchAll(/<sheet [^>]*name="([^"]+)"/g)].map(m => m[1]);
+  if (names.filter(n => n.startsWith('Table')).length !== 1) throw new Error(`sheets: ${names.join(', ')}`);
+  const c = await cells(file);
+  if (c.C42 !== 1361.77 || (c.D42 ?? '') !== '' || c.E42 !== 23293.16) throw new Error(`row 42: ${JSON.stringify([c.A42, c.B42, c.C42, c.D42, c.E42])}`);
+  if (c.D61 !== 623.54 || c.E61 !== 29889.61 || c.A62 !== undefined) throw new Error(`row 61: ${JSON.stringify([c.C61, c.D61, c.E61, c.A62])}`);
+});
+
 await test('Chinese invoice cells use the supplied character and keep wrapped text in one cell', async () => {
   const directory = path.join(__dirname, '..', 'corpus', 'groundtruth', 'tables');
   for (const [layout, lineBreak] of [['plain', ''], ['ruled', '\n']]) {
