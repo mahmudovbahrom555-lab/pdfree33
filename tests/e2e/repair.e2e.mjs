@@ -136,6 +136,29 @@ try {
     await ctx.close();
   });
 
+  // 2027-01-01: a Split user on a signed Chinese PDF, "pages 1 and 2 have no
+  // content" — the xref names older copies of their content than the last ones
+  // in the file, which pdf-lib read (js/staleCopies.js). Rewritten when added.
+  for (const [tool, url, copies] of [['Split', '/split-pdf/?mode=single', 1], ['Merge', '/merge-pdf/', 2]]) {
+    await test(`${tool}, a file whose xref names older copies of pages 1-2 than the last ones: pages keep their text, counted`, async () => {
+      const ctx = await browser.newContext({ serviceWorkers: 'block' });
+      const page = await ctx.newPage();
+      const notices = [];
+      await page.route('**/api/analytics', r => { const b = r.request().postDataJSON?.(); if (b?.event === 'Tool Notice') notices.push(b.props?.notice); r.fulfill({ status: 204 }); });
+      await page.addInitScript(() => { const o = URL.createObjectURL.bind(URL); URL.createObjectURL = x => { if (x instanceof Blob && /pdf/.test(x.type) && x.size) window.__pdf = x; return o(x); }; });
+      await page.goto(BASE_URL + url, { waitUntil: 'load' });
+      const file = { name: 'stale-copy.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(FIX, 'stale-copy.pdf')) };
+      await page.setInputFiles('#fileInput', Array.from({ length: copies }, (_, i) => ({ ...file, name: `stale-copy-${i + 1}.pdf` })));
+      await page.waitForFunction(() => !document.getElementById('mergeBtn').disabled, null, { timeout: 30000 });
+      await page.waitForTimeout(1500);
+      await page.click('#mergeBtn');
+      const { pages, text } = await resultText(page);
+      if (pages !== 3 * copies || !/Stale copy page 1/.test(text) || !/Stale copy page 2/.test(text) || !/Stale copy page 3/.test(text)) throw new Error(`${pages} pages: ${text}`);
+      if (!notices.includes('stale_copies_rebuilt')) throw new Error(`notices: ${notices.join(', ')}`);
+      await ctx.close();
+    });
+  }
+
   // N-up (2026-12-25: 11 failures of a damaged file from 2 people, no repair tapped)
   await test('Pages per sheet, a catalog that is not the page tree: repair button → a result', async () => {
     const ctx = await browser.newContext({ serviceWorkers: 'block' });

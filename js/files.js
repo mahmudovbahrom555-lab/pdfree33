@@ -9,7 +9,8 @@ import { sniffFileType, esc, fmtSize, id, hide, isFileAccepted, isMergeImage, is
 import { showToast, acceptsPhotos } from './ui.js';
 import { ACCEPTED_MIME, TOOLS, getLocalizedTool } from './config.js';
 import { t, tp } from './i18n.js';
-import { decryptOwnerOnly } from './decryptPdf.js';
+import { decryptOwnerOnly, rebuildPdf } from './decryptPdf.js';
+import { hasUpdate, staleObjectCopies } from './staleCopies.js';
 import { detectSignature } from './signedPdf.js';
 import { trackToolNotice, trackFileRejected } from './analytics.js';
 import { maxFileMb, tooLargeTip, mayRunShort } from './fileLimits.js';
@@ -369,9 +370,29 @@ function _afterAdd(added) {
         // must appear, not default to "no password needed").
         document.dispatchEvent(new CustomEvent('pdfree:file-decrypted'));
         renderList();
+      } else if (f.size <= STALE_SCAN_MAX && await hasUpdate(f).catch(() => false)) {
+        await _rebuildStale(f);
       }
     });
   }
+}
+
+// A file saved with an update whose xref names an older copy of an object
+// than the last one in the file (staleCopies.js): every viewer and our
+// preview show the page, pdf-lib read the stale copy — pages came out empty
+// (reproduced 2027-01-01 after a Split report on a signed Chinese PDF).
+// Rewritten here by qpdf, which reads it as viewers do, into the
+// prepared-bytes slot every tool reads. Its signature is no longer valid, as
+// the tool's own output's would not be (signedConfirm.js asks either way).
+// Counted, rewritten or not. Over 100 MB not looked at: qpdf runs out of
+// memory there (decryptPdf.js), and a phone would spend seconds reading it.
+const STALE_SCAN_MAX = 100 * 1024 * 1024;
+async function _rebuildStale(f) {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  if (!await staleObjectCopies(bytes).catch(() => 0)) return;
+  const rebuilt = await rebuildPdf(bytes).catch(() => null);
+  if (rebuilt) f._decryptedBuffer = rebuilt.slice().buffer;
+  trackToolNotice(_currentTool, rebuilt ? 'stale_copies_rebuilt' : 'stale_copies_kept');
 }
 
 // Whether pdf.js asks for a password to open `file` (an empty one isn't enough).
