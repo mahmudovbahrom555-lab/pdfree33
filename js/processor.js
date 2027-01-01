@@ -5,6 +5,7 @@
 //  processor.js — PDF processing via Web Worker
 // ============================================================
 
+import { lineHeightPx, CS_SMALL_LINE_PX } from './cleanScanTextSize.js';
 import { readExcelPaint, styleExcelTable, applyExcelStyles } from './pdf2excelStyles.js';
 import { excelAreaContainsText } from './pdf2excelArea.js';
 import { arabicWordSpacing } from './pdf2excelArabic.js';
@@ -1801,6 +1802,22 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
     // on this thread while the worker cleans the current one — they took
     // turns: on a phone 194 s of drawing waited on 555 s of cleaning for an
     // 81 MB scan (2026-12-30). The same bitmaps either way.
+    // Standard quality looks at the first pages' text: lines under
+    // CS_SMALL_LINE_PX at 144 dpi lose thin strokes in cleaning, so such a
+    // document is cleaned at 216 dpi (js/cleanScanTextSize.js). Decided once,
+    // on the first of up to 3 pages where lines can be measured.
+    let runScale   = scale;
+    let sizeChecks = scale === 2 ? 3 : 0;
+    const smallText = (canvas, s) => {
+      sizeChecks--;
+      const x0 = Math.floor(canvas.width / 4), w = Math.max(1, Math.floor(canvas.width / 2));
+      const px = lineHeightPx(canvas.getContext('2d').getImageData(x0, 0, w, canvas.height).data, w, canvas.height);
+      if (px == null) return false;
+      sizeChecks = 0;
+      if (px * 2 / s >= CS_SMALL_LINE_PX) return false;
+      runScale = 3;
+      return true;
+    };
     const drawPage = async i => {
       const page = await pdfDoc.getPage(i);
       const vp1  = page.getViewport({ scale: 1 }); // unscaled viewport = page size in points
@@ -1812,7 +1829,7 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
       // nothing a scan holds is lost below that), the canvas is released as
       // soon as its bitmap exists, and a failed allocation is retried once at
       // half the size instead of failing the whole document.
-      const renderPage = async s => {
+      const renderPage = async (s, measure = false) => {
         const vp     = page.getViewport({ scale: s });
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(vp.width));
@@ -1823,15 +1840,16 @@ async function _runCleanScan(filesSnapshot, { mode = 'clean', strength = 0.5, sc
         }
         try {
           await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+          if (measure && smallText(canvas, s)) return null;   // drawn again at 216 dpi
           return await createImageBitmap(canvas);
         } finally {
           canvas.width = 0; canvas.height = 0;
         }
       };
-      const fit = Math.min(scale, Math.sqrt(_CS_MAX_PIXELS / (vp1.width * vp1.height)));
+      const fitFor = s => Math.min(s, Math.sqrt(_CS_MAX_PIXELS / (vp1.width * vp1.height)));
       let bitmap;
-      try { bitmap = await renderPage(fit); }
-      catch { bitmap = await renderPage(fit / 2); }
+      try { bitmap = (await renderPage(fitFor(runScale), sizeChecks > 0)) ?? await renderPage(fitFor(runScale)); }
+      catch { bitmap = await renderPage(fitFor(runScale) / 2); }
       page.cleanup?.();
       return { bitmap, vp1 };
     };
