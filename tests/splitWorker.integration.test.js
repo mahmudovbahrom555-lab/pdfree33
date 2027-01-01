@@ -482,6 +482,95 @@ await test('SPLIT-37EA: a healthy tree has nothing to recount', async () => {
   expect(self.fixPageTreeCounts(doc)).toBe(0);
 });
 
+// ── Form fields of removed pages (2027-01-01) ──────────────────
+// A form's fields live in the catalog's /AcroForm, not in the pages: a split
+// kept every field of every page — with its value — in each output, not shown
+// but in the file (found testing a zh Split report). Same class as the
+// bookmarks of removed pages above.
+async function _buildForm3Page() {
+  const { PDFDocument, PDFName } = PDFLib;
+  const doc = await PDFDocument.load(_normal3.slice(0));
+  const form = doc.getForm();
+  const pages = doc.getPages();
+  pages.forEach((page, i) => {
+    const f = form.createTextField(`f${i + 1}`);
+    f.setText(`SECRET-${i + 1}`);
+    f.addToPage(page, { x: 50, y: 50, width: 200, height: 20 });
+  });
+  const shared = form.createTextField('shared');   // one field, widgets on pages 1 and 3
+  shared.setText('SHARED-VALUE');
+  shared.addToPage(pages[0], { x: 50, y: 100, width: 200, height: 20 });
+  shared.addToPage(pages[2], { x: 50, y: 100, width: 200, height: 20 });
+  doc.catalog.lookup(PDFName.of('AcroForm')).set(PDFName.of('CO'), doc.context.obj([form.getTextField('f1').ref, form.getTextField('f3').ref]));
+  // XFA in a second save: a save after getForm() drops it
+  const withXfa = await PDFDocument.load(await doc.save());
+  withXfa.catalog.lookup(PDFName.of('AcroForm')).set(PDFName.of('XFA'), withXfa.context.register(withXfa.context.flateStream('<xdp><f1>SECRET-1</f1><f3>SECRET-3</f3></xdp>')));
+  withXfa.catalog.set(PDFName.of('NeedsRendering'), PDFLib.PDFBool.True);
+  const bytes = await withXfa.save();
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+}
+const _form3 = await _buildForm3Page();
+// every string and stream in the file, decoded — what anyone opening it can read
+async function _allText(buf) {
+  const doc = await PDFLib.PDFDocument.load(buf);
+  let text = '';
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    text += obj.toString();
+    if (obj instanceof PDFLib.PDFRawStream) { try { text += new TextDecoder().decode(PDFLib.decodePDFRawStream(obj).decode()); } catch { /* not decodable */ } }
+  }
+  text += text.replace(/<([0-9A-Fa-f]+)>/g, (_, h) => h.match(/../g).map(b => String.fromCharCode(parseInt(b, 16))).join(''));   // hex strings
+  const acro = doc.catalog.lookup(PDFLib.PDFName.of('AcroForm'));
+  const xfa = !!acro?.has(PDFLib.PDFName.of('XFA')), needsRendering = doc.catalog.has(PDFLib.PDFName.of('NeedsRendering'));
+  return { doc, text, xfa, needsRendering };   // read before getForm(), which drops /XFA from its copy
+}
+const fieldNames = doc => doc.getForm().getFields().map(f => f.getName()).sort();
+
+await test('form: the test file holds every value, and the split of it did too (the leak)', async () => {
+  const { text, xfa } = await _allText(clone(_form3));
+  expect(xfa).toBe(true);
+  for (const v of ['SECRET-1', 'SECRET-2', 'SECRET-3', 'SHARED-VALUE']) expect(text.includes(v)).toBe(true);
+});
+
+await test('form, single mode: page 2 alone keeps its own field and value, none of pages 1 and 3, no XFA', async () => {
+  await handleSplit({ file: clone(_form3) }, { pages: [2], mode: 'single' });
+  const { doc, text, xfa, needsRendering } = await _allText(lastDone().result);
+  expect(xfa).toBe(false);
+  expect(needsRendering).toBe(false);
+  expect(JSON.stringify(fieldNames(doc))).toBe('["f2"]');
+  expect(doc.getForm().getTextField('f2').getText()).toBe('SECRET-2');
+  for (const v of ['SECRET-1', 'SECRET-3', 'SHARED-VALUE']) if (text.includes(v)) throw new Error(`${v} still in the file`);
+});
+
+await test('form, single mode: a field with widgets on pages 1 and 3 keeps only page 1\'s widget; /CO lists only kept fields', async () => {
+  await handleSplit({ file: clone(_form3) }, { pages: [1, 2], mode: 'single' });
+  const { doc, text } = await _allText(lastDone().result);
+  const co = doc.catalog.lookup(PDFLib.PDFName.of('AcroForm')).lookup(PDFLib.PDFName.of('CO'));
+  expect(co.size()).toBe(1);
+  expect(JSON.stringify(fieldNames(doc))).toBe('["f1","f2","shared"]');
+  expect(doc.getForm().getTextField('shared').acroField.getWidgets().length).toBe(1);
+  expect(text.includes('SECRET-3')).toBe(false);
+});
+
+await test('form, separate mode: each page\'s file holds only that page\'s fields', async () => {
+  await handleSplit({ file: clone(_form3) }, { pages: [1, 2, 3], mode: 'separate' });
+  const parts = messages.filter(m => m.type === 'page');
+  const seen = [];
+  for (const p of parts) {
+    const { doc, text } = await _allText(p.buffer);
+    seen.push(fieldNames(doc).join(','));
+    const own = new Set(fieldNames(doc));
+    for (const [name, v] of [['f1', 'SECRET-1'], ['f2', 'SECRET-2'], ['f3', 'SECRET-3']]) if (!own.has(name) && text.includes(v)) throw new Error(`${p.name}: ${v}`);
+  }
+  expect(JSON.stringify(seen)).toBe('["f1,shared","f2","f3,shared"]');
+});
+
+await test('form: all pages kept — the form is left as it was (XFA too)', async () => {
+  await handleSplit({ file: clone(_form3) }, { pages: [1, 2, 3], mode: 'single' });
+  const { doc, xfa } = await _allText(lastDone().result);
+  expect(xfa).toBe(true);
+  expect(JSON.stringify(fieldNames(doc))).toBe('["f1","f2","f3","shared"]');
+});
+
 console.log(`\n${'─'.repeat(40)}`);
 console.log(`Tests: ${passed + failed} | ✓ ${passed} | ${failed > 0 ? '✗ ' + failed : '0 failed'}`);
 if (failed > 0) process.exit(1);
