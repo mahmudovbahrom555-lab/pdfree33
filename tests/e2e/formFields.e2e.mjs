@@ -158,6 +158,31 @@ try {
 
 let downloadedB64 = null;
 
+// The editor's save button with no field placed: it closed the editor, and
+// the message asked to click the page that was no longer there (8 files
+// added, 0 runs, 2026-12-17..27). Now the editor stays, says so, and the
+// message goes once a field is placed.
+await test('save with no field: the editor stays open and says why; a placed field then saves', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(BLOB_HOOK);
+    const wrap = await openEditor(page);
+    await page.click('#ffModalSaveBtn');
+    await page.waitForTimeout(400);
+    const st = await page.evaluate(() => ({ open: !!document.querySelector('.ff-modal--open'), msg: document.getElementById('ffModalMsg')?.hidden === false ? document.getElementById('ffModalMsg').textContent : '' }));
+    if (!st.open) throw new Error('the editor closed');
+    if (!/place at least one field/i.test(st.msg)) throw new Error(`message: "${st.msg}"`);
+    await clickAtPageFraction(page, wrap, 0.3, 0.1);
+    await page.waitForTimeout(200);
+    if (await page.evaluate(() => document.getElementById('ffModalMsg')?.hidden === false)) throw new Error('message stayed after a field was placed');
+    const blob = await saveAndCapture(page);
+    if (!blob) throw new Error('no PDF after a field was placed');
+  } finally {
+    await context.close();
+  }
+});
+
 await test('click-place-name-save produces a downloaded PDF', async () => {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();

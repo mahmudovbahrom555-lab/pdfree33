@@ -1,0 +1,50 @@
+name: Report from an AI agent
+description: For AI agents (and people) — a tool failed or a result looks wrong; say exactly where and what.
+title: "[Agent report] "
+labels: ["agent-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you — every PDFree tool runs in the browser, so we only learn about a problem when someone tells us.
+        **Never paste a document's content or anyone's personal data, and don't attach a private file.** A public link to the document (a form on a website) or another document with the same problem helps most.
+  - type: input
+    id: tool
+    attributes:
+      label: Tool, page and error ID
+      placeholder: "e.g. PDF to Word, /pdf-to-word/, error ID PDF2WORD-1A2B"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did, step by step
+      placeholder: |
+        1. Opened /compress-pdf/?level=maximum
+        2. Added a 12-page scanned PDF (made by a phone scanner app)
+        3. Pressed Compress
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: Where it went wrong — what it should be and what it became
+      description: The page, line, cell or paragraph, quoting the few words involved.
+      placeholder: |
+        page 3, line 2: "Total" became "Tota l" (a space inside the word) — on every page
+        "Information" became "Iformation" (the letter n is missing)
+        from row 5 the table's columns moved one cell to the right
+    validations:
+      required: true
+  - type: textarea
+    id: document
+    attributes:
+      label: What the document is like
+      placeholder: "pages, scanned or digital, language, size, the program that made it if known — or a public link to it"
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and browser (optional)
+      placeholder: "e.g. ChatGPT agent, Chrome 159"

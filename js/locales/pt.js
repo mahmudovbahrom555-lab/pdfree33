@@ -77,6 +77,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ A processar...',
+  btn_eta_min:      '≈ {m} min restantes',
+  btn_eta_lt1:      '< 1 min restante',
   drop_mobile_hint: 'Abra a app Ficheiros e selecione um PDF — não Fotos ou Câmara',
   drop_mobile_hint_photos: "Os PDFs ficam no app Arquivos e as fotos na galeria — aqui os dois funcionam",
   drop_batch_hint:  'Selecione vários arquivos para processá-los todos de uma vez — você receberá um ZIP com os resultados.',
@@ -287,6 +289,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: 'Dica: divida o PDF primeiro e processe cada parte.',
   too_large_tip_computer: 'Num computador, no Chrome ou Edge com 8 GB de memória ou mais, o limite é de {max} MB.',
   file_over_limit: 'Acima do limite de {max} MB neste dispositivo',
+  file_may_run_short: "⚠️ Este celular pode não ter memória livre suficiente para um arquivo de {size}: o navegador pode fechar a página antes do fim. Feche primeiro outras abas e apps.",
+  file_short_memory_badge: "Pode precisar de mais memória do que este celular tem livre",
+  run_cut_short: "⚠️ O último processamento não terminou: o navegador fechou esta página enquanto a ferramenta trabalhava. Num celular, isso costuma significar que a memória acabou. Feche outras abas e apps e tente de novo.",
   warn_total_too_large: '⚠️ Tamanho total: {size} — limite do navegador: {max} MB. Remova alguns ficheiros para continuar.',
 
   // splitUI

@@ -23,6 +23,7 @@ import { loadingRow, infoBanner, presetRememberCard } from './uiComponents.js';
 import { loadPdfJs }        from './pdf2jpgUI.js'; // reuse CDN loader with retry logic
 import { getDocumentFromFile } from './pdfRange.js';
 import { loadPdfLib }       from './lazyLibs.js';
+import { bytesForPdfLib }   from './decryptPdf.js';
 import { loadPreset, clearPreset } from './presets.js';
 import { t, tp }            from './i18n.js';
 
@@ -95,7 +96,7 @@ export async function initResizeOptions(file) {
     await loadPdfLib();
     if (gen !== _initGen) return;
     const { PDFDocument } = window.PDFLib;
-    const buf = await file.arrayBuffer();
+    const buf = await bytesForPdfLib(file);
     const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
     if (gen !== _initGen) return;
 

@@ -30,19 +30,18 @@ test('nothing about the file but its size band', () => {
   assert.equal(sent[0].body.props.size, 'unknown');
 });
 
-// An automated browser (2026-11-24): only Tool Open and Tool Success go out,
-// marked x_webdriver, for the server to keep when a signed agent sent them
-// (ChatGPT's cloud browser) and drop otherwise (our own test runs).
-test('automated browser: Tool Open goes out marked, other events do not', () => {
+// An automated browser: every event goes out marked x_webdriver, and the
+// server counts it apart under "Automated …" (2026-12-30; before, only Tool
+// Open and Tool Success went out, and the server dropped them unless signed).
+test('automated browser: events go out marked x_webdriver', () => {
   Object.defineProperty(globalThis.navigator, 'webdriver', { value: true, configurable: true });
   try {
     sent.length = 0;
     trackToolStart('compress', 1048576);
-    assert.equal(sent.length, 0);
     trackToolOpen('merge');
-    assert.equal(sent.length, 1);
-    assert.equal(sent[0].body.event, 'Tool Open');
-    assert.equal(sent[0].body.props.x_webdriver, 'yes');
+    assert.equal(sent.length, 2);
+    assert.deepEqual(sent.map(x => x.body.event), ['Tool Start', 'Tool Open']);
+    assert.ok(sent.every(x => x.body.props.x_webdriver === 'yes'));
   } finally {
     delete globalThis.navigator.webdriver;
   }

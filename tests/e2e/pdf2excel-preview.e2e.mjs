@@ -354,6 +354,25 @@ await test('a selected area without text shows an error and produces no XLSX', a
   await page.context().close();
 });
 
+await test('Arabic item names keep their original word boundaries in tables', async () => {
+  const directory = path.join(__dirname, '..', 'corpus', 'groundtruth', 'tables');
+  for (const layout of ['plain', 'ruled']) {
+    for (const digits of ['', '-arab']) {
+      const name = `ar-${layout}${digits}`;
+      const { page } = await open(null, path.join(directory, `${name}.pdf`));
+      const result = await cells(await convert(page));
+      const lineBreak = layout === 'ruled' ? '\n' : ' ';
+      if (result.E8 !== 'شريط لاصق شفاف' || result.E9 !== `مغلفات بريدية كبيرة مقاس A4 مع شريط${lineBreak}لاصق`) {
+        throw new Error(`${name}: item cells: ${JSON.stringify([result.E8, result.E9])}`);
+      }
+      if (result.D9 !== 100 || result.C9 !== 0.85 || result.B9 !== 85 || result.B10 !== 2316) {
+        throw new Error(`${name}: numbers were changed or shifted`);
+      }
+      await page.context().close();
+    }
+  }
+});
+
 await test('source fills, text colour and size reach a valid XLSX without changing numbers', async () => {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);

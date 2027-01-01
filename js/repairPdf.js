@@ -10,7 +10,13 @@
 //  runner already reads before the original (see processor.js's
 //  "_decryptedBuffer ? … : preprocessPdfBuffer(…)"), so the retry needs no
 //  per-tool code. A file with nothing to fix is left exactly as it was.
+//
+//  A file pdf-lib can't parse at all — "Failed to parse number (line:56946 …)",
+//  13 Split runs of one file, 2026-12-28 — is first rewritten by qpdf, which
+//  rebuilds its cross-reference table, then repaired as above.
 // ============================================================
+
+import { rebuildPdf } from './decryptPdf.js';
 
 let _worker = null;
 
@@ -32,10 +38,14 @@ export async function repairFiles(files) {
   for (const f of files) {
     if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
     const original = f._decryptedBuffer ? f._decryptedBuffer.slice(0) : await f.arrayBuffer();
-    try {
-      const { result } = await _repairOne(original);
-      if (result) { f._decryptedBuffer = result; repaired++; }
-    } catch { /* unreadable even for the repair — left as it was */ }
+    const rebuilt = await _repairOne(original.slice(0)).then(({ result }) => result, async () => {
+      // pdf-lib couldn't parse it: qpdf's rewrite, then the same repair on that —
+      // kept only if pdf-lib reads the rewrite (else the retry fails the same way)
+      const bytes = await rebuildPdf(new Uint8Array(original)).catch(() => null);
+      if (!bytes) return null;
+      return _repairOne(bytes.slice().buffer).then(({ result }) => result ?? bytes.slice().buffer, () => null);
+    });
+    if (rebuilt) { f._decryptedBuffer = rebuilt; repaired++; }
   }
   return repaired;
 }

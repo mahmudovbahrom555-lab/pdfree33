@@ -269,6 +269,29 @@ await test('Document Scanner: B&W preserves fine strokes on shaded paper and off
   }
 });
 
+// Closed while the edge finder (OpenCV) still loads: the review read the
+// photo's size after the wait, from a canvas the close had cleared —
+// "Cannot read properties of null (reading 'width')" @scanCameraUI.js
+// (Tool Error, 2026-12-28). OpenCV is slow on a phone; here it's held 6 s.
+await test('Document Scanner: closing the camera while the edge finder loads — no error', async () => {
+  const camera = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  try {
+    const page = await camera.newPage({ ...devices['Pixel 7'], serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message.slice(0, 160)));
+    await page.route('**/vendor/opencv.js*', async r => { await new Promise(res => setTimeout(res, 6000)); await r.continue().catch(() => {}); });
+    await page.goto(BASE_URL + '/scan-document/');
+    await page.locator('#sdTakePhotoBtn').tap();
+    await page.locator('#scanCamCaptureBtn').tap();
+    await page.waitForTimeout(300);
+    await page.locator('#scanCamClose').tap();
+    await page.waitForTimeout(9000);
+    if (errors.length) throw new Error(errors.join(' | '));
+  } finally {
+    await camera.close();
+  }
+});
+
 await test('Document Scanner: keep scanning, review two pages, and export the page kept', async () => {
   const camera = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   try {

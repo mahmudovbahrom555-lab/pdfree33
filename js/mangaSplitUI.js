@@ -25,6 +25,7 @@ import { loadingRow, infoBanner, checkbox } from './uiComponents.js';
 import { loadPdfJs } from './pdf2jpgUI.js';  // reuse CDN loader with retry logic
 import { getDocumentFromFile } from './pdfRange.js';
 import { loadPdfLib } from './lazyLibs.js';
+import { bytesForPdfLib } from './decryptPdf.js';
 import { t, tp } from './i18n.js';
 import { trackMangaSurveyAnswer } from './analytics.js';
 
@@ -61,7 +62,7 @@ export async function initMangaSplitOptions(file) {
   try {
     await loadPdfLib();
     const { PDFDocument } = window.PDFLib;
-    const buf = await file.arrayBuffer();
+    const buf = await bytesForPdfLib(file);
     const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
 
     _pageCount = doc.getPageCount();

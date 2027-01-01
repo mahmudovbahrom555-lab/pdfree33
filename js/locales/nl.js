@@ -77,6 +77,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ Verwerken...',
+  btn_eta_min:      '≈ {m} min te gaan',
+  btn_eta_lt1:      '< 1 min te gaan',
   drop_mobile_hint: 'Open de Bestanden-app en selecteer een PDF — niet Foto\'s of Camera',
   drop_mobile_hint_photos: "Pdf's staan in de app Bestanden, foto's in uw galerij — hier werken ze allebei",
   drop_batch_hint:  'Selecteer meerdere bestanden om ze allemaal tegelijk te verwerken — je krijgt een ZIP met de resultaten.',
@@ -287,6 +289,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: 'Tip: splits de PDF eerst en verwerk elk deel afzonderlijk.',
   too_large_tip_computer: 'Op een computer, in Chrome of Edge met 8 GB geheugen of meer, is de limiet {max} MB.',
   file_over_limit: 'Boven de limiet van {max} MB op dit apparaat',
+  file_may_run_short: "⚠️ Deze telefoon heeft mogelijk niet genoeg vrij geheugen voor een bestand van {size}: de browser kan de pagina sluiten voordat het klaar is. Sluit eerst andere tabbladen en apps.",
+  file_short_memory_badge: "Heeft mogelijk meer geheugen nodig dan deze telefoon vrij heeft",
+  run_cut_short: "⚠️ De vorige verwerking is niet afgerond: de browser sloot deze pagina terwijl de tool bezig was. Op een telefoon betekent dat meestal dat het geheugen op was. Sluit andere tabbladen en apps en probeer het opnieuw.",
   warn_total_too_large: '⚠️ Totale grootte: {size} — browserlimiet: {max} MB. Verwijder enkele bestanden om door te gaan.',
 
   // splitUI

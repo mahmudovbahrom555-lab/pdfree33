@@ -55,6 +55,7 @@ import { initHomepageEngagement }                 from './homepageEngagement.js'
 import { initRageClickDetection }                 from './rageClicks.js';
 import { t }                                      from './i18n.js';
 import { saveHandoff, restoreHandoff, sweepExpiredHandoff } from './handoff.js';
+import { takeCutShortRun } from './cutShortRun.js';
 
 // ── Module-level constants ────────────────────────────────────
 const TRANSLATE_PDF = 'translatePdf';
@@ -2077,6 +2078,17 @@ function _countLangSwitch() {
   } catch { /* storage unavailable: not counted */ }
 }
 
+// The browser closed this tab under a run (js/cutShortRun.js): the page came
+// back empty, and the person was told nothing.
+function _sayCutShortRun() {
+  const tool = takeCutShortRun();
+  if (!tool) return;
+  const msg = t('run_cut_short');
+  const splitHelps = !['split', 'jpg2pdf', 'imageConvert', 'docx2pdf', 'excel2pdf'].includes(tool);   // a PDF in, and not Split itself
+  showToast(splitHelps ? `${msg} ${t('too_large_tip_split')}` : msg, 20000);
+  trackToolNotice(tool, 'cut_short');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   forgetStoredSignals();
   // opened as an installed app: a return, counted with nothing stored
@@ -2098,6 +2110,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initFileListeners();
   initEvents();
+  _sayCutShortRun();
   initRageClickDetection();
   _initPWA();
   _prefetchHeavyAssets();

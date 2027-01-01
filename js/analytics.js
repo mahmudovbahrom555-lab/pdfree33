@@ -25,6 +25,7 @@
 import { getLang } from './config.js';
 import { safetyReportProps, safetyResultProps, safetyErrorType } from './safetyAnalytics.js';
 import { visitSource } from './visitSource.js';
+import { markRun, unmarkRun } from './cutShortRun.js';
 
 // Ephemeral, in-memory-only grouping key — generated fresh on every page
 // load, never written to localStorage/sessionStorage/cookies, never sent
@@ -60,17 +61,13 @@ function _track(eventName, props = {}) {
     if (typeof window === 'undefined') return;
     // Automated browsers (Playwright/Puppeteer/Selenium set navigator.webdriver)
     // are not users: the corpus gate and e2e runs against production added
-    // ~300 fake Merge "Tool Success" events in one week (2026-10-01 cross-sell
-    // re-check), and automated bots would skew the numbers the same way. A test
-    // that must see a real event can override the flag in an init script:
-    // Object.defineProperty(navigator, 'webdriver', { get: () => false }).
-    // An AI agent's cloud browser may be automated too (2026-11-24): Tool Open
-    // and Tool Success still go out, marked, and the server keeps them only
-    // when the request is signed by an agent (src/index.js _classifyAgent).
-    if (navigator.webdriver) {
-      if (eventName !== 'Tool Open' && eventName !== 'Tool Success') return;
-      props = { ...props, x_webdriver: 'yes' };
-    }
+    // ~300 fake Merge "Tool Success" events in one week (2026-10-01). They are
+    // marked, and the server counts them apart under "Automated …" names
+    // (src/index.js _classifyVisit) — AI agents' cloud browsers among them, a
+    // channel to watch (owner, 2026-12-30). A test that must see a person's
+    // event overrides the flag: Object.defineProperty(navigator, 'webdriver',
+    // { get: () => false }).
+    if (navigator.webdriver) props = { ...props, x_webdriver: 'yes' };
     // locale/session first — no caller ever passes these explicitly, but
     // this keeps the merge order intentional rather than accidental.
     const fullProps = { locale: getLang(), session: _sessionId, ...props };
@@ -109,8 +106,15 @@ if (typeof globalThis.window?.addEventListener === 'function') {   // none in No
     for (const tool of Object.keys(_timers)) {
       _track('Tool Leave', { tool, x_pct: _progressPct(), x_after_s: _roundDuration(performance.now() - _timers[tool]) });
     }
+    unmarkRun();   // left by the person, not cut short by the browser
+    if (_lastTool && !_fileAdded && !Object.keys(_timers).length) {
+      _track('Left Without File', { tool: _lastTool, x_open: _openBand(performance.now() - _openedAt), x_drop_seen: _dropSeen ? 'yes' : 'no', x_tools: String(_toolsOpened) });
+    }
   });
+  window.addEventListener('pageshow', e => { const tool = Object.keys(_timers)[0]; if (e.persisted && tool) markRun(tool); });
 }
+// the run's mark goes with the last run still going (js/cutShortRun.js)
+function _runEnded() { if (!Object.keys(_timers).length) unmarkRun(); }
 const _inputs = {};   // tool → bytes in, from trackToolStart (no caller passed a size: every success said "unknown")
 
 /**
@@ -128,7 +132,39 @@ function _visitSource() {
 }
 export function trackToolOpen(tool) {
   _lastTool = tool;
+  if (!_openedAt) _openedAt = performance.now();
+  _toolsOpened++;
   _track('Tool Open', { tool, x_src: _visitSource() });
+}
+
+// Left Without File (2026-12-30): half of the sessions that opened a tool
+// added no file anywhere, and 93 % of those never opened the file picker —
+// whether they went in 3 s (not the page they wanted) or after a minute
+// (read it, unsure) isn't known. When the page goes with a tool opened, no
+// file added and nothing running: how long it was open (a band), whether the
+// file area was ever on screen, how many tools were opened — nothing else
+// (privacy page: "the page was left without adding a file").
+let _openedAt = 0, _toolsOpened = 0, _fileAdded = false, _dropSeen = false;
+function _openBand(ms) {
+  const s = ms / 1000;
+  return s < 5 ? '<5s' : s < 15 ? '5-15s' : s < 30 ? '15-30s' : s < 60 ? '30-60s' : s < 180 ? '1-3min' : '>3min';
+}
+if (typeof document !== 'undefined') {
+  // a file chosen or dropped anywhere: tools with their own pickers (Read,
+  // PDF translation) don't go through trackFileAdded
+  document.addEventListener('change', e => { if (e.target?.type === 'file' && e.target.files?.length) _fileAdded = true; }, true);
+  document.addEventListener('drop', e => { if (e.dataTransfer?.files?.length) _fileAdded = true; }, true);
+}
+if (typeof document !== 'undefined' && typeof IntersectionObserver === 'function') {
+  const watch = () => {
+    const zones = ['dropZone', 'heroDropZone'].map(id => document.getElementById(id)).filter(Boolean);
+    if (!zones.length) return;
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting && e.target.offsetHeight)) { _dropSeen = true; io.disconnect(); }
+    });
+    zones.forEach(z => io.observe(z));
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch, { once: true }); else watch();
 }
 
 /** Call when a tool starts processing — inputSize: bytes of the files it was given.
@@ -139,6 +175,7 @@ export function trackToolStart(tool, inputSize = 0) {
   _timers[tool] = performance.now();
   _inputs[tool] = inputSize;
   _hiddenSinceStart = typeof document !== 'undefined' && document.hidden;
+  markRun(tool);
   _track('Tool Start', { tool, size: _sizeBucket(inputSize) });
 }
 
@@ -150,6 +187,7 @@ export function trackToolStart(tool, inputSize = 0) {
 export function trackToolSuccess(tool, { inputSize = 0, outputSize = 0, requestedCount, successCount, mode, pages, ocrPages } = {}) {
   const durationMs = _timers[tool] ? performance.now() - _timers[tool] : null;
   delete _timers[tool];
+  _runEnded();
   inputSize ||= _inputs[tool] || 0;
   delete _inputs[tool];
 
@@ -223,6 +261,7 @@ export function trackCompressTarget(details) {
 /** Track tool cancellations — useful for UX insight */
 export function trackToolCancel(tool) {
   delete _timers[tool];
+  _runEnded();
   delete _inputs[tool];
   _track('Tool Cancel', { tool });
 }
@@ -232,6 +271,7 @@ export function trackToolCancel(tool) {
 // Before it, only adds that left exactly one file in the list were counted —
 // compare File Added only within one definition.
 export function trackFileAdded(tool, fileSize = 0) {
+  _fileAdded = true;
   _track('File Added', { tool, size: _sizeBucket(fileSize), def: 2 });
 }
 
@@ -270,6 +310,7 @@ if (typeof document !== 'undefined') {
 export function trackToolError(tool, errorType = 'unknown') {
   const size = _inputs[tool];
   delete _timers[tool];
+  _runEnded();
   delete _inputs[tool];
   _track('Tool Error', { tool, error_type: errorType,
     x_size: _sizeBucket(size), x_hidden: _hiddenSinceStart ? 'yes' : 'no', x_acted: _acted ? 'yes' : 'no' });

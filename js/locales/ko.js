@@ -79,6 +79,8 @@ window.PDFREE_LOCALE = {
 
   // ui
   btn_processing:   '⏳ 처리 중...',
+  btn_eta_min:      '약 {m}분 남음',
+  btn_eta_lt1:      '1분 미만 남음',
   drop_mobile_hint: '파일 앱을 열고 PDF를 선택하세요 — 사진이나 카메라 아님',
   drop_mobile_hint_photos: "PDF는 파일 앱에, 사진은 갤러리에 있습니다 — 둘 다 사용할 수 있습니다",
   drop_batch_hint:  '여러 파일을 선택하면 한 번에 처리할 수 있습니다 — 결과는 ZIP으로 받습니다.',
@@ -289,6 +291,9 @@ window.PDFREE_LOCALE = {
   too_large_tip_split: '팁: 먼저 PDF를 분할한 후 각 부분을 처리하세요.',
   too_large_tip_computer: '컴퓨터의 Chrome 또는 Edge(메모리 8GB 이상)에서는 한도가 {max} MB입니다.',
   file_over_limit: '이 기기의 한도 {max} MB 초과',
+  file_may_run_short: "⚠️ 이 휴대폰에는 {size} 파일을 처리할 여유 메모리가 부족할 수 있습니다. 끝나기 전에 브라우저가 페이지를 닫을 수 있습니다. 먼저 다른 탭과 앱을 닫으세요.",
+  file_short_memory_badge: "이 휴대폰의 여유 메모리보다 많이 필요할 수 있습니다",
+  run_cut_short: "⚠️ 지난 작업이 끝나지 않았습니다. 도구가 작업하는 동안 브라우저가 이 페이지를 닫았습니다. 휴대폰에서는 보통 메모리가 부족했다는 뜻입니다. 다른 탭과 앱을 닫고 다시 시도하세요.",
   warn_total_too_large: '⚠️ 총 크기: {size} — 브라우저 한도: {max} MB. 파일을 일부 제거하여 계속하세요.',
 
   // splitUI
