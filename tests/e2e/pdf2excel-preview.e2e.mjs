@@ -181,7 +181,7 @@ await test('a two-row heading (LibreOffice print, "Costs" over B–D, "Sales" ov
   if (!/ySplit="2"/.test(xml) || !/<autoFilter ref="A2:F72"/.test(xml)) throw new Error('not frozen/filtered below both heading rows');
 });
 
-async function tableInput(tables, ruled) {
+async function tableInput(tables, ruled, { boldFirstRow = ruled } = {}) {
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -191,7 +191,7 @@ async function tableInput(tables, ruled) {
     rows.forEach((row, r) => {
       row.forEach((value, c) => {
         if (value === '') return;
-        const font = ruled && r === 0 ? bold : regular;
+        const font = boldFirstRow && r === 0 ? bold : regular;
         page.drawText(String(value), { x: left + c * width + 6, y: top - r * height - 13, size: 10, font });
       });
     });
@@ -207,6 +207,42 @@ async function tableInput(tables, ruled) {
   }
   return { name: 'records.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
 }
+
+await test('a multipage table without headings keeps every amount numeric and each record on one sheet', async () => {
+  const rows = Array.from({ length: 75 }, (_, i) => [
+    new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+    String(i + 1).padStart(5, '0'),
+    i === 0 ? '12,50' : '1,234',
+  ]);
+  const input = await tableInput([rows.slice(0, 34), rows.slice(34, 68), rows.slice(68)], true, { boldFirstRow: false });
+  const { page } = await open(null, input);
+  const file = await convert(page);
+  const values = await cells(file);
+  const zip = await JSZip.loadAsync(fs.readFileSync(file));
+  if (zip.file('xl/worksheets/sheet2.xml')) throw new Error('the table split across Excel sheets');
+  for (const [i, [date, code]] of rows.entries()) {
+    const row = i + 1;
+    const serial = (Date.parse(date) - Date.UTC(1899, 11, 30)) / 86400000;
+    if (values[`A${row}`] !== serial || values[`B${row}`] !== code || values[`C${row}`] !== (i === 0 ? 12.5 : 1.234)) {
+      throw new Error(`wrong date, code or amount on Excel row ${row}: ${JSON.stringify([values[`A${row}`], values[`B${row}`], values[`C${row}`]])}`);
+    }
+  }
+  if (Object.keys(values).length !== rows.length * 3) throw new Error('extra or missing cells in the download');
+  const xml = await zip.file('xl/worksheets/sheet1.xml').async('string');
+  if (/<autoFilter|state="frozen"/.test(xml)) throw new Error('the first record is treated as a heading');
+  if (await page.locator('#p2ePreview th').count()) throw new Error('the preview treats the first record as a heading');
+  const preview = await page.locator('#p2ePreview tbody tr').first().locator('td').allTextContents();
+  if (preview.join('|') !== '2026-01-01|00001|12.5') throw new Error(`preview values: ${preview.join(', ')}`);
+});
+
+await test('unbolded year labels remain headers when the rows below contain numbers', async () => {
+  const rows = [['Region', '2024', '2025'], ['North', 32, 45], ['East', 64, 55], ['West', 11, 14]];
+  const { page } = await open(null, await tableInput([rows], true, { boldFirstRow: false }));
+  const values = await cells(await convert(page));
+  if (values.B1 !== '2024' || values.C1 !== '2025' || values.B2 !== 32) throw new Error('the year labels lost their header type');
+  const headings = await page.locator('#p2ePreview thead th').allTextContents();
+  if (headings.join('|') !== rows[0].join('|')) throw new Error(`preview headings: ${headings.join(', ')}`);
+});
 
 await test('a borderless export keeps identical entries and their order on the same page', async () => {
   const rows = [['Cable', 4, 18], ['Adapter', 6, 30], ['Cable', 4, 18], ['Case', 7, 21], ['Adapter', 6, 30]];

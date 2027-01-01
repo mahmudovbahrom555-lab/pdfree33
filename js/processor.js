@@ -4253,8 +4253,8 @@ async function _runPdf2Excel(filesSnapshot, signal, { decimalSeparator, area }) 
       cellStyles: table.previewStyles,
       columnWidths: table.previewColumnWidths,
       rowHeights: table.rowHeights?.slice(0, 5),
-      rows: table.rows.slice(0, 5).map((row, ri) => ri < (table.headerRows ?? 1) ? row :
-        row.map(text => _p2ePreviewCell(_p2eCellValue(text, _p2eTableMark(table.rows, decimalSeparator))))),
+      headerRows: table.headerRows,
+      rows: table.previewRows,
     })),
   };
   const tableNote = tables.length
@@ -4285,8 +4285,9 @@ export function _p2eBuildWorkbook(tables, textRows, decimalSeparator) {
     const sheet = workbook.addWorksheet(`Table ${i + 1}`.slice(0, 31));
 
     // A table that writes 1.234,56 elsewhere reads its 1,234 the same way.
-    const decimalMark = _p2eTableMark(tbl.rows, decimalSeparator);
-    const headerRows = tbl.headerRows ?? 1;
+    const headerRows = tbl.headerRows ?? (_p2eStartsWithData(tbl) ? 0 : 1);
+    const decimalMark = _p2eTableMark(tbl.rows, decimalSeparator, headerRows);
+    tbl.headerRows = headerRows;
     tbl.rows.forEach((row, ri) => {
       if (ri < headerRows) { sheet.addRow(row); return; } // header stays plain text
       const parsed    = row.map(cell => _p2eCellValue(cell, decimalMark));
@@ -4310,7 +4311,7 @@ export function _p2eBuildWorkbook(tables, textRows, decimalSeparator) {
     }
 
     const colCount = tbl.rows[0]?.length || 0;
-    if (tbl.rows.length > headerRows && colCount > 0) {
+    if (headerRows > 0 && tbl.rows.length > headerRows && colCount > 0) {
       sheet.views = [{ state: 'frozen', ySplit: headerRows }];
       sheet.autoFilter = {
         from: { row: headerRows, column: 1 },
@@ -4332,11 +4333,12 @@ export function _p2eBuildWorkbook(tables, textRows, decimalSeparator) {
       sheet.mergeCellsWithoutStyle(row + 1, from + 1, row + rowSpan, to + 1);
     }
     tbl.previewColumnWidths = sheet.columns.map(col => col.width);
-    tbl.previewStyles = tbl.rows.slice(0, 5).map((row,r) => row.map((_,c) => {
-      const cell = sheet.getCell(r + 1, c + 1);
-      return { font: cell.font, fill: cell.fill, border: cell.border,
-        alignment: { horizontal: typeof cell.value === 'number' ? 'right' : 'left', ...cell.alignment } };
-    }));
+    const previewCells = tbl.rows.slice(0, 5).map((row, r) => row.map((_, c) => sheet.getCell(r + 1, c + 1)));
+    tbl.previewRows = previewCells.map(row => row.map(_p2ePreviewCell));
+    tbl.previewStyles = previewCells.map(row => row.map(cell => ({
+      font: cell.font, fill: cell.fill, border: cell.border,
+      alignment: { horizontal: typeof cell.value === 'number' ? 'right' : 'left', ...cell.alignment },
+    })));
   });
 
   if (textRows.length) {
@@ -5195,6 +5197,25 @@ function _p2eHasHeader(table) {
     row.some((text, col) => first[col]?.trim() && isTypedValue(text)));
 }
 
+// Some tables start with a record (for example, a selected part of a ledger).
+// Require a date or formatted number in a column that continues with that
+// type. Plain integers can be labels such as years or numbered periods.
+function _p2eStartsWithData({ rows, boldRows, merges }) {
+  if (rows.length < 3 || boldRows?.has(0) || merges?.some(merge => merge.row === 0)) return false;
+  const following = rows.slice(1, 4);
+  const kind = text => {
+    const { value, numFmt } = _p2eCellValue(text);
+    if (value instanceof Date) return 'date';
+    if (typeof value === 'number') return numFmt?.endsWith('%') ? 'percent' : 'number';
+    return null;
+  };
+  return rows[0].some((text, col) => {
+    if (!/[.,%$€£¥\u066B\u066C-]/.test(_p2eNormalize(text))) return false;
+    const type = kind(text);
+    return type && following.filter(row => kind(row[col]) === type).length >= 2;
+  });
+}
+
 // A wide spreadsheet printed on several pages across (2026-11-25): the columns
 // that don't fit print on later pages — "down, then over" (all rows of columns
 // A–F, then of G–L) or "over, then down" — with the same rows at the same
@@ -5771,9 +5792,9 @@ function _p2eMagnitude(text) {
 
 // The decimal mark a table's own unambiguous numbers use: "1,234.56" or
 // "0.5" say ".", "12,50" or "1.234,56" say ",". null when nothing says.
-export function _p2eDecimalMark(rows) {
+export function _p2eDecimalMark(rows, headerRows = 1) {
   const votes = { '.': 0, ',': 0 };
-  rows.slice(1).forEach(row => row.forEach(cell => {
+  rows.slice(headerRows).forEach(row => row.forEach(cell => {
     const { magnitude } = _p2eMagnitude(_p2eNormalize(cell));
     if (!/[.,]/.test(magnitude)) return;
     const readings = _p2eReadings(magnitude);
@@ -5787,10 +5808,10 @@ export function _p2eDecimalMark(rows) {
 
 // The decimal mark one table is read with: the person's choice ('dot' or
 // 'comma'), else ('auto') what the table's own numbers say, else ".".
-export function _p2eTableMark(rows, decimalSeparator = 'auto') {
+export function _p2eTableMark(rows, decimalSeparator = 'auto', headerRows = 1) {
   if (decimalSeparator === 'dot') return '.';
   if (decimalSeparator === 'comma') return ',';
-  return _p2eDecimalMark(rows) ?? '.';
+  return _p2eDecimalMark(rows, headerRows) ?? '.';
 }
 
 // decimalMark settles a lone separator such as 1,234: "." reads it as one
