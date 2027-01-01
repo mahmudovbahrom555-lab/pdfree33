@@ -182,6 +182,14 @@ test('automated visits are counted apart, under "Automated …" — webdriver, a
   expect(_classifyVisit('Tool Success', ag, '"https://chatgpt.com"', undefined, '')).toBe('Automated Tool Success');
   expect(ag.x_kind).toBe('agent'); expect(ag.x_agent).toBe('chatgpt.com');
 });
+test('our own checks (X-PDFree-Check) are recorded apart from outside bots and agents; a malformed name is ignored', () => {
+  const ci = { tool: 'merge', x_webdriver: 'yes' };
+  expect(_classifyVisit('Tool Open', ci, null, undefined, 'Microsoft Corporation', 'corpus-diff')).toBe('Automated Tool Open');
+  expect(ci.x_kind).toBe('check'); expect(ci.x_agent).toBe('ours:corpus-diff');
+  const odd = { tool: 'merge' };
+  expect(_classifyVisit('Tool Open', odd, null, undefined, '', 'Not A Name!')).toBe('Tool Open');
+  expect(odd.x_kind).toBe(undefined);
+});
 test('a hosting network is a mark on a person\'s event, not "automated"; client-sent marks are thrown away', () => {
   const p = { tool: 'split', x_kind: 'fake', x_agent: 'fake', x_net: 'fake' };
   expect(_classifyVisit('Tool Open', p, null, undefined, 'Alibaba US Technology Co., Ltd.')).toBe('Tool Open');

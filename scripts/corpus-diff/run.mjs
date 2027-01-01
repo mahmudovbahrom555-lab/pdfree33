@@ -39,6 +39,9 @@ const JOBS = Math.max(1, Number(arg('jobs', 2)));
 
 async function runOnce(browser, base, file) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
+  // run against pdfree.io on every deploy: say so, so the Worker records these
+  // visits as our own check, not as people or outside bots (src/index.js _classifyVisit)
+  await context.route('**/api/analytics', route => route.continue({ headers: { ...route.request().headers(), 'x-pdfree-check': 'corpus-diff' } }));
   const page = await context.newPage();
   try {
     await page.addInitScript(() => {
