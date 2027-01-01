@@ -341,6 +341,68 @@ function _filterOutlinesForSurvivors(doc, survivingRefTags) {
 // links and tags for the kept pages stay intact, and whatever only the removed
 // pages used is no longer reached from the catalog or document info and is
 // dropped before saving.
+// A form's fields are listed in the catalog's /AcroForm, not in the pages:
+// removePage() left every field of every page — its value too — in each
+// output, not shown but in the file (found 2027-01-01 testing a zh Split
+// report). Same class as the bookmarks above. Kept: the fields with a widget
+// on a page that stays, and of those only those widgets; the rest leaves
+// /Fields and /CO and its value, and _pruneUnreachable drops it. XFA holds
+// every field's data as well: it goes when a page goes (viewers then show
+// the AcroForm fields).
+function _filterFormForSurvivors(doc) {
+  const { PDFName, PDFDict, PDFArray, PDFRef } = PDFLib;
+  const ctx = doc.context;
+  const acro = doc.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
+  if (!acro) return;
+  // widgets of the pages left — read from the page tree, as getPages()'s
+  // cache still lists the removed pages (see 'separate' below)
+  const onPage = new Set();
+  const walk = node => {
+    const kids = node.lookupMaybe(PDFName.of('Kids'), PDFArray);
+    for (let i = 0; kids && i < kids.size(); i++) {
+      const kid = ctx.lookup(kids.get(i));
+      if (!(kid instanceof PDFDict)) continue;
+      if (kid.get(PDFName.of('Type')) === PDFName.of('Page')) {
+        const annots = kid.lookupMaybe(PDFName.of('Annots'), PDFArray);
+        for (let a = 0; annots && a < annots.size(); a++) { const ref = annots.get(a); if (ref instanceof PDFRef) onPage.add(ref.tag); }
+      } else walk(kid);
+    }
+  };
+  walk(doc.catalog.lookup(PDFName.of('Pages'), PDFDict));
+  const kept = new Set();
+  const keep = ref => {
+    const node = ctx.lookup(ref);
+    if (!(node instanceof PDFDict)) return false;
+    const kids = node.lookupMaybe(PDFName.of('Kids'), PDFArray);
+    let stays = !kids && ref instanceof PDFRef && onPage.has(ref.tag);
+    if (kids) {
+      const left = PDFArray.withContext(ctx);
+      for (let i = 0; i < kids.size(); i++) if (keep(kids.get(i))) left.push(kids.get(i));
+      node.set(PDFName.of('Kids'), left);
+      stays = left.size() > 0;
+    }
+    if (stays) { if (ref instanceof PDFRef) kept.add(ref.tag); return true; }
+    for (const key of ['V', 'DV', 'RV', 'AP']) node.delete(PDFName.of(key));
+    return false;
+  };
+  const fields = acro.lookupMaybe(PDFName.of('Fields'), PDFArray);
+  if (fields) {
+    const left = PDFArray.withContext(ctx);
+    for (let i = 0; i < fields.size(); i++) if (keep(fields.get(i))) left.push(fields.get(i));
+    acro.set(PDFName.of('Fields'), left);
+  }
+  const order = acro.lookupMaybe(PDFName.of('CO'), PDFArray);
+  if (order) {
+    const left = PDFArray.withContext(ctx);
+    for (let i = 0; i < order.size(); i++) { const ref = order.get(i); if (ref instanceof PDFRef && kept.has(ref.tag)) left.push(ref); }
+    if (left.size()) acro.set(PDFName.of('CO'), left); else acro.delete(PDFName.of('CO'));
+  }
+  if (acro.has(PDFName.of('XFA'))) {
+    acro.delete(PDFName.of('XFA'));
+    doc.catalog.delete(PDFName.of('NeedsRendering'));
+  }
+}
+
 function _pruneUnreachable(doc) {
   const { PDFRef, PDFDict, PDFArray, PDFStream, PDFName, PDFNull } = PDFLib;
   const ctx = doc.context;
@@ -474,7 +536,10 @@ async function _keepPages(peekDoc, pageCount, pages, options) {
   // down to only the bookmarks whose target page survived (see
   // _filterOutlinesForSurvivors's own header comment) closes the same leak
   // while preserving navigation for the pages that are actually still here.
-  if (pages.length < pageCount) _filterOutlinesForSurvivors(srcDoc, survivingRefTags);
+  if (pages.length < pageCount) {
+    _filterOutlinesForSurvivors(srcDoc, survivingRefTags);
+    _filterFormForSurvivors(srcDoc);
+  }
   _pruneUnreachable(srcDoc);
   return srcDoc.save();
 }
@@ -570,7 +635,10 @@ async function handleSplit(job, options) {
       // object survives per output, so the surviving set is just that page's
       // own ref — any bookmark that was pointing at THIS specific page (there
       // may be more than one) is kept, everything else dropped.
-      if (pageCount > 1) _filterOutlinesForSurvivors(pageDoc, new Set([survivingRefTag]));
+      if (pageCount > 1) {
+        _filterOutlinesForSurvivors(pageDoc, new Set([survivingRefTag]));
+        _filterFormForSurvivors(pageDoc);   // and its form fields, as in 'single'
+      }
       _pruneUnreachable(pageDoc);
       const bytes = await pageDoc.save();
       // THE FIX: send this page immediately and let its buffer be transferred

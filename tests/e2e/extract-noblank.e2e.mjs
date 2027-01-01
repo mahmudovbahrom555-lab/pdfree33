@@ -90,6 +90,47 @@ try {
     if (texts.length !== 3 || !/Text page one/.test(texts[0]) || !/Text page four/.test(texts[1]) || texts[2].trim() !== '5') throw new Error(JSON.stringify(texts));
   });
 
+  // A form's fields are in the catalog, not the pages: an extract kept every
+  // field of every page, its value too — not shown, but in the file
+  // (2027-01-01). pdf.js's getFieldObjects() lists what any reader finds.
+  await test('extract page 2 of a filled 3-page form: only page 2\'s field and value are in the file', async () => {
+    const form3 = await PDFDocument.create();
+    const font3 = await form3.embedFont(StandardFonts.Helvetica);
+    const form = form3.getForm();
+    for (let i = 1; i <= 3; i++) {
+      const pg = form3.addPage([300, 420]);
+      pg.drawText(`Form page ${i}`, { x: 40, y: 380, size: 18, font: font3 });
+      const f = form.createTextField(`field${i}`);
+      f.setText(`SECRET-${i}`);
+      f.addToPage(pg, { x: 40, y: 300, width: 200, height: 24 });
+    }
+    const file = path.join(os.tmpdir(), `pdfree-form3-${process.pid}.pdf`);
+    fs.writeFileSync(file, await form3.save());
+    const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+    await page.addInitScript(() => {
+      const orig = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = b => { if (b instanceof Blob && /pdf/.test(b.type)) window.__pdf = b; return orig(b); };
+    });
+    await page.goto(BASE_URL + '/extract-pdf/', { waitUntil: 'load' });
+    await page.setInputFiles('#fileInput', file);
+    await page.waitForSelector('#extRangeInput', { timeout: 30000 });
+    await page.fill('#extRangeInput', '2');
+    await page.locator('#extRangeInput').dispatchEvent('change');
+    await page.waitForFunction(() => !document.getElementById('mergeBtn').disabled, null, { timeout: 30000 });
+    await page.click('#mergeBtn');
+    await page.waitForFunction(() => window.__pdf, null, { timeout: 60000 });
+    const found = await page.evaluate(async () => {
+      await (await import('/js/pdf2jpgUI.js')).loadPdfJs();
+      const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await window.__pdf.arrayBuffer()) }).promise;
+      const fields = await doc.getFieldObjects() || {};
+      const p1 = await doc.getPage(1);
+      const text = (await p1.getTextContent()).items.map(t => t.str).join(' ');
+      const shown = (await p1.getAnnotations()).map(a => `${a.fieldName}=${a.fieldValue}`);
+      return { pages: doc.numPages, text, fields: Object.keys(fields).sort(), shown };
+    });
+    if (found.pages !== 1 || !/Form page 2/.test(found.text) || JSON.stringify(found.fields) !== '["field2"]' || JSON.stringify(found.shown) !== '["field2=SECRET-2"]') throw new Error(JSON.stringify(found));
+  });
+
   // Split by parts (2026-12-25): people re-ran Split up to 69 times on one
   // file, one range per run. Scissors between pages, "pages per file", or the
   // parts typed — one ZIP, a PDF per part.
