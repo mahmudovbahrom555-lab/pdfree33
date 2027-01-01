@@ -44,7 +44,7 @@ import fs from 'fs';
 import os from 'os';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument, StandardFonts, PDFName } from 'pdf-lib';
 
 const BASE_URL = process.env.PDFREE_BASE_URL || 'http://localhost:8934';
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'clean-scan', 'dark');
@@ -363,6 +363,34 @@ try {
       if (fills.length < 4) throw new Error(`assembly progress values: ${fills.join(', ')}`);
       console.log(`      assembly progress: ${fills.join(', ')}`);
     } finally { await ctx.close(); }
+  });
+
+  // Small text at Standard quality (2027-01-01): a page with lines under
+  // ~20 px at 144 dpi lost thin strokes in cleaning (Song 7 pt: 3 → 145 OCR
+  // errors), so it is cleaned at 216 dpi; a scan with normal-size text stays
+  // at 144. fixtures/clean-scan/small-zh-text.pdf: synthetic Noto Sans SC 7.5 pt.
+  async function outputPpi(file) {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    try {
+      const page = await ctx.newPage();
+      await page.addInitScript(() => { const o = URL.createObjectURL.bind(URL); URL.createObjectURL = x => { if (x instanceof Blob && x.type === 'application/pdf') window.__out = x; return o(x); }; });
+      await page.goto(BASE_URL + '/clean-scan/', { waitUntil: 'load' });
+      await page.setInputFiles('#fileInput', file);
+      await page.waitForFunction(() => !document.getElementById('mergeBtn').disabled, null, { timeout: 30000 });
+      await page.click('#mergeBtn');
+      await page.waitForFunction(() => window.__out, null, { timeout: 120000 });
+      const doc = await PDFDocument.load(Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(await window.__out.arrayBuffer())))));
+      const pg = doc.getPage(0), { width } = pg.getSize();
+      let widest = 0;
+      doc.context.enumerateIndirectObjects().forEach(([, o]) => { const w = o?.dict?.get?.(PDFName.of('Width'))?.asNumber?.(); if (w > widest) widest = w; });
+      return Math.round(widest / (width / 72));
+    } finally { await ctx.close(); }
+  }
+  await test('small Chinese text at Standard quality is cleaned at 216 dpi; normal-size text stays at 144', async () => {
+    const small = await outputPpi(path.join(FIX, '..', 'small-zh-text.pdf'));
+    const normal = await outputPpi(path.join(FIX, '..', '..', 'ppocr', 'zh-scan.pdf'));
+    if (small < 200 || normal > 160) throw new Error(`small ${small} ppi, normal ${normal} ppi`);
+    console.log(`      small text → ${small} ppi, normal → ${normal} ppi`);
   });
 
   if (process.env.CLEANSCAN_CORPUS) {

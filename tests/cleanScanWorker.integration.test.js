@@ -19,6 +19,7 @@
 // ============================================================
 
 const { readFileSync } = await import('fs');
+const { lineHeightPx, CS_SMALL_LINE_PX } = await import('../js/cleanScanTextSize.js');
 const { join, dirname } = await import('path');
 const { fileURLToPath } = await import('url');
 const __dir = dirname(fileURLToPath(import.meta.url));
@@ -276,6 +277,24 @@ test('median: the very same value as a full sort of the 3×3 window, every size 
     const d = rgba(w, h, levels), a = refMedian(d, w, h), b = _medianFilterGray(d, w, h, false);
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) throw new Error(`${w}x${h} levels${levels} pixel ${i}: ${a[i]} vs ${b[i]}`);
   }
+});
+
+// ── Small text → Clean Scan at 216 dpi (2027-01-01) ─────────────────────
+// Bands of dark rows stand for text lines; the detector returns their height.
+function bandsImage(w, lines, lineH, gap, { red = false } = {}) {
+  const h = lines * (lineH + gap) + gap, d = new Uint8ClampedArray(w * h * 4).fill(235);
+  for (let k = 0; k < lines; k++) for (let y = gap + k * (lineH + gap); y < gap + k * (lineH + gap) + lineH; y++)
+    for (let x = 0; x < w; x += 3) { const i = (y * w + x) * 4; d[i] = red ? 210 : 30; d[i + 1] = red ? 30 : 30; d[i + 2] = red ? 35 : 30; }
+  return { d, w, h };
+}
+test('line height: 8 lines of 14 px → 14 (small at 144 dpi); 26 px lines → 26 (not small)', () => {
+  const a = bandsImage(300, 8, 14, 10); expect(lineHeightPx(a.d, a.w, a.h)).toBe(14);
+  const b = bandsImage(300, 8, 26, 14); expect(lineHeightPx(b.d, b.w, b.h)).toBe(26);
+  expect(14 < CS_SMALL_LINE_PX).toBe(true); expect(26 < CS_SMALL_LINE_PX).toBe(false);
+});
+test('line height: red ink (a seal) is no text line; fewer than 5 lines decide nothing', () => {
+  const red = bandsImage(300, 8, 14, 10, { red: true }); expect(lineHeightPx(red.d, red.w, red.h)).toBe(null);
+  const few = bandsImage(300, 3, 14, 10); expect(lineHeightPx(few.d, few.w, few.h)).toBe(null);
 });
 
 console.log('\n' + '─'.repeat(50));
