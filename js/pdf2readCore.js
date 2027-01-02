@@ -39,6 +39,7 @@
 //  no-canvas-in-Node case.
 // ============================================================
 
+import { uprightVerticalText } from './pdf2wordVertical.js';
 import { detectTables, looksLikeProseNotData, looksLikeEnumeratedList } from './pdf2wordTables.js';
 import { pageIsRtl, linesInRegion } from './pdf2wordColumns.js';
 import { detectTableGrids, lineInGrid, gridRowsOfLines, gridHoldsTable } from './pdf2wordBorders.js';
@@ -940,6 +941,8 @@ export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCance
           width:    item.width || 0,
           fontSize,
           rtl:      item.dir === 'rtl',   // which end its first and last characters sit at (joinSplitNumbers)
+          // a vertical font's column, drawn top to bottom, as one item (pdf2wordVertical.js)
+          ...(item.dir === 'ttb' ? { ttb: item.height || 0 } : {}),
           rotated:  isRotated,
           bold:     _isFontBold(item.fontName) || BOLD_FONT_NAME_RE.test(fam),
           italic:   /italic|oblique/.test(fam),
@@ -980,6 +983,8 @@ export async function _p2wBuildPageData(pdfDoc, { onProgress = () => {}, isCance
     // so they don't pollute normal line-grouping.
     const items        = allMapped.filter(i => !i.rotated);
     const rotatedItems = allMapped.filter(i =>  i.rotated);
+    // vertical Japanese / Chinese: its columns turned into lines (pdf2wordVertical.js)
+    uprightVerticalText(items, pageW);
 
     // Group normal items into lines
     const lines = [];
