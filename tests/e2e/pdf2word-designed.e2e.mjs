@@ -305,6 +305,22 @@ await test('Chinese report keeps same-size H1 and H2 as editable Word headings w
     await page.close();
   }
 });
+// Vertical Japanese (columns right to left, one item a character): every row
+// used to run across all the columns — shuffled characters, one paragraph
+// per row (2027-01-02). Fixture: tests/fixtures/pdf2word/make-vertical.mjs.
+await test('vertical Japanese under a title across: the title, then each paragraph whole and in order', async () => {
+  const xml = await docxXml(await readFile(new URL('../fixtures/pdf2word/vertical-ja.pdf', import.meta.url)));
+  const texts = paragraphs(xml).map(textOf).map(t => t.replace(/\s/g, '')).filter(Boolean);
+  const all = texts.join('');
+  const want = ['春の行事のお知らせ',
+    '皆さん、今学期の春の運動会は四月十五日に学校の校庭で行われますので、早めに準備してください。',
+    '競技は徒競走、走り幅跳び、走り高跳び、リレーで、各クラスから少なくとも五人が参加します。',
+    'ご不明な点は体育係の山田先生までお問い合わせください。よい春をお過ごしください。'];
+  let at = -1;
+  for (const w of want) { const i = all.indexOf(w, at + 1); if (i <= at) throw new Error(`not in order: ${w.slice(0, 12)}… in ${all.slice(0, 80)}`); at = i; }
+  if (texts.length > 8) throw new Error(`${texts.length} paragraphs`);
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 
 await browser.close();
