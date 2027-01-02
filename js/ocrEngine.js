@@ -550,10 +550,20 @@ async function _judgeImage(cvs, worker, hint, newWorker, layerLang = null, prefe
     // 36 OCRed documents of the Arabic corpus come out the same (2026-10-18).
       || (layerLang && best.lang === layerLang && best.own >= 8 && best.share >= 0.15)) { decided = true; decide(); }
   };
+  // Chinese and Japanese are told apart only when both have read the page:
+  // one of them reading it well has the other read next. In turn, on a phone
+  // (no side lane), a Chinese page on the Chinese site waited for ara, heb,
+  // kor and rus before jpn — 270 of a page's 614 s on a Redmi 8 (2027-01-02).
   const lane = async (list, abandon) => {
-    for (const p of list) {
+    const queue = [...list];
+    while (queue.length) {
       if (decided) return;
+      const p = queue.shift();
       score(p, await tryModel(`${p.lang}+eng`, abandon));
+      const s = scored.find(x => x.lang === p.lang);
+      if (_CJK_PROBES.includes(p.lang) && s?.share >= 0.25 && s.own >= 15) {
+        queue.sort((a, b) => _CJK_PROBES.includes(b.lang) - _CJK_PROBES.includes(a.lang));
+      }
     }
   };
   (side.length && probes.length ? loaded.then(() => lane(side, () => decided)) : lane(side, () => decided)).catch(() => {});
