@@ -157,6 +157,24 @@ await test('Japanese: jpn — its kana and kanji outnumber chi_sim+eng\'s charac
   assert.equal(d.lang, 'jpn');
 });
 
+await test('on the Chinese site, a Chinese page has jpn read right after chi_sim — not after ara, heb, kor and rus (a phone, in turn)', async () => {
+  const page = { eng: engOn(37), 'chi_sim+eng': reading(91, { lat: 26, han: 483 }), 'jpn+eng': reading(64, { lat: 37, han: 190 }) };
+  const { d, probed } = await detect(page, { hint: 'chi_sim', sideLane: false });
+  assert.equal(d.lang, 'chi_sim');
+  assert.deepEqual(probed.slice(0, 2), ['chi_sim+eng', 'jpn+eng']);
+  assert.ok(!probed.some(l => /^(ara|heb|kor|rus)\+eng$/.test(l)), `probed ${probed}`);
+});
+await test('on the Japanese site, a Japanese page has chi_sim read right after jpn', async () => {
+  const page = { eng: engOn(5), 'chi_sim+eng': reading(40, { lat: 5, han: 61 }), 'jpn+eng': reading(92, { lat: 8, kana: 457, han: 144 }) };
+  const { d, probed } = await detect(page, { hint: 'jpn', sideLane: false });
+  assert.equal(d.lang, 'jpn');
+  assert.deepEqual(probed.slice(0, 2), ['jpn+eng', 'chi_sim+eng']);
+});
+await test('on the Chinese site, a Korean page chi_sim reads badly goes on in the usual order — kor found', async () => {
+  const page = { eng: engOn(12), 'chi_sim+eng': reading(40, { lat: 8, han: 12, low: 200 }), 'kor+eng': reading(89, { lat: 8, hang: 488 }) };
+  const { d } = await detect(page, { hint: 'chi_sim', sideLane: false });
+  assert.equal(d.lang, 'kor');
+});
 await test('English and Chinese paragraphs in turn: chi_sim+eng', async () => {
   const { d } = await detect({ eng: engOn(170), 'chi_sim+eng': reading(90, { lat: 164, han: 220 }) });
   assert.equal(d.lang, 'chi_sim+eng');
