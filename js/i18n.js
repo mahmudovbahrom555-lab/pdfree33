@@ -1235,7 +1235,6 @@ export const EN = {
   ocr_page_progress:         'OCR page {p} of {total} · {lang}{eta}',
   ocr_eta_min:               ' · ~{n} min left',
   ocr_eta_sec:               ' · ~{n}s left',
-  ocr_page_short:            'Page {p} / {total}',
   ocr_quality_complex:       ' · OCR confidence: {pct}% ({lang} — lower scores are typical for this script and do not indicate poor accuracy)',
   ocr_quality_excellent:     'Excellent ({pct}%)',
   ocr_quality_good:          'Good ({pct}%)',

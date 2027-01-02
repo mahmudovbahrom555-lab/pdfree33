@@ -1219,7 +1219,6 @@ window.PDFREE_LOCALE = {
   ocr_page_progress:         'OCR halaman {p} dari {total} · {lang}{eta}',
   ocr_eta_min:               ' · ~{n} menit lagi',
   ocr_eta_sec:               ' · ~{n}d lagi',
-  ocr_page_short:            'Halaman {p} / {total}',
   ocr_quality_complex:       ' · Keyakinan OCR: {pct}% ({lang} — skor lebih rendah wajar untuk skrip ini dan bukan tanda akurasi buruk)',
   ocr_quality_excellent:     'Sangat baik ({pct}%)',
   ocr_quality_good:          'Baik ({pct}%)',

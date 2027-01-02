@@ -1218,7 +1218,6 @@ window.PDFREE_LOCALE = {
   ocr_page_progress:         'OCR sayfa {p} / {total} · {lang}{eta}',
   ocr_eta_min:               ' · ~{n} dk kaldı',
   ocr_eta_sec:               ' · ~{n} sn kaldı',
-  ocr_page_short:            'Sayfa {p} / {total}',
   ocr_quality_complex:       ' · OCR güveni: %{pct} ({lang} — bu yazı sistemi için düşük puanlar normaldir ve kötü doğruluk anlamına gelmez)',
   ocr_quality_excellent:     'Mükemmel (%{pct})',
   ocr_quality_good:          'İyi (%{pct})',

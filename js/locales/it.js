@@ -1218,7 +1218,6 @@ window.PDFREE_LOCALE = {
   ocr_page_progress:         'OCR pagina {p} di {total} · {lang}{eta}',
   ocr_eta_min:               ' · ~{n} min rimanenti',
   ocr_eta_sec:               ' · ~{n}s rimanenti',
-  ocr_page_short:            'Pagina {p} / {total}',
   ocr_quality_complex:       ' · Affidabilità OCR: {pct}% ({lang} — punteggi più bassi sono tipici per questa scrittura e non indicano scarsa precisione)',
   ocr_quality_excellent:     'Eccellente ({pct}%)',
   ocr_quality_good:          'Buona ({pct}%)',
