@@ -74,26 +74,24 @@ export function buildIndex(tools, lang = 'en', localeTags = {}) {
 }
 
 /**
- * Levenshtein edit distance between two strings.
+ * Edit distance between two strings, two neighbouring letters swapped
+ * counting as one edit (optimal string alignment): "jgp to pdf" — five tries
+ * by one person, 2027-01-01 — was two edits from "jpg" and found nothing.
  */
 function levenshtein(a, b) {
   const m = a.length, n = b.length;
   if (m === 0) return n;
   if (n === 0) return m;
-  const dp = new Array(n + 1);
-  for (let j = 0; j <= n; j++) dp[j] = j;
+  let prev2 = null, prev = Array.from({ length: n + 1 }, (_, j) => j);
   for (let i = 1; i <= m; i++) {
-    let prev = dp[0];
-    dp[0] = i;
+    const cur = [i];
     for (let j = 1; j <= n; j++) {
-      const tmp = dp[j];
-      dp[j] = a[i - 1] === b[j - 1]
-        ? prev
-        : 1 + Math.min(prev, dp[j], dp[j - 1]);
-      prev = tmp;
+      cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] : 1 + Math.min(prev[j - 1], prev[j], cur[j - 1]);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
     }
+    prev2 = prev; prev = cur;
   }
-  return dp[n];
+  return prev[n];
 }
 
 // How many edits still count as "probably the same word", scaled by query length —
@@ -163,9 +161,6 @@ function bestPhraseDistance(query, text) {
 // A flat "3 char minimum" query gate would silently reject these and make
 // roughly half of ja/ko's natural search terms permanently unmatchable.
 const CJK_RE = /[぀-ヿ一-鿿가-힣]/;
-export function hasCjk(q) {
-  return CJK_RE.test(q);
-}
 export function minQueryLength(q) {
   return CJK_RE.test(q) ? 2 : 3;
 }
@@ -199,11 +194,20 @@ const _CONVERTS = {
   pdf2md: ['pdf', 'md'], jpg2pdf: ['image', 'pdf'], pdf2jpg: ['pdf', 'image'], imageConvert: ['image', 'image'],
   excel2pdf: ['excel', 'pdf'],
 };
+// a format's name typed with one typo — "wrod to pdf", "jgp to pdf" — still
+// names it: else the reverse converter came first
+const _FORMAT_NAMES = [['word', 'word'], ['docx', 'word'], ['excel', 'excel'], ['xlsx', 'excel'], ['jpg', 'image'], ['jpeg', 'image'],
+  ['png', 'image'], ['pptx', 'ppt'], ['powerpoint', 'ppt'], ['pdf', 'pdf']];
 function _direction(q) {
   const at = [];
   for (const [fmt, re] of _FORMATS) {
     const m = q.match(re);
     if (m) at.push([m.index, fmt]);
+  }
+  for (const m of q.matchAll(/[a-z]{3,}/g)) {
+    if (at.some(([i]) => i === m.index)) continue;
+    const name = _FORMAT_NAMES.find(([n]) => n !== m[0] && levenshtein(m[0], n) === 1);
+    if (name && !at.some(([, fmt]) => fmt === name[1])) at.push([m.index, name[1]]);
   }
   // Match image-to-image requests to the converter, even when a tag is absent.
   if (at.length === 1 && at[0][1] === 'image' && new Set(q.match(/\b(?:jpe?g|png|webp|hei[cf]|tiff?)\b/g)).size > 1) {
