@@ -1263,7 +1263,6 @@ window.PDFREE_LOCALE = {
   ocr_page_progress:         'OCR 第 {p} / {total} 页 · {lang}{eta}',
   ocr_eta_min:               ' · 剩余约 {n} 分钟',
   ocr_eta_sec:               ' · 剩余约 {n} 秒',
-  ocr_page_short:            '第 {p} / {total} 页',
   ocr_quality_complex:       ' · OCR 置信度：{pct}%（{lang} — 该文字类型分数通常偏低，并不代表识别精度差）',
   ocr_quality_excellent:     '优秀（{pct}%）',
   ocr_quality_good:          '良好（{pct}%）',

@@ -9,7 +9,7 @@ import { loadPdfLib, loadFontkit } from './lazyLibs.js';
 import { t } from './i18n.js';
 import { saveHandoff } from './handoff.js';
 import { truncateMiddle, esc, throwIfAborted, abortReason } from './utils.js';
-import { showCancelBtn, hideCancelBtn } from './ui.js';
+import { showCancelBtn, hideCancelBtn, setProgress, hideProgress, setButtonProcessing, setButtonReady } from './ui.js';
 import { CJK_LANGS, COMPLEX_LANGS, primaryScript, loadTesseract, createOcrWorker, ocrLanes,
          detectOcrLanguage, recognizePage, ocrLangForLocale, ocrProbesForBrowser } from './ocrEngine.js';
 import { paddleWarm } from './ppocrEngine.js';
@@ -412,8 +412,9 @@ function _bindMergeBtn() {
 
     e.stopImmediatePropagation();
 
-    btn.disabled = true;
-    btn.textContent = t('ocr_processing');
+    // the button of every other tool: filled as the work goes, the time it
+    // has taken and about how long is left (ui.js) — OCR's said only its step
+    setButtonProcessing();
     btn.classList.add('ocr-btn--busy');
     // Self-managed: app.js's tool funnel (Tool Start/Success/Error) never saw
     // OCR — 54 opens from China in a month and no outcome either way.
@@ -484,8 +485,10 @@ function _bindMergeBtn() {
       trackToolError('ocr', err.code ?? `unknown: ${String(err.message).slice(0, 60)}`);
     } finally {
       btn.classList.remove('ocr-btn--busy');
+      hideProgress();
       if (bar) bar.hidden = true;
       hideCancelBtn();
+      setButtonReady(t('ocr_processing'));
       _syncBtnLabel();
     }
   }, true);
@@ -718,9 +721,17 @@ async function _runOcr(file, gen) {
   // Always start with resolved lang (eng for auto); switch after detection if needed
   // Model download progress moves the bar forward through 13–15 % with the
   // percentage in the label (it used to jump back to 0–15 % of the bar).
+  let pagePhase = null;   // { done, total } while the pages are read
+  // A page's own progress moves the bar within that page's share of the
+  // document, forward only, and leaves the label ("page 5 of 20 · 2 min
+  // left") as it is. It set the whole bar to the page's 0–100 % and the label
+  // to "Recognizing text": the bar ran to 100 % on every page and fell back,
+  // the time left went away — 10 of 24 people who left OCR in 30 days left at
+  // 100 %, none with a result (2027-01-03). Before the pages (the language
+  // being found) it stays where it is.
   const logger = m => {
     if (m.status === 'recognizing text') {
-      _updateProgress(Math.round(m.progress * 100), t('ocr_recognizing_text', { lang: _getLangName(resolvedLang) }));
+      if (pagePhase) _updateProgress(Math.min(90, 15 + Math.round((pagePhase.done + m.progress) / pagePhase.total * 75)));
     } else if (m.status && m.progress != null) {
       _updateProgress(13 + Math.round(m.progress * 2), t('ocr_loading_lang_pct', { lang: _getLangName(resolvedLang), pct: Math.round(m.progress * 100) }));
     }
@@ -788,6 +799,7 @@ async function _runOcr(file, gen) {
   const byPage     = new Array(total + 1);
   const retryPages = [];
   let nextPage = 1, donePages = 0;
+  pagePhase = { done: 0, total };
 
   const readPage = async (w, p) => {
     const page = await pdfDoc.getPage(p);
@@ -832,7 +844,6 @@ async function _runOcr(file, gen) {
         : t('ocr_eta_sec', { n: Math.round(remainMs / 1000) });
     }
     _updateProgress(15 + Math.round(donePages / total * 75), t('ocr_page_progress', { p, total, lang: langLabel, eta: etaSuffix }));
-    _setBtnProgress(t('ocr_page_short', { p, total }));
   };
 
   const runLane = async w => {
@@ -851,6 +862,7 @@ async function _runOcr(file, gen) {
       } finally {
         pageDurationsMs.push(Date.now() - t0);
         donePages++;
+        pagePhase.done = donePages;
       }
     }
   };
@@ -1319,17 +1331,18 @@ function _downloadText(text, filename) {
 function _setBtnProgress(label) {
   const btn = document.getElementById('mergeBtn');
   if (btn && btn._ocrBound && btn.classList.contains('ocr-btn--busy')) {
-    btn.textContent = label;
+    (btn.querySelector('.merge-btn__main') ?? btn).textContent = label;
   }
 }
 
-function _updateProgress(pct, label) {
-  const fill = document.getElementById('progressFill');
-  const lbl  = document.getElementById('progressLabel');
-  const bar  = document.getElementById('progressBar');
-  if (bar)  bar.hidden  = false;
-  if (fill) fill.style.width = pct + '%';
-  if (lbl)  lbl.textContent  = label;
+// the bar never goes back (a page's progress and the page count both move it)
+let _shownPct = 0;
+function _updateProgress(pct, label = '') {
+  const bar = document.getElementById('progressBar');
+  if (bar) bar.hidden = false;
+  if (pct <= 3) _shownPct = 0;
+  _shownPct = Math.max(_shownPct, pct);
+  setProgress(_shownPct, label);
 }
 
 function _showToast(msg) {

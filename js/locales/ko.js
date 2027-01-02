@@ -1220,7 +1220,6 @@ window.PDFREE_LOCALE = {
   ocr_page_progress:         'OCR {total}페이지 중 {p}페이지 · {lang}{eta}',
   ocr_eta_min:               ' · 약 {n}분 남음',
   ocr_eta_sec:               ' · 약 {n}초 남음',
-  ocr_page_short:            '{p} / {total} 페이지',
   ocr_quality_complex:       ' · OCR 신뢰도: {pct}% ({lang} — 이 문자 체계에서는 점수가 낮게 나오는 것이 일반적이며 정확도가 낮다는 의미는 아닙니다)',
   ocr_quality_excellent:     '매우 좋음 ({pct}%)',
   ocr_quality_good:          '좋음 ({pct}%)',
