@@ -758,6 +758,17 @@ test('image compression searches find Image Converter', () => {
   }
 });
 
+test('two neighbouring letters swapped are one typo: "jgp to pdf" (five tries, 2027-01-01) finds JPG to PDF first', () => {
+  expect(topKey('Jgp to pdf')).toBe('jpg2pdf');
+  expect(topKey('jgp')).toBe('jpg2pdf');
+  expect(topKey('wrod to pdf')).toBe('docx2pdf');
+});
+
+test('"转换图片" (convert a picture, verb first — Search Miss 2027-01-01) finds Image Converter', () => {
+  const zh = buildIndex(TOOLS, 'zh-CN', loadLocaleSearchTags('zh-CN'));
+  for (const query of ['转换图片', '图片转换', '轉換圖片']) expect(topKey(query, zh)).toBe('imageConvert');
+});
+
 test('image resolution queries find Image Converter or both relevant tools', () => {
   const en = buildIndex(TOOLS, 'en');
   const zh = buildIndex(TOOLS, 'zh-CN', loadLocaleSearchTags('zh-CN'));

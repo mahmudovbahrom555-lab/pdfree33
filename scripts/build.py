@@ -1185,12 +1185,13 @@ def _generate_search_keywords(config, dist_root):
                 continue
             out.setdefault(lang, {})[key] = phrases
 
-    # A Chinese, Japanese or Korean request typed on a page in another
-    # language (编辑 or 漂白 on the English homepage, 2026-10) matched
-    # nothing: that page's index holds only its own language. The CJK
-    # locales' hand-written search_tags ride along here, read from their
-    # source files, for js/app.js to search such a request with.
-    cjk = {lc: _locale_search_tags(lc) for lc in ('zh-CN', 'ja', 'ko')}
+    # A request in a script the page's language isn't written in matched
+    # nothing: that page's index holds only its own language — 编辑 or 漂白
+    # on the English homepage (2026-10), Подпись there (2026-12-29). The
+    # hand-written search_tags of the languages written in those scripts
+    # ride along here, read from their source files, for js/app.js to search
+    # such a request with.
+    script_tags = {lc: _locale_search_tags(lc) for lc in ('zh-CN', 'ja', 'ko', 'ru', 'ar')}
 
     path = os.path.join(dist_root, 'js', 'searchKeywords.js')
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1202,8 +1203,8 @@ def _generate_search_keywords(config, dist_root):
             'window.PDFREE_SEO_KEYWORDS = '
             + json.dumps(out, ensure_ascii=False, separators=(',', ':'))
             + ';\n'
-            'window.PDFREE_CJK_TAGS = '
-            + json.dumps(cjk, ensure_ascii=False, separators=(',', ':'))
+            'window.PDFREE_SCRIPT_TAGS = '
+            + json.dumps(script_tags, ensure_ascii=False, separators=(',', ':'))
             + ';\n'
         )
     total_phrases = sum(len(v) for langs in out.values() for v in langs.values())

@@ -8,7 +8,7 @@
 // locales (ru, de, es, fr, pt, id, tr, vi, ja, it, ko, nl, pl).
 window.PDFREE_LOCALE = {
   search_tags: {
-    imageConvert: ["图片格式转换", "图片转jpg", "png转化为", "格式", "heic转jpg", "tiff转jpg", "图片压缩", "照片压缩", "压缩到100k", "分辨率改成300dpi", "把分辨率改成300", "改分辨率", "修改dpi", "调整图片尺寸"],
+    imageConvert: ["图片格式转换", "转换图片", "图片转换", "转换照片", "照片转换", "图片转jpg", "png转化为", "格式", "heic转jpg", "tiff转jpg", "图片压缩", "照片压缩", "压缩到100k", "分辨率改成300dpi", "把分辨率改成300", "改分辨率", "修改dpi", "调整图片尺寸"],
     excel2pdf: ["excel转pdf", "xlsx转pdf", "csv转pdf", "表格转pdf", "wps表格转pdf", "excel转换pdf", "电子表格转pdf"],
     merge:        ['合并pdf', '合并文件', '拼接pdf', 'hebing', 'hebingpdf', 'pdfhebing', '交替合并', '奇偶页合并', '双面扫描合并', '正反面合并', '插入空白', '插入空白页', '拼合', '插入页面', '插入页', '添加页面'],
     split:        ['拆分pdf', '分割pdf', '拆分文件', 'chaifen', 'fenge', 'chaifenpdf', '分隔', '切割', '分割'],

@@ -29,7 +29,7 @@ async function home(urlPath) {
   const events = [];
   await page.route('**/api/analytics', r => { events.push(JSON.parse(r.request().postData())); r.fulfill({ status: 204 }); });
   await page.goto(BASE_URL + urlPath, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.PDFREE_CJK_TAGS);
+  await page.waitForFunction(() => window.PDFREE_SCRIPT_TAGS);
   const find = async q => {
     await page.evaluate(q => { const el = document.querySelector('#toolSearch'); el.value = q; el.dispatchEvent(new InputEvent('input', { data: q })); }, q);
     await page.waitForTimeout(400);
@@ -42,7 +42,9 @@ try {
   console.log('\nEnglish homepage:');
   const en = await home('/');
   for (const [q, want] of [['漂白', /Clean Scan/], ['编辑', /Quick Edit/], ['背景の黒い部分を白くしたい', /Clean Scan/],
-    ['md', /Markdown/], ['unprotect', /Unlock/], ['edit', /Quick Edit/], ['whiten scan', /Clean Scan/], ['Fill PDF Form', /^Fill PDF Form$/], ['pdf', /./]]) {
+    ['md', /Markdown/], ['unprotect', /Unlock/], ['edit', /Quick Edit/], ['whiten scan', /Clean Scan/], ['Fill PDF Form', /^Fill PDF Form$/], ['pdf', /./],
+    // 2027-01-01: a swap of two letters is one typo; Russian on the English page, with Russian's synonyms
+    ['Jgp to pdf', /JPG to PDF/], ['Подпись', /Fill/]]) {
     await test(`"${q}" → ${want.source}`, async () => {
       const name = await en.find(q);
       if (!want.test(name)) throw new Error(`got "${name}"`);

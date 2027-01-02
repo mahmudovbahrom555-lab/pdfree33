@@ -44,7 +44,7 @@ import { trackToolStart, trackToolSuccess, trackCompressTarget,
          trackHeroFileSelect, trackChipClick,
          trackShareTool, trackBehaviorCrossSell, trackToolNotice, trackLangSwitch } from './analytics.js';
 import { confirmSignedCopy } from './signedConfirm.js';
-import { buildIndex, search, hasCjk,
+import { buildIndex, search,
          minQueryLength, missText }          from './search.js';
 import { COPY_MODE, COPY_MODE_QUERY, quickEditExamples, selectQuickEditMode } from './quickEditUI.js';
 import { loadPdfLib }                              from './lazyLibs.js';
@@ -1238,25 +1238,28 @@ function initSearch() {
     },
   };
   const index = buildIndex(searchTools, lang, localeTags);
-  // 编辑 or 漂白 typed on the English page: searched with the Chinese,
-  // Japanese and Korean synonyms too (build.py ships them in
+  // A request in a script this page's language isn't written in — 编辑 or
+  // 漂白 on the English page, Подпись there (2026-12-29) — is searched with
+  // the synonyms of the languages that are (build.py ships them in
   // searchKeywords.js). Only for such a request — "pdf" would otherwise
   // half-match every "pdf转word" — and not on those languages' own pages.
-  let _cjkIndex = null;
+  const SCRIPT_LOCALES = [[/[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7A3]/, ['zh-CN', 'ja', 'ko']], [/[\u0400-\u04FF]/, ['ru']], [/[\u0600-\u06FF]/, ['ar']]];
+  const _scriptIndex = new Map();
   const indexFor = q => {
-    if (!hasCjk(q) || ['zh-CN', 'ja', 'ko'].includes(lang)) return index;
-    if (!_cjkIndex) {
+    const locales = SCRIPT_LOCALES.find(([re, lcs]) => re.test(q) && !lcs.includes(lang))?.[1];
+    if (!locales) return index;
+    if (!_scriptIndex.has(locales)) {
       const tags = { ...localeTags };
-      for (const lc of ['zh-CN', 'ja', 'ko']) {
-        const more = { ...(window.PDFREE_CJK_TAGS?.[lc] || {}) };
+      for (const lc of locales) {
+        const more = { ...(window.PDFREE_SCRIPT_TAGS?.[lc] || {}) };
         for (const [key, phrases] of Object.entries(window.PDFREE_SEO_KEYWORDS?.[lc] || {})) {
           more[key] = [...(more[key] || []), ...phrases];
         }
         for (const [key, phrases] of Object.entries(more)) tags[key] = [...(tags[key] || []), ...phrases];
       }
-      _cjkIndex = buildIndex(searchTools, lang, tags);
+      _scriptIndex.set(locales, buildIndex(searchTools, lang, tags));
     }
-    return _cjkIndex;
+    return _scriptIndex.get(locales);
   };
 
   // ── Hero drop zone ──────────────────────────────────────────────

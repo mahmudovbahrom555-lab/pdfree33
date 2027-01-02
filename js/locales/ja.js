@@ -8,7 +8,7 @@ window.PDFREE_LOCALE = {
   // Includes both native kanji/hiragana forms and katakana/romaji loanword
   // variants, since real users mix scripts and IME conversion habits.
   search_tags: {
-    imageConvert: ["画像変換", "画像形式変換", "pngをjpgに", "heicをjpgに", "画像圧縮", "写真圧縮", "画像を100kbに", "dpiを変更", "画像の解像度を変える", "画像のサイズ変更"],
+    imageConvert: ["画像変換", "画像を変換", "写真を変換", "画像形式変換", "pngをjpgに", "heicをjpgに", "画像圧縮", "写真圧縮", "画像を100kbに", "dpiを変更", "画像の解像度を変える", "画像のサイズ変更"],
     excel2pdf: ["excelからpdf", "エクセルpdf変換", "xlsxからpdf", "csvからpdf"],
     merge:            ['結合', '結合する', '合体', 'ファイルを結合', 'まとめる', 'マージ', 'PDF結合', 'ページを交互に', '奇数ページ 偶数ページ 結合', '両面スキャン', '表裏 結合'],
     split:            ['分割', '分ける', 'ページを削除', '切り分ける', 'スプリット'],
